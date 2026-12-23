@@ -29,7 +29,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
       setItem: (key, value) => storage.set(key, String(value)),
     },
     navigator: { onLine: false },
-    fetch: async () => { throw new Error("offline"); },
+    fetchCalls: [],
+    fetch: async (...args) => { context.fetchCalls.push(args); throw new Error("offline"); },
     setInterval: () => 0,
     clearInterval() {},
     setTimeout: () => 0,
@@ -68,6 +69,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     entryTotal, bufferTotal, kidsTotal, totalInleg, expectedNext, potVooruit,
     toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
     normEntry, mergeStates, csvHeader, getState: () => state,
+    isReleaseMilestone, getReleaseEvents: () => releaseEvents, collapseIcon,
+    pushNieuweMijlpalen, setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;
 }

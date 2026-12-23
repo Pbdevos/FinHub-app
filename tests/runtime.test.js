@@ -39,6 +39,29 @@ const config = {
 };
 
 const context = makeContext(config);
+assert.strictEqual(context.api.isReleaseMilestone("v1.7"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
+assert.strictEqual(context.api.getReleaseEvents().length, 0);
+assert.ok(context.elements.get("app").innerHTML.includes("v1.6.2"));
+assert.ok(context.elements.get("app").innerHTML.includes("b43"));
+context.window.__mijlpalenLaatsteMaand = null;
+context.navigator.onLine = true;
+context.api.setPushStatus("aan");
+context.fetchCalls.length = 0;
+context.api.pushNieuweMijlpalen();
+assert.strictEqual(context.fetchCalls.length, 0, "patchrelease zonder pushcall");
+context.navigator.onLine = false;
+const releaseContext = makeContext(config, {
+  "finhub-releases": JSON.stringify([
+    { versie: "v1.6.1", tijd: 1, tekst: "🚀 Financiële Hub v1.6.1 uitgebracht" },
+    { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
+  ]),
+});
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7"]');
+assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7"]');
+assert.ok(!releaseContext.elements.get("app").innerHTML.includes("v1.6.1 uitgebracht"));
 assert.ok(context.elements.get("app").innerHTML.length > 1000, "render genereert HTML");
 assert.ok(context.elements.get("app").innerHTML.includes("fictieve beleggingsbenchmark"));
 assert.ok(context.elements.get("app").innerHTML.includes("fictieve vermogensbenchmark"));
@@ -67,6 +90,37 @@ assert.strictEqual(parsed[1].kidA, 50);
 assert.strictEqual(context.api.hypoLooptijdMaanden({ hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0 }), 12);
 assert.strictEqual(context.api.hypoRestAutomatisch({ hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0, hypoStartJaar: 2020, hypoRest: 1200 }, 2020, 12), 100);
 assert.strictEqual(context.api.hypoRestAutomatisch({ hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0, hypoStartJaar: 2020, hypoRest: 1200 }, 2021, 1), 0);
+
+context.setTab("inleg");
+const inlegHtml = context.elements.get("app").innerHTML;
+assert.ok(inlegHtml.includes("rgba(42,154,240,0.35)"));
+assert.ok(inlegHtml.includes("rgba(42,154,240,0.07)"));
+assert.ok(inlegHtml.includes("background:#EC4899"));
+assert.ok(context.api.collapseIcon(false).includes("▸"));
+assert.ok(context.api.collapseIcon(true).includes("▾"));
+context.setTab("projectie");
+let projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes('onclick="setSettings({opnameSim:true})"'));
+assert.ok(projectieHtml.includes('aria-pressed="false"'));
+assert.ok(projectieHtml.includes("<span>Details</span>"));
+assert.ok(projectieHtml.includes('class="collapse-icon"'));
+assert.ok(!projectieHtml.includes('id="opnbufkeren"'));
+context.setSettings({ opnameSim: true });
+assert.strictEqual(context.api.getState().settings.opnameSim, true);
+assert.ok(!context.elements.get("app").innerHTML.includes('id="opnbufkeren"'), "toggle zonder details te openen");
+context.setOpnameOpen(true);
+projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes(">Aanpassen</button>"));
+assert.ok(projectieHtml.match(/<input id="opnbufkeren"[^>]+>/)[0].includes("disabled"));
+context.setOpnameEdit(true);
+projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes(">Gereed</button>"));
+assert.ok(!projectieHtml.match(/<input id="opnbufkeren"[^>]+>/)[0].includes("disabled"));
+context.setOpnameOpen(false);
+context.setOpnameOpen(true);
+assert.ok(context.elements.get("app").innerHTML.match(/<input id="opnbufkeren"[^>]+>/)[0].includes("disabled"));
+context.toggleSettings();
+assert.ok(context.elements.get("app").innerHTML.includes('onclick="toggleSettings()" aria-expanded="true"'));
 
 const demoConfig = {
   ...config,
@@ -133,6 +187,8 @@ async function testServer() {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     assert.ok(ready, "server start op loopback");
+    const health = await request(port, "/api/health");
+    assert.strictEqual(JSON.parse(health.body).build, "b43");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

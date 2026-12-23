@@ -81,7 +81,8 @@
   .infonote{background:#eef2ff;border:1px solid #c7d2fe;border-radius:.5rem;padding:.5rem .7rem;font-size:.75rem;color:#3730a3;margin-top:.5rem}
   .demo{background:#fffbeb;border:1px solid #fde68a;border-radius:.5rem;padding:.5rem .7rem;font-size:.8rem;font-weight:600;color:#92400e;margin-top:.5rem}
   .updatepanel{background:var(--slate-100);border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .8rem;font-size:.8rem;margin-bottom:.5rem}
-  .sluit{background:none;border:0;color:var(--slate-400);font-size:.95rem;cursor:pointer;padding:.1rem .3rem;flex:none}
+  .sluit{background:none;border:0;color:var(--slate-400);font-size:.95rem;cursor:pointer;padding:.1rem .3rem;flex:none;display:inline-flex;align-items:center;justify-content:center}
+  .collapse-icon{display:inline-flex;align-items:center;justify-content:center;min-width:1.2rem;font-size:1.2rem;line-height:1;color:var(--slate-400);flex:none}
   .avatar{width:1.35rem;height:1.35rem;border-radius:9999px;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none;letter-spacing:.02em}
   .avatar.person-a{background:#2A9AF0}
   .avatar.person-b{background:#EC4899}
@@ -124,6 +125,7 @@
   .dark .chartbox svg line{stroke:#334155 !important}
   .dark .updatepanel{background:#172033;border-color:#334155}
   .dark .sluit{color:#94a3b8}
+  .dark .collapse-icon{color:#94a3b8}
   .dark .toggle{background:#334155}
   .dark .ptick{color:#64748b}
   .dark .upd-rij{border-color:#334155}
@@ -176,6 +178,11 @@ const REAL_FAM = {
 };
 const num = (object, key) => Number(object?.[key]) || 0;
 const ratio = (value, target) => Number(target) > 0 ? Number(value) / Number(target) : 0;
+const tint = (hex, alpha) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},${alpha})`;
+};
+const collapseIcon = open => `<span class="collapse-icon" aria-hidden="true">${open?"▾":"▸"}</span>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
 const peopleEntryKeys = (family = REAL_FAM) => family.people.map((person) => person.entryKey);
 const kidKeys = (family = REAL_FAM) => family.kids.map((kid) => kid.key);
@@ -188,12 +195,16 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.6.1";
-const BUILD = "b42"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.6.2";
+const BUILD = "b43"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
-  try{ releaseEvents = JSON.parse(localStorage.getItem("finhub-releases")||"[]"); }
-  catch(e){ releaseEvents = []; }
+  try{
+    const stored = JSON.parse(localStorage.getItem("finhub-releases")||"[]");
+    releaseEvents = (Array.isArray(stored) ? stored : []).filter(r => r && isReleaseMilestone(r.versie));
+  }catch(e){ releaseEvents = []; }
+  try{ localStorage.setItem("finhub-releases", JSON.stringify(releaseEvents)); }catch(e){}
 }
 laadReleases();
 const eKey = e => `${e.jaar}-${e.maand}`;
@@ -570,7 +581,7 @@ let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false, kids:false };
 let dark = false, demoMode = false;
-let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, kindEditKid = {};
+let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, kindEditKid = {};
 let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
@@ -844,7 +855,7 @@ function render(){
     <div class="updatepanel">
       <div class="flexrow" style="justify-content:space-between">
         <span class="muted" style="font-weight:600">${updatePaneelDicht?`Laatste updates (${feed.length})`:`Laatste updates · ${dag}`}</span>
-        <button class="sluit" onclick="toggleUpdatePaneel()" aria-label="Update-paneel ${updatePaneelDicht?"uitvouwen":"invouwen"}">${updatePaneelDicht?"▸":"▾"}</button>
+        <button class="sluit" onclick="toggleUpdatePaneel()" aria-label="Update-paneel ${updatePaneelDicht?"uitvouwen":"invouwen"}" aria-expanded="${!updatePaneelDicht}">${collapseIcon(!updatePaneelDicht)}</button>
       </div>
       ${updatePaneelDicht?"":`
       <div style="margin-top:.3rem">
@@ -979,7 +990,7 @@ function render(){
         <h3>Hypotheek</h3>
         <div class="flexrow" style="gap:.4rem">
           ${hypoOpen && !demoMode ? `<button class="btn ${hypoEdit?"green":"outline"}" style="padding:.35rem .7rem;font-size:.75rem" onclick="setHypoEdit(${!hypoEdit})">${hypoEdit?"Opslaan":"Aanpassen"}</button>`:""}
-          <button class="btn outline" style="padding:.35rem .7rem;font-size:.75rem" onclick="toggleHypo()">${hypoOpen?"Minder tonen ▾":"Meer tonen ▸"}</button>
+          <button class="btn outline" style="padding:.35rem .7rem;font-size:.75rem" onclick="toggleHypo()" aria-expanded="${hypoOpen}">${hypoOpen?"Minder tonen":"Meer tonen"} ${collapseIcon(hypoOpen)}</button>
         </div>
       </div>
       ${hypoOpen ? `
@@ -1055,29 +1066,31 @@ function render(){
           <input id="pensioenjaar" type="number" value="${s.pensioenJaar}" onchange="setSettings({pensioenJaar:Number(this.value)||new Date().getFullYear()+40})"></div>
       </div>
       <div style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
-        <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem"
-          onclick="setOpnameOpen(${!opnameOpen})">
-          <span class="flexrow" style="gap:.5rem">
-            <b>Opnames simuleren</b>
-            <span class="toggle ${s.opnameSim!==false?"on":""}" style="width:2rem;height:1.1rem;pointer-events:none"><span style="width:.7rem;height:.7rem;top:.2rem;left:.2rem"></span></span>
-          </span>
-          <span>${opnameOpen?"Minder ▾":"Meer ▸"}</span>
-        </button>
+        <div class="flexrow" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+          <div class="flexrow" style="gap:.55rem">
+            <b style="font-size:.85rem">Opnames simuleren</b>
+            <button class="toggle ${s.opnameSim!==false?"on":""}" onclick="setSettings({opnameSim:${s.opnameSim===false}})" aria-label="Opnames simuleren aan/uit" aria-pressed="${s.opnameSim!==false}"><span></span></button>
+            <span class="muted" style="font-size:.75rem">${s.opnameSim!==false?"Aan":"Uit"}</span>
+          </div>
+          <button class="btn outline" style="display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .6rem;font-size:.75rem" onclick="setOpnameOpen(${!opnameOpen})" aria-expanded="${opnameOpen}">
+            <span>Details</span>${collapseIcon(opnameOpen)}
+          </button>
+        </div>
         <p class="muted" style="margin:.35rem 0 0">Gemiddelde opnames uit de potjes, meegerekend in de projectie.</p>
         ${opnameOpen ? `
         <div style="margin-top:.6rem">
           <div class="flexrow" style="justify-content:space-between;margin-bottom:.5rem">
-            <span class="muted" style="font-size:.78rem;font-weight:600">Simulatie ${s.opnameSim!==false?"staat <b style='color:var(--emerald)'>aan</b>":"staat <b>uit</b>"}</span>
-            <button class="toggle ${s.opnameSim!==false?"on":""}" onclick="setSettings({opnameSim:${s.opnameSim===false}})" aria-label="Opname-simulatie aan/uit"><span></span></button>
+            <span class="muted" style="font-size:.78rem;font-weight:600">Details en aanpasvelden</span>
+            <button class="btn ${opnameEdit?"green":"outline"}" style="padding:.3rem .6rem;font-size:.75rem" onclick="setOpnameEdit(${!opnameEdit})">${opnameEdit?"Gereed":"Aanpassen"}</button>
           </div>
           <div class="grid g2">
             <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .7rem">
               <b style="font-size:.8rem" class="flexrow"><span class="dot" style="width:.55rem;height:.55rem;background:var(--sky)"></span>Uit de noodbuffer</b>
               <div class="space" style="margin-top:.4rem">
                 <div><label for="opnbufkeren">Keer per jaar</label>
-                  <input id="opnbufkeren" type="number" min="0" step="1" value="${s.opnameBufferKeren}" onchange="setSettings({opnameBufferKeren:Math.max(0,Number(this.value)||0)})"></div>
+                  <input id="opnbufkeren" type="number" min="0" step="1" value="${s.opnameBufferKeren}" ${opnameEdit?"":"disabled"} onchange="setSettings({opnameBufferKeren:Math.max(0,Number(this.value)||0)})"></div>
                 <div><label for="opnbufbedrag">Gemiddeld per opname</label>
-                  <input id="opnbufbedrag" type="number" min="0" step="50" value="${s.opnameBufferBedrag}" onchange="setSettings({opnameBufferBedrag:Math.max(0,Number(this.value)||0)})"></div>
+                  <input id="opnbufbedrag" type="number" min="0" step="50" value="${s.opnameBufferBedrag}" ${opnameEdit?"":"disabled"} onchange="setSettings({opnameBufferBedrag:Math.max(0,Number(this.value)||0)})"></div>
               </div>
               <div class="muted" style="font-size:.7rem;margin-top:.3rem">${s.opnameBufferKeren?s.opnameBufferKeren+"× "+eur(s.opnameBufferBedrag)+" per jaar ≈ "+eur((s.opnameBufferKeren*s.opnameBufferBedrag)/12)+" per maand":""}</div>
             </div>
@@ -1085,9 +1098,9 @@ function render(){
               <b style="font-size:.8rem" class="flexrow"><span class="dot" style="width:.55rem;height:.55rem;background:var(--green)"></span>Uit het spaargeld</b>
               <div class="space" style="margin-top:.4rem">
                 <div><label for="opnspakeren">Keer per jaar</label>
-                  <input id="opnspakeren" type="number" min="0" step="1" value="${s.opnameSpaarKeren}" onchange="setSettings({opnameSpaarKeren:Math.max(0,Number(this.value)||0)})"></div>
+                  <input id="opnspakeren" type="number" min="0" step="1" value="${s.opnameSpaarKeren}" ${opnameEdit?"":"disabled"} onchange="setSettings({opnameSpaarKeren:Math.max(0,Number(this.value)||0)})"></div>
                 <div><label for="opnspabedrag">Gemiddeld per opname</label>
-                  <input id="opnspabedrag" type="number" min="0" step="50" value="${s.opnameSpaarBedrag}" onchange="setSettings({opnameSpaarBedrag:Math.max(0,Number(this.value)||0)})"></div>
+                  <input id="opnspabedrag" type="number" min="0" step="50" value="${s.opnameSpaarBedrag}" ${opnameEdit?"":"disabled"} onchange="setSettings({opnameSpaarBedrag:Math.max(0,Number(this.value)||0)})"></div>
               </div>
               <div class="muted" style="font-size:.7rem;margin-top:.3rem">${s.opnameSpaarKeren?s.opnameSpaarKeren+"× "+eur(s.opnameSpaarBedrag)+" per jaar ≈ "+eur((s.opnameSpaarKeren*s.opnameSpaarBedrag)/12)+" per maand":""}</div>
             </div>
@@ -1132,8 +1145,8 @@ function render(){
       </div>
       <div class="space" style="margin-top:.6rem">
         ${POTJES.filter(p=>p.inlegKey).map(p=>`
-          <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
-            <label class="flexrow" style="gap:.4rem;min-width:0">${p.label}</label>
+          <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid ${tint(p.kleur,0.35)};background:${tint(p.kleur,0.07)};border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
+            <label class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="width:.55rem;height:.55rem;background:${p.kleur};flex:none"></span>${p.label}</label>
             ${editInleg
               ? `<input type="number" inputmode="numeric" value="${s[p.inlegKey]}" onchange="setSettings({${p.inlegKey}:Number(this.value)||0})" style="width:7rem;text-align:right;flex:none">`
               : `<span style="font-weight:600;white-space:nowrap">+ ${eur(s[p.inlegKey])} <span class="muted">/m</span></span>`}
@@ -1204,8 +1217,8 @@ function render(){
           </button>`).join("")}
         ${sorted.length>13
           ? (histMeer
-              ? `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(false)">Minder tonen ▲</button>`
-              : `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(true)">Meer… (${sorted.length-13} oudere maanden) ▼</button>`)
+              ? `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(false)" aria-expanded="true">Minder tonen ${collapseIcon(true)}</button>`
+              : `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(true)" aria-expanded="false">Meer… (${sorted.length-13} oudere maanden) ${collapseIcon(false)}</button>`)
           : ""}
       </div>
     </div>`;
@@ -1355,9 +1368,9 @@ function render(){
     ${tab==="overzicht"&&msg?`<div class="msg">${msg}</div>`:""}
 
     <div class="card" style="margin-top:1.25rem;padding:.6rem 1rem">
-      <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem" onclick="toggleSettings()">
+      <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem" onclick="toggleSettings()" aria-expanded="${settingsOpen}">
         <span style="font-weight:700">⚙️ Instellingen</span>
-        <span>${settingsOpen?"Minder ▴":"Meer ▾"}</span>
+        ${collapseIcon(settingsOpen)}
       </button>
       ${settingsOpen?`
       <div class="space" style="margin-top:.7rem">
@@ -1411,7 +1424,8 @@ function meerUpdates(){ updateMeer += 10; render(); }
 function toggleSettings(){ settingsOpen = !settingsOpen; render(); }
 function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
-function setOpnameOpen(v){ opnameOpen = v; render(); }
+function setOpnameOpen(v){ opnameOpen = v; if(!v) opnameEdit = false; render(); }
+function setOpnameEdit(v){ opnameEdit = v; render(); }
 function setKindEdit(key, v){ kindEditKid[key] = v; if(!v) msg = "Kinderdoel opgeslagen."; render(); }
 
 /* ==================== Push-notificaties ==================== */
@@ -1697,8 +1711,7 @@ try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1";
 document.body.classList.toggle("dark", dark);
 saveLocal(state);
 (function releaseCheck(){
-  // Bij een nieuwe app-versie komt er een blijvende mijlpaal met de exacte datum en tijd
-  if(!releaseEvents.some(r => r.versie === APP_VERSION)){
+  if(isReleaseMilestone(APP_VERSION) && !releaseEvents.some(r => r.versie === APP_VERSION)){
     releaseEvents.push({ versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` });
     try{ localStorage.setItem("finhub-releases", JSON.stringify(releaseEvents)); }catch(e){}
   }
@@ -1722,7 +1735,7 @@ window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.p
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
-window.toggleUpdatePaneel = toggleUpdatePaneel; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
+window.toggleUpdatePaneel = toggleUpdatePaneel; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 </script>
 </body>
 </html>
