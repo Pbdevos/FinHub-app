@@ -188,8 +188,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.6";
-const BUILD = "b41"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.6.1";
+const BUILD = "b42"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
   try{ releaseEvents = JSON.parse(localStorage.getItem("finhub-releases")||"[]"); }
