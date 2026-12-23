@@ -59,17 +59,18 @@ Het script:
 
 ## Automatisch bijwerken op TrueNAS
 
-`scripts/update-from-git.sh` voert een fetch uit, maar werkt alleen bij een nieuwe commit. Het maakt dan een volledige back-up buiten de app-map, behoudt `data/`, voert zo nodig de legacy-migratie uit en herstart pas na een geslaagde update de ingestelde container. Een mislukte herstart wordt bij de volgende controle opnieuw geprobeerd. `flock` voorkomt overlappende runs.
+`scripts/update-from-git.sh` voert een fetch uit, maar werkt alleen bij een nieuwe commit. Het maakt dan een volledige back-up buiten de app-map, behoudt `data/`, voert zo nodig de legacy-migratie uit en herstart pas na een geslaagde update de ingestelde container. Een mislukte herstart wordt bij de volgende controle opnieuw geprobeerd. `flock` voorkomt overlappende runs. De migratie draait zonder netwerk in het Node Docker-image; Node hoeft niet op de NAS-host geïnstalleerd te zijn.
 
 Zet het script en zijn configuratie buiten de repository, bijvoorbeeld:
 
 ```bash
-sudo install -m 0755 scripts/update-from-git.sh /usr/local/sbin/finhub-update
-sudo install -m 0600 /dev/null /etc/finhub-updater.env
-sudoedit /etc/finhub-updater.env
+sudo install -d -m 0700 /pad/naar/finhub-tools
+sudo install -m 0700 scripts/update-from-git.sh /pad/naar/finhub-tools/finhub-update
+sudo install -m 0600 /dev/null /pad/naar/finhub-tools/finhub-updater.env
+sudoedit /pad/naar/finhub-tools/finhub-updater.env
 ```
 
-Voorbeeld van `/etc/finhub-updater.env`:
+Voorbeeld van `/pad/naar/finhub-tools/finhub-updater.env`:
 
 ```bash
 FINHUB_REPO="https://github.com/<owner>/<repository>.git"
@@ -82,7 +83,7 @@ FINHUB_BRANCH="main"
 Plan het daarna als `root` in de TrueNAS Cron Jobs, omdat de gewone gebruikersaccount niet altijd Docker-rechten heeft:
 
 ```cron
-*/5 * * * * FINHUB_CONFIG=/etc/finhub-updater.env /usr/local/sbin/finhub-update >>/var/log/finhub-update.log 2>&1
+*/5 * * * * FINHUB_CONFIG=/pad/naar/finhub-tools/finhub-updater.env /pad/naar/finhub-tools/finhub-update >>/var/log/finhub-update.log 2>&1
 ```
 
 De eerste run kan een bestaande niet-Git app-map migreren. Het script gebruikt daarna bewust alleen fast-forward updates; het overschrijft geen afwijkende lokale Git-history.

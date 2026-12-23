@@ -12,8 +12,8 @@ FINHUB_BRANCH="${FINHUB_BRANCH:-main}"
 FINHUB_DATA_DIR="${FINHUB_DATA_DIR:-${FINHUB_APP_DIR%/}/data}"
 FINHUB_BACKUP_DIR="${FINHUB_BACKUP_DIR:-${FINHUB_APP_DIR%/}-backups}"
 GIT_BIN="${FINHUB_GIT_BIN:-git}"
-NODE_BIN="${FINHUB_NODE_BIN:-node}"
 DOCKER_BIN="${FINHUB_DOCKER_BIN:-/usr/bin/docker}"
+DOCKER_IMAGE="${FINHUB_DOCKER_IMAGE:-node:22-alpine}"
 FLOCK_BIN="${FINHUB_FLOCK_BIN:-flock}"
 
 log() {
@@ -32,7 +32,7 @@ case "${FINHUB_BACKUP_DIR%/}/" in
   "$app_prefix"*) log "FINHUB_BACKUP_DIR moet buiten FINHUB_APP_DIR staan"; exit 2 ;;
 esac
 
-for command_name in "$GIT_BIN" "$NODE_BIN" "$DOCKER_BIN" "$FLOCK_BIN"; do
+for command_name in "$GIT_BIN" "$DOCKER_BIN" "$FLOCK_BIN"; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     log "Verplicht programma ontbreekt: $command_name"
     exit 2
@@ -67,7 +67,12 @@ backup_app() {
 migrate_legacy() {
   local migrator="$1"
   if [ ! -f "$FINHUB_DATA_DIR/config.json" ] && [ -f "$FINHUB_APP_DIR/public/index.html" ] && grep -q 'const KIDS =' "$FINHUB_APP_DIR/public/index.html"; then
-    "$NODE_BIN" "$migrator" "$FINHUB_APP_DIR/public/index.html" "$FINHUB_DATA_DIR"
+    "$DOCKER_BIN" run --rm --pull never --network none \
+      --volume "${FINHUB_APP_DIR}:/legacy:ro" \
+      --volume "${FINHUB_DATA_DIR}:/data" \
+      --volume "${migrator}:/migrate-config.js:ro" \
+      "$DOCKER_IMAGE" \
+      node /migrate-config.js /legacy/public/index.html /data
   fi
 }
 

@@ -38,7 +38,6 @@ const env = {
   FINHUB_DATA_DIR: data,
   FINHUB_BACKUP_DIR: backups,
   FINHUB_GIT_BIN: git,
-  FINHUB_NODE_BIN: process.execPath,
   FINHUB_DOCKER_BIN: fakeDocker,
   FINHUB_FLOCK_BIN: process.env.FINHUB_TEST_FLOCK || "flock",
   FAKE_DOCKER_LOG: dockerLog,
@@ -53,7 +52,7 @@ function update(expectedStatus = 0) {
 
 function restartCount() {
   if (!fs.existsSync(dockerLog)) return 0;
-  return fs.readFileSync(dockerLog, "utf8").trim().split("\n").filter(Boolean).length;
+  return fs.readFileSync(dockerLog, "utf8").trim().split("\n").filter((line) => line.startsWith("restart ")).length;
 }
 
 try {
@@ -67,7 +66,15 @@ try {
   fs.writeFileSync(path.join(seed, "scripts/migrate-config.js"), `const fs = require("fs");\nconst path = require("path");\nconst [legacy, dataDir] = process.argv.slice(2);\nif (!fs.readFileSync(legacy, "utf8").includes("const KIDS =")) throw new Error("legacy ontbreekt");\nfs.mkdirSync(dataDir, { recursive: true });\nfs.writeFileSync(path.join(dataDir, "config.json"), "{\\"people\\":[],\\"kids\\":[],\\"settings\\":{},\\"entries\\":[]}");\nfs.writeFileSync(path.join(dataDir, "migration-ran"), "ja");\n`);
   const firstCommit = commitSeed("versie een");
 
-  fs.writeFileSync(fakeDocker, `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >>"$FAKE_DOCKER_LOG"\nif [ -f "$FAKE_DOCKER_FAIL" ]; then exit 1; fi\n`);
+  fs.writeFileSync(fakeDocker, `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"$FAKE_DOCKER_LOG"
+if [ -f "$FAKE_DOCKER_FAIL" ]; then exit 1; fi
+if [ "$1" = "run" ]; then
+  grep -q 'const KIDS =' "$FINHUB_APP_DIR/public/index.html" || exit 5
+  printf '%s' '{"people":[],"kids":[],"settings":{},"entries":[]}' >"$FINHUB_DATA_DIR/config.json"
+  printf 'ja' >"$FINHUB_DATA_DIR/migration-ran"
+fi
+`);
   fs.chmodSync(fakeDocker, 0o755);
   fs.writeFileSync(path.join(app, "public/index.html"), "const KIDS = [];\nlegacy\n");
   const originalState = "{\"entries\":[{\"id\":\"behoud\"}],\"settings\":{\"behoud\":true}}\n";
@@ -76,6 +83,12 @@ try {
   update();
   assert.strictEqual(fs.readFileSync(path.join(data, "state.json"), "utf8"), originalState);
   assert.ok(fs.existsSync(path.join(data, "migration-ran")));
+  const dockerCalls = fs.readFileSync(dockerLog, "utf8");
+  assert.ok(dockerCalls.includes("run --rm --pull never --network none"));
+  assert.ok(dockerCalls.includes(`--volume ${app}:/legacy:ro`));
+  assert.ok(dockerCalls.includes(`--volume ${data}:/data`));
+  assert.ok(dockerCalls.includes(":/migrate-config.js:ro"));
+  assert.ok(dockerCalls.includes("node:22-alpine node /migrate-config.js /legacy/public/index.html /data"));
   assert.ok(fs.existsSync(path.join(app, ".git")));
   assert.strictEqual(fs.readFileSync(path.join(app, "public/index.html"), "utf8"), "versie een\n");
   assert.strictEqual(fs.readFileSync(path.join(data, ".last-deployed-commit"), "utf8").trim(), firstCommit);
