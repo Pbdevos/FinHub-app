@@ -10,7 +10,12 @@ const clientSource = scripts.join("\n");
 function makeContext(runtimeConfig, initialStorage = {}) {
   const elements = new Map();
   const element = (id) => {
-    if (!elements.has(id)) elements.set(id, { id, innerHTML: "", value: "", dataset: {}, classList: { toggle() {} }, querySelectorAll: () => [] });
+    if (!elements.has(id)) elements.set(id, {
+      id, innerHTML: "", value: "", style: {}, dataset: {}, children: [],
+      classList: { toggle() {} }, querySelectorAll: () => [],
+      appendChild(child) { this.children.push(child); },
+      replaceChildren() { this.children.length = 0; },
+    });
     return elements.get(id);
   };
   const storage = new Map(Object.entries(initialStorage).map(([key, value]) => [key, String(value)]));
@@ -23,6 +28,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
       getElementById: element,
       querySelectorAll: () => [],
       addEventListener() {},
+      createElement: () => ({ style: {}, className: "", textContent: "" }),
     },
     localStorage: {
       getItem: (key) => storage.has(key) ? storage.get(key) : null,
@@ -70,6 +76,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
     normEntry, mergeStates, csvHeader, getState: () => state,
     isReleaseMilestone, getReleaseEvents: () => releaseEvents, collapseIcon,
+    isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus,
     pushNieuweMijlpalen, setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;

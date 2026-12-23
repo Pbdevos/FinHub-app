@@ -20,20 +20,22 @@ const config = {
     rendement: 5, inlegA: 100, inlegB: 50, inlegBux: 20, inlegIng: 30,
     inlegKidA: 10, bufferDoel: 1000, pensioenJaar: 2060, autoPilot: false,
     autoDag: 6, opnameSim: false, opnameSpaarKeren: 0, opnameSpaarBedrag: 0,
-    opnameBufferKeren: 0, opnameBufferBedrag: 0, vastlegUur: 17,
+    opnameBufferKeren: 0, opnameBufferBedrag: 0,
+    stortingSim: false, stortingSpaarKeren: 2, stortingSpaarBedrag: 600, vastlegUur: 17,
     kindDoel: 1000, doelKidA: 1000, kindRente: 1.5,
     hypoOrigineel: 200000, hypoRest: 100000, hypoMaandlast: 1000,
     hypoWoz: 300000, hypoWozPeildatum: "2025-01-01", hypoRente: 3,
     hypoStartJaar: 2020, hypoAuto: false, hypoMijlpaal: 0,
   },
   presentation: {
-    milestoneAmounts: [1000, 5000], historyChartStep: 100,
+    milestoneAmounts: [1200, 5000], historyChartStep: 100,
     savingsNote: "Fictieve spaarnotitie", investmentBenchmark: "fictieve beleggingsbenchmark",
     wealthBenchmark: "fictieve vermogensbenchmark",
   },
   entries: [
     { id: "one", jaar: 2025, maand: 1, bufferA: 100, bufferB: 50, spaar: 200, bux: 300, ing: 400, kidA: 25, updatedAt: 1 },
-    { id: "two", jaar: 2025, maand: 2, bufferA: 200, bufferB: 100, spaar: 300, bux: 400, ing: 500, kidA: 50, updatedAt: 2 },
+    { id: "two", jaar: 2025, maand: 2, bufferA: 200, bufferB: 100, spaar: 300, bux: 400, ing: 500, kidA: 50, updatedAt: 2,
+      comments: [{ id: "comment-1", door: "Alex", tekst: "Fictieve testopmerking", tijd: 2 }] },
   ],
   demo: null,
 };
@@ -43,9 +45,10 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.7"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
 assert.strictEqual(context.api.getReleaseEvents().length, 0);
-assert.ok(context.elements.get("app").innerHTML.includes("v1.6.2"));
-assert.ok(context.elements.get("app").innerHTML.includes("b43"));
+assert.ok(context.elements.get("app").innerHTML.includes("v1.6.3"));
+assert.ok(context.elements.get("app").innerHTML.includes("b44"));
 context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
@@ -62,6 +65,13 @@ const releaseContext = makeContext(config, {
 assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7"]');
 assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7"]');
 assert.ok(!releaseContext.elements.get("app").innerHTML.includes("v1.6.1 uitgebracht"));
+const kerstContext = makeContext(config, { "finhub-kerst": "1" });
+assert.strictEqual(kerstContext.api.isKerstModus(), true);
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 24);
+kerstContext.toggleKerst();
+assert.strictEqual(kerstContext.api.isKerstModus(), false);
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 0);
+assert.strictEqual(kerstContext.storage.get("finhub-kerst"), "0");
 assert.ok(context.elements.get("app").innerHTML.length > 1000, "render genereert HTML");
 assert.ok(context.elements.get("app").innerHTML.includes("fictieve beleggingsbenchmark"));
 assert.ok(context.elements.get("app").innerHTML.includes("fictieve vermogensbenchmark"));
@@ -80,6 +90,8 @@ assert.strictEqual(next.ing, 530);
 const projection = context.api.potVooruit(config.entries[1], config.settings);
 assert.ok(projection.length > 12);
 assert.ok(Number.isFinite(projection[0].forecast));
+const projectionWithStorting = context.api.potVooruit(config.entries[1], { ...config.settings, stortingSim: true });
+assert.strictEqual(projectionWithStorting[1].spaarFc - projection[1].spaarFc, 100);
 const csv = context.api.toCsv(config.entries);
 assert.ok(csv.startsWith("jaar;maand;bufferA;bufferB;spaar;bux;ing;kidA"));
 const parsed = context.api.parseCsv(csv);
@@ -96,8 +108,29 @@ const inlegHtml = context.elements.get("app").innerHTML;
 assert.ok(inlegHtml.includes("rgba(42,154,240,0.35)"));
 assert.ok(inlegHtml.includes("rgba(42,154,240,0.07)"));
 assert.ok(inlegHtml.includes("background:#EC4899"));
+assert.ok(inlegHtml.includes("ING (belegd)"));
+assert.ok(!inlegHtml.includes("#9734B5"));
 assert.ok(context.api.collapseIcon(false).includes("▸"));
 assert.ok(context.api.collapseIcon(true).includes("▾"));
+context.setTab("historie");
+const historyHtml = context.elements.get("app").innerHTML;
+assert.ok(historyHtml.includes("history-month"));
+assert.ok(historyHtml.includes("history-meta"));
+assert.ok(historyHtml.includes('title="1 opmerking"'));
+assert.ok(historyHtml.includes('title="2 mijlpalen"'));
+assert.ok(!historyHtml.includes("💬 1</span>"));
+assert.ok(!historyHtml.includes("🎉 2</span>"));
+context.toggleUpdatePaneel();
+assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
+context.toggleUpdatePaneelFromPanel({ target: { closest: () => null } });
+assert.strictEqual(context.api.isUpdatePaneelDicht(), false);
+context.toggleUpdatePaneel();
+context.toggleUpdatePaneelFromPanel({ target: { closest: () => ({}) } });
+assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
+context.handleUpdatePaneelKeydown({ key: "Enter", target: { closest: () => ({}) }, preventDefault() {} });
+assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
+context.handleUpdatePaneelKeydown({ key: "Enter", target: { closest: () => null }, preventDefault() {} });
+assert.strictEqual(context.api.isUpdatePaneelDicht(), false);
 context.setTab("projectie");
 let projectieHtml = context.elements.get("app").innerHTML;
 assert.ok(projectieHtml.includes('onclick="setSettings({opnameSim:true})"'));
@@ -119,6 +152,21 @@ assert.ok(!projectieHtml.match(/<input id="opnbufkeren"[^>]+>/)[0].includes("dis
 context.setOpnameOpen(false);
 context.setOpnameOpen(true);
 assert.ok(context.elements.get("app").innerHTML.match(/<input id="opnbufkeren"[^>]+>/)[0].includes("disabled"));
+context.setSettings({ stortingSim: true });
+assert.strictEqual(context.api.getState().settings.stortingSim, true);
+assert.ok(context.elements.get("app").innerHTML.includes("gesimuleerde spaarinleg"));
+assert.ok(!context.elements.get("app").innerHTML.includes('id="stortingkeren"'));
+context.setStortingOpen(true);
+projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes(">Aanpassen</button>"));
+assert.ok(projectieHtml.match(/<input id="stortingkeren"[^>]+>/)[0].includes("disabled"));
+context.setStortingEdit(true);
+projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes(">Gereed</button>"));
+assert.ok(!projectieHtml.match(/<input id="stortingkeren"[^>]+>/)[0].includes("disabled"));
+context.setStortingOpen(false);
+context.setStortingOpen(true);
+assert.ok(context.elements.get("app").innerHTML.match(/<input id="stortingkeren"[^>]+>/)[0].includes("disabled"));
 context.toggleSettings();
 assert.ok(context.elements.get("app").innerHTML.includes('onclick="toggleSettings()" aria-expanded="true"'));
 
@@ -188,7 +236,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b43");
+    assert.strictEqual(JSON.parse(health.body).build, "b44");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));
