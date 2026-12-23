@@ -90,8 +90,19 @@
   .ptick{border:0;background:none;color:var(--slate-400);font-size:.62rem;font-weight:600;cursor:pointer;padding:.05rem .1rem;line-height:1}
   .upd-rij{display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px dashed var(--slate-200);font-size:.8rem}
   .upd-rij:last-child{border-bottom:0}
+  .history-month{font-weight:600;font-size:.95rem;white-space:nowrap;flex:none;min-width:5.5rem}
+  .history-meta{gap:.3rem!important;flex:none;margin-left:auto}
+  .history-meta .badge.mini{padding:.1rem .3rem;font-size:.65rem}
+  .history-delta,.history-total{white-space:nowrap}
   .ptick:hover{color:var(--slate-700)}
   .ptick.on{color:var(--slate-900)}
+  .kerst-sneeuw{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
+  body.kerst .kerst-sneeuw{display:block}
+  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none}
+  .kerst-decoratie{display:none;position:fixed;right:.75rem;bottom:.75rem;gap:.35rem;pointer-events:none;z-index:19;font-size:1.8rem;opacity:.8;filter:drop-shadow(0 2px 3px rgba(15,23,42,.25))}
+  body.kerst .kerst-decoratie{display:flex}
+  @keyframes kerst-val{to{transform:translateY(110vh) rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.sneeuwvlok{display:none}}
 
   /* ---------- Dark mode ---------- */
   body.dark{background:#0f172a;color:#e2e8f0}
@@ -150,6 +161,8 @@
 <body>
 <div class="wrap" id="app"></div>
 <div id="tooltip"></div>
+<div id="kerst-sneeuw" class="kerst-sneeuw" aria-hidden="true"></div>
+<div class="kerst-decoratie" aria-hidden="true"><span>🎄</span><span>⛄</span></div>
 <script src="/runtime-config.js"></script>
 <script>
 "use strict";
@@ -195,8 +208,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.6.2";
-const BUILD = "b43"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.6.3";
+const BUILD = "b44"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
@@ -404,6 +417,8 @@ function potVooruit(start, settings, family = REAL_FAM){
     ? ((settings.opnameSpaarKeren||0) * (settings.opnameSpaarBedrag||0)) / 12 : 0;
   const opnBuffer = settings.opnameSim !== false
     ? ((settings.opnameBufferKeren||0) * (settings.opnameBufferBedrag||0)) / 12 : 0;
+  const stortingSpaar = settings.stortingSim === true
+    ? ((settings.stortingSpaarKeren||0) * (settings.stortingSpaarBedrag||0)) / 12 : 0;
   const out = [];
   const t0 = start.jaar * 12 + (start.maand - 1);
   const tEnd = num(settings, "pensioenJaar") * 12 + 11;
@@ -419,6 +434,7 @@ function potVooruit(start, settings, family = REAL_FAM){
           kidAmounts[index] = kidAmounts[index]*(1+kr) + num(settings, kid.inlegKey);
         }
       });
+      if(stortingSpaar) spaar += stortingSpaar;
       if(opnSpaar)   spaar   = Math.max(0, spaar   - opnSpaar);
       if(opnBuffer)  buffer  = Math.max(0, buffer  - opnBuffer);
     }
@@ -580,8 +596,8 @@ let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false, kids:false };
-let dark = false, demoMode = false;
-let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, kindEditKid = {};
+let dark = false, demoMode = false, kerstModus = false;
+let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false, kindEditKid = {};
 let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
@@ -852,7 +868,7 @@ function render(){
       </div>`;
     const rijen = f => f.soort==="update" ? rijUpdate(f) : rijMijlpaal(f);
     updatePaneel = `
-    <div class="updatepanel">
+    <div class="updatepanel" onclick="toggleUpdatePaneelFromPanel(event)" onkeydown="handleUpdatePaneelKeydown(event)" role="${updatePaneelDicht?"button":"presentation"}" tabindex="${updatePaneelDicht?0:-1}" style="${updatePaneelDicht?"cursor:pointer":""}">
       <div class="flexrow" style="justify-content:space-between">
         <span class="muted" style="font-weight:600">${updatePaneelDicht?`Laatste updates (${feed.length})`:`Laatste updates · ${dag}`}</span>
         <button class="sluit" onclick="toggleUpdatePaneel()" aria-label="Update-paneel ${updatePaneelDicht?"uitvouwen":"invouwen"}" aria-expanded="${!updatePaneelDicht}">${collapseIcon(!updatePaneelDicht)}</button>
@@ -1031,6 +1047,8 @@ function render(){
     {key:"spaar",label:"Spaargeld",kleur:"#3AA475"},{key:"buffer",label:"Buffer",kleur:"#2A9AF0"},
     {key:"kids",label:KIND_NAMEN,kleur:"#EC4899"},
   ];
+  const stortingSummary = s.stortingSim === true && num(s, "stortingSpaarKeren") * num(s, "stortingSpaarBedrag") > 0
+    ? ` · incl. gesimuleerde spaarinleg (${num(s, "stortingSpaarKeren")}× ${eur(num(s, "stortingSpaarBedrag"))} per jaar)` : "";
 
   const projectie = `
     <div class="card" style="margin-bottom:.5rem">
@@ -1045,7 +1063,7 @@ function render(){
       <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>
     </div>
 
-    <div class="card stat"><div class="muted">Verwacht tijdens pensioen (${s.pensioenJaar})</div><div class="big" style="color:var(--emerald)">${eur(verwacht65)}</div><div class="muted">bij ${s.rendement}% reëel rendement${s.opnameSim!==false&&((s.opnameSpaarKeren*s.opnameSpaarBedrag)+(s.opnameBufferKeren*s.opnameBufferBedrag))>0?` · incl. gesimuleerde opnames (${[s.opnameBufferKeren?`${s.opnameBufferKeren}× ${eur(s.opnameBufferBedrag)} uit de buffer`:"",s.opnameSpaarKeren?`${s.opnameSpaarKeren}× ${eur(s.opnameSpaarBedrag)} uit spaar`:""].filter(Boolean).join(" + ")})`:""}</div></div>
+    <div class="card stat"><div class="muted">Verwacht tijdens pensioen (${s.pensioenJaar})</div><div class="big" style="color:var(--emerald)">${eur(verwacht65)}</div><div class="muted">bij ${s.rendement}% reëel rendement${s.opnameSim!==false&&((s.opnameSpaarKeren*s.opnameSpaarBedrag)+(s.opnameBufferKeren*s.opnameBufferBedrag))>0?` · incl. gesimuleerde opnames (${[s.opnameBufferKeren?`${s.opnameBufferKeren}× ${eur(s.opnameBufferBedrag)} uit de buffer`:"",s.opnameSpaarKeren?`${s.opnameSpaarKeren}× ${eur(s.opnameSpaarBedrag)} uit spaar`:""].filter(Boolean).join(" + ")})`:""}${stortingSummary}</div></div>
 
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:.5rem;margin:.5rem 0">
       <div class="card stat"><div class="muted">Vaste inleg p/m</div><div class="big">${eur(totalInleg(s, FAM))}</div></div>
@@ -1106,6 +1124,36 @@ function render(){
             </div>
           </div>
         </div>` : ""}
+        <div style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+            <div class="flexrow" style="gap:.55rem">
+              <b style="font-size:.85rem">Spaarinleg simuleren</b>
+              <button class="toggle ${s.stortingSim===true?"on":""}" onclick="setSettings({stortingSim:${s.stortingSim!==true}})" aria-label="Spaarinleg simuleren aan/uit" aria-pressed="${s.stortingSim===true}"><span></span></button>
+              <span class="muted" style="font-size:.75rem">${s.stortingSim===true?"Aan":"Uit"}</span>
+            </div>
+            <button class="btn outline" style="display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .6rem;font-size:.75rem" onclick="setStortingOpen(${!stortingOpen})" aria-expanded="${stortingOpen}">
+              <span>Details</span>${collapseIcon(stortingOpen)}
+            </button>
+          </div>
+          <p class="muted" style="margin:.35rem 0 0">Gemiddelde extra stortingen op spaargeld, bovenop de vaste inleg.</p>
+          ${stortingOpen ? `
+          <div style="margin-top:.6rem">
+            <div class="flexrow" style="justify-content:space-between;margin-bottom:.5rem">
+              <span class="muted" style="font-size:.78rem;font-weight:600">Details en aanpasvelden</span>
+              <button class="btn ${stortingEdit?"green":"outline"}" style="padding:.3rem .6rem;font-size:.75rem" onclick="setStortingEdit(${!stortingEdit})">${stortingEdit?"Gereed":"Aanpassen"}</button>
+            </div>
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .7rem">
+              <b style="font-size:.8rem" class="flexrow"><span class="dot" style="width:.55rem;height:.55rem;background:var(--green)"></span>Extra storting op spaargeld</b>
+              <div class="space" style="margin-top:.4rem">
+                <div><label for="stortingkeren">Keer per jaar</label>
+                  <input id="stortingkeren" type="number" min="0" step="1" value="${s.stortingSpaarKeren}" ${stortingEdit?"":"disabled"} onchange="setSettings({stortingSpaarKeren:Math.max(0,Number(this.value)||0)})"></div>
+                <div><label for="stortingbedrag">Gemiddeld per storting</label>
+                  <input id="stortingbedrag" type="number" min="0" step="50" value="${s.stortingSpaarBedrag}" ${stortingEdit?"":"disabled"} onchange="setSettings({stortingSpaarBedrag:Math.max(0,Number(this.value)||0)})"></div>
+              </div>
+              <div class="muted" style="font-size:.7rem;margin-top:.3rem">${s.stortingSpaarKeren?s.stortingSpaarKeren+"× "+eur(s.stortingSpaarBedrag)+" per jaar ≈ "+eur((s.stortingSpaarKeren*s.stortingSpaarBedrag)/12)+" per maand":""}</div>
+            </div>
+          </div>` : ""}
+        </div>
       </div>
       <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Kinderpotjes stoppen automatisch op hun 18e. Pensioen en AOW zitten hier niet in.</p>
     </div>`;
@@ -1117,7 +1165,7 @@ function render(){
     })),
     { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
     { key:"bux",     label:"BUX (belegd)",     kleur:"#FA500F", inlegKey:"inlegBux" },
-    { key:"ing",     label:"ING (belegd)",     kleur:"#9734B5", inlegKey:"inlegIng" },
+    { key:"ing",     label:"ING (belegd)",     kleur:"#FA500F", inlegKey:"inlegIng" },
     ...FAM.kids.map((kid) => ({ key:kid.key, label:kid.naam, kleur:"#EC4899", inlegKey:kid.inlegKey })),
   ];
   const komende = zorgVooruit(D, !demoMode, FAM);
@@ -1134,7 +1182,7 @@ function render(){
   const deltaHtml = id => {
     const d = deltaMap[id];
     if(d === undefined) return "";
-    return `<span style="font-size:.75rem;font-weight:700;color:${d>=0?"var(--emerald)":"var(--red)"}">${d>=0?"+":"−"}${eur(Math.abs(d))}</span>`;
+    return `<span class="history-delta" style="font-size:.75rem;font-weight:700;color:${d>=0?"var(--emerald)":"var(--red)"}">${d>=0?"+":"−"}${eur(Math.abs(d))}</span>`;
   };
 
   const inlegKaart = `
@@ -1206,12 +1254,12 @@ function render(){
       <div class="space" style="margin-top:.6rem">
         ${(histMeer ? sorted.slice().reverse() : sorted.slice(-13).reverse()).map(e=>`
           <button onclick="openDetail('${e.id}')" style="display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--slate-200);background:#fff;border-radius:.5rem;padding:.7rem .8rem;gap:.75rem;text-align:left;cursor:pointer">
-            <span style="font-weight:600;font-size:.95rem">${MAANDEN[e.maand-1]} ${e.jaar}</span>
-            <span class="flexrow" style="gap:.5rem;flex:none">
-              ${(e.comments&&e.comments.length)?`<span class="badge mini" style="border-color:#fbcfe8;background:#fdf2f8;color:#9d174d">💬 ${e.comments.length}</span>`:""}
-              ${mijlCount[e.id]?`<span class="badge amber mini">🎉 ${mijlCount[e.id]}</span>`:""}
+            <span class="history-month">${MAANDEN[e.maand-1]} ${e.jaar}</span>
+            <span class="flexrow history-meta">
+              ${(e.comments&&e.comments.length)?`<span class="badge mini" style="border-color:#fbcfe8;background:#fdf2f8;color:#9d174d" title="${e.comments.length} ${e.comments.length===1?"opmerking":"opmerkingen"}" aria-label="${e.comments.length} ${e.comments.length===1?"opmerking":"opmerkingen"}">💬</span>`:""}
+              ${mijlCount[e.id]?`<span class="badge amber mini" title="${mijlCount[e.id]} ${mijlCount[e.id]===1?"mijlpaal":"mijlpalen"}" aria-label="${mijlCount[e.id]} ${mijlCount[e.id]===1?"mijlpaal":"mijlpalen"}">🎉</span>`:""}
               ${deltaHtml(e.id)}
-              <span style="font-weight:700">${eur(entryTotal(e, FAM))}</span>
+              <span class="history-total" style="font-weight:700">${eur(entryTotal(e, FAM))}</span>
               <span style="color:var(--slate-400)">›</span>
             </span>
           </button>`).join("")}
@@ -1382,6 +1430,11 @@ function render(){
           <span style="font-size:.85rem;font-weight:600">Demo-modus</span>
           <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
         </div>
+        <div class="flexrow" style="justify-content:space-between">
+          <span style="font-size:.85rem;font-weight:600">Kerstmodus</span>
+          <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
+        </div>
+        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sneeuw en een kleine kerstdecoratie op dit toestel.</div>
         ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Aanpassen is uitgeschakeld tot je de demo-modus uit zet.</div>`:""}
         <div>
           <div class="flexrow" style="justify-content:space-between">
@@ -1420,12 +1473,25 @@ function toggleUpdatePaneel(){
   try{ localStorage.setItem("finhub-updates-ingevouwd", updatePaneelDicht?"1":"0"); }catch(e){}
   render();
 }
+function toggleUpdatePaneelFromPanel(event){
+  if(!updatePaneelDicht || event.target.closest("button")) return;
+  toggleUpdatePaneel();
+}
+function handleUpdatePaneelKeydown(event){
+  if(event.target.closest("button")) return;
+  if(updatePaneelDicht && (event.key === "Enter" || event.key === " ")){
+    event.preventDefault();
+    toggleUpdatePaneel();
+  }
+}
 function meerUpdates(){ updateMeer += 10; render(); }
 function toggleSettings(){ settingsOpen = !settingsOpen; render(); }
 function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
 function setOpnameOpen(v){ opnameOpen = v; if(!v) opnameEdit = false; render(); }
 function setOpnameEdit(v){ opnameEdit = v; render(); }
+function setStortingOpen(v){ stortingOpen = v; if(!v) stortingEdit = false; render(); }
+function setStortingEdit(v){ stortingEdit = v; render(); }
 function setKindEdit(key, v){ kindEditKid[key] = v; if(!v) msg = "Kinderdoel opgeslagen."; render(); }
 
 /* ==================== Push-notificaties ==================== */
@@ -1552,6 +1618,31 @@ function pushNieuweMijlpalen(){
     titel:`🎉 Mijlpaal · ${M ? M.label : "app"}`, body, tag:"mijlpaal" })}).catch(()=>{});
 }
 
+function maakSneeuw(){
+  const container = document.getElementById("kerst-sneeuw");
+  if(!container) return;
+  if(typeof container.replaceChildren === "function") container.replaceChildren();
+  else container.innerHTML = "";
+  if(!kerstModus || typeof document.createElement !== "function") return;
+  for(let i=0; i<24; i++){
+    const vlok = document.createElement("span");
+    vlok.className = "sneeuwvlok";
+    vlok.textContent = "❄";
+    vlok.style.left = `${Math.random()*100}%`;
+    vlok.style.animationDuration = `${6+Math.random()*6}s`;
+    vlok.style.animationDelay = `${-Math.random()*12}s`;
+    vlok.style.fontSize = `${0.65+Math.random()*0.85}rem`;
+    vlok.style.opacity = `${0.25+Math.random()*0.45}`;
+    container.appendChild(vlok);
+  }
+}
+function toggleKerst(){
+  kerstModus = !kerstModus;
+  try{ localStorage.setItem("finhub-kerst", kerstModus?"1":"0"); }catch(e){}
+  document.body.classList.toggle("kerst", kerstModus);
+  maakSneeuw();
+  render();
+}
 function toggleDark(){
   dark = !dark;
   try{ localStorage.setItem("finhub-dark", dark?"1":"0"); }catch(e){}
@@ -1707,8 +1798,11 @@ function autoPilot(){
 /* ==================== Start ==================== */
 try{ dark = localStorage.getItem("finhub-dark")==="1"; }catch(e){}
 try{ demoMode = localStorage.getItem("finhub-demo")==="1"; }catch(e){}
+try{ kerstModus = localStorage.getItem("finhub-kerst")==="1"; }catch(e){}
 try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1"; }catch(e){}
 document.body.classList.toggle("dark", dark);
+document.body.classList.toggle("kerst", kerstModus);
+maakSneeuw();
 saveLocal(state);
 (function releaseCheck(){
   if(isReleaseMilestone(APP_VERSION) && !releaseEvents.some(r => r.versie === APP_VERSION)){
@@ -1734,8 +1828,8 @@ window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDeta
 window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.plaatsComment = plaatsComment;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
-window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
-window.toggleUpdatePaneel = toggleUpdatePaneel; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
+window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
+window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 </script>
 </body>
 </html>
