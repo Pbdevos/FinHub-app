@@ -10,10 +10,10 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const {cleanId, validateNewPot, mergePots, mergeSettings} = require("./pots.js");
+const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b45"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b46"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -32,17 +32,25 @@ function readJson(file, fallback) {
   }
 }
 
+function configuredKids() {
+  const base = readJson(DEFAULT_CONFIG_FILE, {});
+  const custom = readJson(CONFIG_FILE, {});
+  return Array.isArray(custom.kids) ? custom.kids : (base.kids || []);
+}
+
 function loadRuntimeConfig() {
   const base = readJson(DEFAULT_CONFIG_FILE, {});
   const custom = readJson(CONFIG_FILE, {});
   const stored = loadState();
   const configuredPots = Array.isArray(custom.pots) ? custom.pots : (base.pots || []);
+  const deletedPots = stored?.verwijderdePots || {};
+  const deletedKids = stored?.verwijderdeKids || {};
   return {
     ...base,
     ...custom,
     people: Array.isArray(custom.people) ? custom.people : (base.people || []),
-    kids: Array.isArray(custom.kids) ? custom.kids : (base.kids || []),
-    pots: Array.isArray(stored?.pots) ? mergePots(stored.pots, []) : configuredPots,
+    kids: mergeKids(Array.isArray(stored?.kids) ? stored.kids : configuredKids(), [], deletedKids),
+    pots: mergePots(Array.isArray(stored?.pots) ? stored.pots : configuredPots, [], deletedPots),
     settings: { ...(base.settings || {}), ...(custom.settings || {}) },
     presentation: { ...(base.presentation || {}), ...(custom.presentation || {}) },
     entries: Array.isArray(custom.entries) ? custom.entries : (base.entries || []),
@@ -77,6 +85,10 @@ function loadState() {
   } catch {
     return null;
   }
+}
+
+function newState() {
+  return {entries:[], settings:{}, settingsUpdatedAt:0, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}};
 }
 
 function saveState(s) {
@@ -146,14 +158,23 @@ function merge(incoming) {
   }
   cur.entries = Object.values(map).sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
   cur.verwijderd = ver;
-  const currentPots = mergePots(cur.pots, []);
-  const incomingPots = mergePots([], incoming.pots);
-  const pots = mergePots(currentPots, incomingPots);
-  const custom = mergeSettings(cur, incoming, currentPots, incomingPots, pots);
-  cur.settings = custom.settings;
-  cur.settingsUpdatedAt = custom.settingsUpdatedAt;
-  cur.pots = custom.pots;
-  cur.potsUpdatedAt = Math.max(Number(cur.potsUpdatedAt) || 0, Number(incoming.potsUpdatedAt) || 0, ...custom.pots.map(pot => pot.updatedAt || 0));
+  const deletedPots = mergeDeletions(cur.verwijderdePots, incoming.verwijderdePots);
+  const deletedKids = mergeDeletions(cur.verwijderdeKids, incoming.verwijderdeKids);
+  const currentPots = mergePots(cur.pots, [], deletedPots);
+  const incomingPots = mergePots([], incoming.pots, deletedPots);
+  const pots = mergePots(currentPots, incomingPots, deletedPots);
+  const currentKids = mergeKids(Array.isArray(cur.kids) ? cur.kids : configuredKids(), [], deletedKids);
+  const incomingKids = mergeKids([], incoming.kids, deletedKids);
+  const kids = mergeKids(currentKids, incomingKids, deletedKids);
+  const savings = mergeSettings(cur, incoming, [...currentKids, ...currentPots], [...incomingKids, ...incomingPots], [...kids, ...pots]);
+  cur.settings = savings.settings;
+  cur.settingsUpdatedAt = savings.settingsUpdatedAt;
+  cur.kids = savings.pots.filter(item => item.type === "kid");
+  cur.pots = savings.pots.filter(item => item.type !== "kid");
+  cur.verwijderdePots = deletedPots;
+  cur.verwijderdeKids = deletedKids;
+  cur.potsUpdatedAt = Math.max(Number(cur.potsUpdatedAt) || 0, Number(incoming.potsUpdatedAt) || 0, ...pots.map(pot => pot.updatedAt || 0));
+  cur.kidsUpdatedAt = Math.max(Number(cur.kidsUpdatedAt) || 0, Number(incoming.kidsUpdatedAt) || 0, ...kids.map(kid => kid.updatedAt || 0));
   const iv = incoming.vooruit;
   if (iv && iv.jaar && iv.maand) {
     if (!cur.vooruit || cur.vooruit.jaar !== iv.jaar || cur.vooruit.maand !== iv.maand
@@ -214,7 +235,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET") {
       const s = loadState();
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(s || { entries: [], settings: null, settingsUpdatedAt: 0, pots: [], potsUpdatedAt: 0, vooruit: null }));
+      return res.end(JSON.stringify(s || {...newState(), settings:null}));
     }
     if (req.method === "POST") {
       try {
@@ -234,21 +255,22 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/pots" && req.method === "GET") {
     const state = loadState();
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({pots:mergePots(state?.pots, []), potsUpdatedAt:Number(state?.potsUpdatedAt) || 0}));
+    return res.end(JSON.stringify({pots:mergePots(state?.pots, [], state?.verwijderdePots), potsUpdatedAt:Number(state?.potsUpdatedAt) || 0}));
   }
 
   if (url.pathname === "/api/pots" && req.method === "POST") {
     try {
       const body = await readBody(req);
-      const current = loadState() || {entries:[], settings:{}, settingsUpdatedAt:0, pots:[], potsUpdatedAt:0, vooruit:null, verwijderd:{}};
-      const currentPots = mergePots(current.pots, []);
+      const current = loadState() || newState();
+      const currentPots = mergePots(current.pots, [], current.verwijderdePots);
+      const currentKids = mergeKids(Array.isArray(current.kids) ? current.kids : configuredKids(), [], current.verwijderdeKids);
       const requestedId = cleanId(body.id);
       const existing = currentPots.find(pot => pot.id === requestedId);
       if (existing) {
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ok:true, pot:existing, state:{...current, pots:currentPots}}));
       }
-      const pot = validateNewPot(body, currentPots);
+      const pot = validateNewPot(body, [...currentKids, ...currentPots]);
       const timestamp = Date.now();
       const next = {
         ...current,
@@ -267,6 +289,96 @@ const server = http.createServer(async (req, res) => {
     } catch (error) {
       res.writeHead(400, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({error:error.message || "De spaarpot kon niet worden toegevoegd."}));
+    }
+  }
+
+  if (url.pathname === "/api/pots/delete" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const id = cleanId(body.id);
+      if (id.length < 8 || id.length > 64) throw new Error("Ongeldig spaarpotje.");
+      const current = loadState() || newState();
+      const timestamp = Date.now();
+      const deleted = mergeDeletions(current.verwijderdePots, {[id]:timestamp});
+      const next = {
+        ...current,
+        pots:mergePots(current.pots, [], deleted),
+        potsUpdatedAt:Math.max(timestamp, Number(current.potsUpdatedAt) || 0),
+        verwijderdePots:deleted,
+      };
+      saveState(next);
+      dagSnapshot();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:next}));
+    } catch (error) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De spaarpot kon niet worden verwijderd."}));
+    }
+  }
+
+  if (url.pathname === "/api/kids" && req.method === "GET") {
+    const state = loadState();
+    const kids = mergeKids(Array.isArray(state?.kids) ? state.kids : configuredKids(), [], state?.verwijderdeKids);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({kids, kidsUpdatedAt:Number(state?.kidsUpdatedAt) || 0}));
+  }
+
+  if (url.pathname === "/api/kids" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const currentKids = mergeKids(Array.isArray(current.kids) ? current.kids : configuredKids(), [], current.verwijderdeKids);
+      const currentPots = mergePots(current.pots, [], current.verwijderdePots);
+      const requestedId = cleanId(body.id);
+      const existing = currentKids.find(kid => kid.id === requestedId);
+      if (existing) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ok:true, kid:existing, state:{...current, kids:currentKids}}));
+      }
+      const kid = validateNewKid(body, [...currentKids, ...currentPots]);
+      const timestamp = Date.now();
+      const next = {
+        ...current,
+        entries:current.entries || [],
+        settings:{...(current.settings || {}), [kid.doelKey]:kid.doel, [kid.inlegKey]:kid.inleg},
+        settingsUpdatedAt:timestamp,
+        kids:[...currentKids, kid],
+        kidsUpdatedAt:Math.max(timestamp, kid.updatedAt || 0),
+        vooruit:current.vooruit || null,
+        verwijderd:current.verwijderd || {},
+      };
+      saveState(next);
+      dagSnapshot();
+      res.writeHead(201, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, kid, state:next}));
+    } catch (error) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "Het kinderpotje kon niet worden toegevoegd."}));
+    }
+  }
+
+  if (url.pathname === "/api/kids/delete" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const id = cleanId(body.id);
+      if (!id || id.length > 64) throw new Error("Ongeldig kinderpotje.");
+      const current = loadState() || newState();
+      const timestamp = Date.now();
+      const deleted = mergeDeletions(current.verwijderdeKids, {[id]:timestamp});
+      const currentKids = Array.isArray(current.kids) ? current.kids : configuredKids();
+      const next = {
+        ...current,
+        kids:mergeKids(currentKids, [], deleted),
+        kidsUpdatedAt:Math.max(timestamp, Number(current.kidsUpdatedAt) || 0),
+        verwijderdeKids:deleted,
+      };
+      saveState(next);
+      dagSnapshot();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:next}));
+    } catch (error) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "Het kinderpotje kon niet worden verwijderd."}));
     }
   }
 

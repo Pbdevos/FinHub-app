@@ -5,8 +5,12 @@ const FIXED_POT_COLORS = ["#2A9AF0", "#38BDF8", "#3AA475", "#FA500F", "#EC4899"]
 const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ""));
 const cleanId = value => String(value || "").replace(/[^A-Za-z0-9_]/g, "");
 const potKeyForId = id => `pot_${cleanId(id)}`;
+const kidKeyForId = id => `kid_${cleanId(id)}`;
+const safeKey = (value, fallback) => /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(String(value || "")) ? String(value) : fallback;
 const potDoel = (settings, pot) => Math.max(0, Number(settings?.[pot.doelKey] ?? pot.doel) || 0);
 const potInleg = (settings, pot) => Math.max(0, Number(settings?.[pot.inlegKey] ?? pot.inleg) || 0);
+const kidDoel = (settings, kid) => Math.max(0, Number(settings?.[kid.doelKey] ?? kid.doel ?? settings?.kindDoel) || 0);
+const kidInleg = (settings, kid) => Math.max(0, Number(settings?.[kid.inlegKey] ?? kid.inleg) || 0);
 
 function freeColor(existing = []) {
   const used = new Set([...FIXED_POT_COLORS, ...existing.map(pot => pot.kleur)].filter(Boolean).map(kleur => String(kleur).toLowerCase()));
@@ -42,7 +46,7 @@ function normalizePot(input, options = {}) {
 }
 
 function validateNewPot(input, existing = []) {
-  if (existing.length >= 50) throw new Error("Het maximum van 50 spaarpotten is bereikt.");
+  if (existing.length >= 50) throw new Error("Het maximum van 50 spaarpotjes (eigen en kinderpotjes samen) is bereikt.");
   const doel = Number(input?.doel), inleg = Number(input?.inleg);
   if (!Number.isFinite(doel) || doel <= 0) throw new Error("Het spaardoel moet een positief bedrag zijn.");
   if (!Number.isFinite(inleg) || inleg < 0) throw new Error("De maandelijkse inleg moet nul of hoger zijn.");
@@ -52,7 +56,17 @@ function validateNewPot(input, existing = []) {
   return pot;
 }
 
-function mergePots(localList, remoteList) {
+function mergeDeletions(local = {}, remote = {}) {
+  const result = {...(local || {})};
+  for (const [key, value] of Object.entries(remote || {})) result[key] = Math.max(Number(result[key]) || 0, Number(value) || 0);
+  return result;
+}
+function isDeleted(item, deleted = {}) {
+  const timestamp = Number(deleted?.[item.id]) || 0;
+  return timestamp > 0 && timestamp >= (Number(item.updatedAt) || 0);
+}
+
+function mergePots(localList, remoteList, deleted = {}) {
   const map = new Map();
   for (const raw of Array.isArray(localList) ? localList : []) {
     const pot = normalizePot(raw);
@@ -64,7 +78,7 @@ function mergePots(localList, remoteList) {
     const current = map.get(pot.id);
     if (!current || pot.updatedAt >= current.updatedAt) map.set(pot.id, pot);
   }
-  return [...map.values()];
+  return [...map.values()].filter(pot => !isDeleted(pot, deleted));
 }
 
 function mergeSettings(local, remote, localPots, remotePots, pots) {
@@ -95,8 +109,75 @@ function mergeSettings(local, remote, localPots, remotePots, pots) {
   return {
     settings,
     settingsUpdatedAt:Math.max(lTs, rTs),
-    pots:pots.map(pot => ({...pot, doel:potDoel(settings, pot), inleg:potInleg(settings, pot)})),
+    pots:pots.map(pot => {
+      const hasDoel = pot.doel !== undefined || settings?.[pot.doelKey] !== undefined;
+      return {...pot,
+        doel:pot.type === "kid" && !hasDoel ? undefined : (pot.type === "kid" ? kidDoel(settings, pot) : potDoel(settings, pot)),
+        inleg:pot.type === "kid" ? kidInleg(settings, pot) : potInleg(settings, pot),
+      };
+    }),
   };
 }
 
-module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, potDoel, potInleg, freeColor, normalizePot, validateNewPot, mergePots, mergeSettings};
+function normalizeKid(input, options = {}) {
+  if (!input || typeof input !== "object") return null;
+  const naam = typeof input.naam === "string" ? input.naam.trim() : "";
+  if (!naam || naam.length > 60) return null;
+  const legacyKey = cleanId(input.key);
+  let id = cleanId(input.id);
+  if (options.generateId) {
+    if (!id || id.length < 8 || id.length > 64 || (options.existing || []).some(kid => kid.id === id)) {
+      do { id = crypto.randomBytes(12).toString("hex"); } while ((options.existing || []).some(kid => kid.id === id));
+    }
+  } else {
+    if (!id && legacyKey) id = `kid_${legacyKey}`;
+    if (!id || id.length > 64) return null;
+  }
+  const key = options.generateId ? kidKeyForId(id) : (legacyKey || kidKeyForId(id));
+  const doel = input.doel === undefined ? undefined : Number(input.doel);
+  const inleg = input.inleg === undefined ? undefined : Number(input.inleg);
+  if ((doel !== undefined && (!Number.isFinite(doel) || doel < 0)) || (inleg !== undefined && (!Number.isFinite(inleg) || inleg < 0))) return null;
+  if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
+  const geboortejaar = Number(input.geboortejaar) || new Date().getFullYear();
+  const volwassen = Number(input.volwassen) || geboortejaar + 18;
+  const volwassenMaand = Number(input.volwassenMaand) || 12;
+  const timestamp = Number(input.updatedAt) || 0;
+  return {
+    id, key, entryKey:key, type:"kid", naam,
+    kleur:isHexColor(input.kleur) ? input.kleur : (options.generateId ? freeColor(options.existing || []) : "#EC4899"),
+    inlegKey:safeKey(input.inlegKey, `inleg_${key}`), doelKey:safeKey(input.doelKey, `doel_${key}`), csvKey:safeKey(input.csvKey, key),
+    doel, inleg, geboortejaar, volwassen, volwassenMaand,
+    createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
+  };
+}
+
+function validateNewKid(input, existing = []) {
+  if (existing.length >= 50) throw new Error("Het maximum van 50 spaarpotjes (eigen en kinderpotjes samen) is bereikt.");
+  const doel = Number(input?.doel), inleg = Number(input?.inleg), geboortejaar = Number(input?.geboortejaar);
+  if (!Number.isFinite(doel) || doel <= 0) throw new Error("Het spaardoel moet een positief bedrag zijn.");
+  if (!Number.isFinite(inleg) || inleg < 0) throw new Error("De maandelijkse inleg moet nul of hoger zijn.");
+  if (!Number.isInteger(geboortejaar) || geboortejaar < 1900 || geboortejaar > new Date().getFullYear()) throw new Error("Vul een geldig geboortejaar in.");
+  const volwassenMaand = Number(input?.volwassenMaand || 12);
+  if (!Number.isInteger(volwassenMaand) || volwassenMaand < 1 || volwassenMaand > 12) throw new Error("Vul een geldige maand in.");
+  if (input?.automatisch === true || !input?.kleur) input = {...input, kleur:freeColor(existing)};
+  const kid = normalizeKid({...input, doel, inleg, geboortejaar, volwassen:geboortejaar + 18, volwassenMaand, createdAt:Date.now(), updatedAt:Date.now()}, {generateId:true, existing});
+  if (!kid) throw new Error("Vul een geldige naam van maximaal 60 tekens en een geldige kleur in.");
+  return kid;
+}
+
+function mergeKids(localList, remoteList, deleted = {}) {
+  const map = new Map();
+  for (const raw of Array.isArray(localList) ? localList : []) {
+    const kid = normalizeKid(raw);
+    if (kid) map.set(kid.id, kid);
+  }
+  for (const raw of Array.isArray(remoteList) ? remoteList : []) {
+    const kid = normalizeKid(raw);
+    if (!kid) continue;
+    const current = map.get(kid.id);
+    if (!current || kid.updatedAt >= current.updatedAt) map.set(kid.id, kid);
+  }
+  return [...map.values()].filter(kid => !isDeleted(kid, deleted));
+}
+
+module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, kidKeyForId, safeKey, potDoel, potInleg, kidDoel, kidInleg, freeColor, normalizePot, validateNewPot, mergePots, normalizeKid, validateNewKid, mergeKids, mergeDeletions, isDeleted, mergeSettings};
