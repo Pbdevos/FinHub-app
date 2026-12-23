@@ -47,8 +47,8 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
 assert.strictEqual(context.api.getReleaseEvents().length, 1);
-assert.ok(context.elements.get("app").innerHTML.includes("v1.7"));
-assert.ok(context.elements.get("app").innerHTML.includes("b45"));
+assert.ok(context.elements.get("app").innerHTML.includes("v1.8"));
+assert.ok(context.elements.get("app").innerHTML.includes("b46"));
 context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
@@ -62,8 +62,8 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7"]');
-assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7"]');
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7","v1.8"]');
+assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7","v1.8"]');
 assert.ok(!releaseContext.elements.get("app").innerHTML.includes("v1.6.1 uitgebracht"));
 const kerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
@@ -236,7 +236,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b45");
+    assert.strictEqual(JSON.parse(health.body).build, "b46");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

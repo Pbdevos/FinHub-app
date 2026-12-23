@@ -4,10 +4,11 @@ Een offline-friendly PWA voor gezamenlijk financieel overzicht, met synchronisat
 
 Pure Node.js, zonder frameworks of npm-dependencies.
 
-## Features (v1.7)
+## Features (v1.8)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
 - **Eigen spaarpotten** — naam, spaardoel, maandelijkse inleg en een automatische of zelfgekozen kleur; de automatische inleg stopt op het doel en ook offline aanmaken synchroniseert later
+- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met zichtbaar en aanpasbaar spaardoel, toevoegen en verwijderen na bevestiging
 - **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag
@@ -25,10 +26,10 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 
 - `data/config.json` — namen, veldkoppelingen, instellingen en presentatiekeuzes
 - `data/demo.json` — afgeschermde demodata
-- `data/state.json` — gesynchroniseerde maandgegevens, instellingen en eigen spaarpotten
+- `data/state.json` — gesynchroniseerde maandgegevens, instellingen, eigen spaarpotten, kinderpotjes en verwijdermarkeringen
 - `data/vapid.json` en `data/push.json` — pushsleutels en abonnementen
 
-De volledige map `data/` staat in `.gitignore`. Deel deze map nooit via Git. Ook `/runtime-config.js`, `/api/state` en `/api/pots` bevatten privégegevens: gebruik daarom afgeschermde toegang zoals Tailscale en stel de app niet onbeveiligd open op internet.
+De volledige map `data/` staat in `.gitignore`. Deel deze map nooit via Git. Ook `/runtime-config.js`, `/api/state`, `/api/pots` en `/api/kids` bevatten privégegevens: gebruik daarom afgeschermde toegang zoals Tailscale en stel de app niet onbeveiligd open op internet.
 
 ## Installatie
 
@@ -98,6 +99,7 @@ node tests/service-worker.test.js
 node tests/migrate-config.test.js
 node tests/updater.test.js
 node tests/pots.test.js
+node tests/management.test.js
 ```
 
 De tests gebruiken fictieve gegevens, tijdelijke mappen, loopback en een nep-Dockercommando.

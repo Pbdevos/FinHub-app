@@ -74,8 +74,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
   context.api = vm.runInContext(`({
     entryTotal, bufferTotal, kidsTotal, customPotTotal, customPotInleg, totalInleg, expectedNext, potVooruit,
     toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
-    normEntry, normPot, mergeStates, mergePots, csvHeader, getState: () => state,
-    potDoel, potInleg, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [],
+    normEntry, normPot, normKid, mergeStates, mergePots, mergeKids, csvHeader, getState: () => state,
+    potDoel, potInleg, kidDoel, kidInleg, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],
     isReleaseMilestone, getReleaseEvents: () => releaseEvents, collapseIcon,
     isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus,
     pushNieuweMijlpalen, setPushStatus: value => { PUSH.status = value; },

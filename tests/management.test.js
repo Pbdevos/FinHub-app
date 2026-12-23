@@ -1,0 +1,185 @@
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const {spawn} = require("child_process");
+const {makeContext} = require("./client-harness");
+
+const root = path.resolve(__dirname, "..");
+const legacyKid = {key:"k1", naam:"Noor <b>", geboortejaar:2020, volwassen:2038, volwassenMaand:6, inlegKey:"inlegK1", doelKey:"doelK1", csvKey:"k1"};
+const customPot = {id:"managepot1", key:"pot_managepot1", entryKey:"pot_managepot1", type:"custom", inlegKey:"inleg_pot_managepot1", doelKey:"doel_pot_managepot1", csvKey:"pot_managepot1", naam:"Vakantie <i>", kleur:"#8B5CF6", doel:800, inleg:40, createdAt:1, updatedAt:1};
+const settings = {
+  rendement:5, inlegPersonA:100, inlegPersonB:50, inlegBux:20, inlegIng:30,
+  bufferDoel:1000, pensioenJaar:2060, autoPilot:false, autoDag:6,
+  opnameSim:false, opnameSpaarKeren:0, opnameSpaarBedrag:0, opnameBufferKeren:0, opnameBufferBedrag:0,
+  stortingSim:false, stortingSpaarKeren:0, stortingSpaarBedrag:0, kindDoel:1000, kindRente:1.5,
+  doelK1:1200, inlegK1:25, [customPot.doelKey]:800, [customPot.inlegKey]:40,
+  hypoOrigineel:1000, hypoRest:500, hypoMaandlast:50, hypoWoz:2000, hypoWozPeildatum:"2025-01-01",
+  hypoRente:3, hypoStartJaar:2020, hypoAuto:false, hypoMijlpaal:0, vastlegUur:17,
+};
+const entries = [
+  {id:"one", jaar:2025, maand:1, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, k1:50, [customPot.key]:60, updatedAt:1},
+  {id:"two", jaar:2025, maand:2, bufferA:200, bufferB:100, spaar:300, bux:400, ing:500, k1:100, [customPot.key]:120, updatedAt:2},
+];
+const config = {
+  familyLabel:"Testfamilie",
+  people:[
+    {key:"personA", naam:"Alex", entryKey:"bufferA", inlegKey:"inlegPersonA", csvKey:"bufferA", avatarClass:"person-a"},
+    {key:"personB", naam:"Sam", entryKey:"bufferB", inlegKey:"inlegPersonB", csvKey:"bufferB", avatarClass:"person-b"},
+  ],
+  kids:[legacyKid], pots:[customPot], settings, entries, presentation:{milestoneAmounts:[], historyChartStep:100}, demo:null,
+};
+
+async function testClientManagement() {
+  const context = makeContext(config);
+  const kid = context.api.getKids()[0];
+  assert.strictEqual(kid.key, "k1", "legacy-kindersleutel blijft behouden");
+  assert.strictEqual(kid.id, "kid_k1", "ook een korte legacy-sleutel krijgt een stabiele ID");
+  const html = context.elements.get("app").innerHTML;
+  assert.ok(html.includes("Noor &lt;b&gt;"));
+  assert.ok(html.includes("Vakantie &lt;i&gt;"));
+  assert.ok(html.includes("Spaardoel"));
+  assert.ok(html.includes("Doel aanpassen"));
+  assert.ok(html.includes("Verwijderen"));
+  assert.ok(html.includes("+ voeg kinderpotje toe"));
+
+  context.setSavingsEdit("kid", kid.id, true);
+  assert.ok(context.elements.get("app").innerHTML.includes(`id="doel-kid-${kid.id}"`));
+  context.setSettings({[kid.doelKey]:1500});
+  assert.strictEqual(context.api.getState().settings[kid.doelKey], 1500);
+  assert.strictEqual(context.api.getKids()[0].doel, 1500);
+  assert.ok(context.api.getState().kidsUpdatedAt > 0);
+  context.setSavingsEdit("custom", customPot.id, true);
+  context.setSettings({[customPot.doelKey]:900});
+  assert.strictEqual(context.api.getState().settings[customPot.doelKey], 900);
+  assert.strictEqual(context.api.getPots()[0].doel, 900);
+  assert.ok(context.api.getState().potsUpdatedAt > 0);
+
+  const globalSettings = {...settings};
+  delete globalSettings.doelK1;
+  const globalContext = makeContext({...config, settings:globalSettings});
+  const globalKid = globalContext.api.getKids()[0];
+  assert.strictEqual(globalContext.api.kidDoel(globalContext.api.getState().settings, globalKid), 1000);
+  globalContext.setSettings({kindDoel:1400});
+  assert.strictEqual(globalContext.api.kidDoel(globalContext.api.getState().settings, globalKid), 1400, "algemeen kinddoel blijft dynamisch");
+  assert.strictEqual(globalContext.api.getState().settings[globalKid.doelKey], undefined, "sync maakt geen vast individueel doel");
+
+  let confirmation = "";
+  context.confirm = message => { confirmation = message; return false; };
+  await context.verwijderPot(customPot.id);
+  assert.ok(confirmation.includes("Weet je het zeker"));
+  assert.strictEqual(context.api.getPots().length, 1, "annuleren verwijdert niets");
+
+  context.navigator.onLine = false;
+  context.confirm = () => true;
+  await context.verwijderPot(customPot.id);
+  assert.strictEqual(context.api.getPots().length, 0);
+  assert.ok(context.api.getState().verwijderdePots[customPot.id] > 0);
+  const stalePot = context.api.mergeStates(context.api.getState(), {entries:[], settings:context.api.getState().settings, settingsUpdatedAt:0, pots:[customPot], potsUpdatedAt:0, kids:context.api.getKids(), kidsUpdatedAt:0});
+  assert.strictEqual(stalePot.pots.length, 0, "een oude remote pot komt niet terug na verwijderen");
+
+  const kidContext = makeContext(config);
+  kidContext.navigator.onLine = false;
+  kidContext.confirm = () => true;
+  const legacyId = kidContext.api.getKids()[0].id;
+  await kidContext.verwijderKid(legacyId);
+  assert.strictEqual(kidContext.api.getKids().length, 0);
+  assert.ok(kidContext.api.getState().verwijderdeKids[legacyId] > 0);
+  const staleKid = kidContext.api.mergeStates(kidContext.api.getState(), {entries:[], settings:kidContext.api.getState().settings, settingsUpdatedAt:0, pots:kidContext.api.getPots(), potsUpdatedAt:0, kids:[legacyKid], kidsUpdatedAt:0});
+  assert.strictEqual(staleKid.kids.length, 0, "een oude remote kinderpot komt niet terug na verwijderen");
+
+  const addContext = makeContext(config);
+  addContext.navigator.onLine = false;
+  addContext.togglePotForm("kid");
+  addContext.setPotFormVeld("naam", "Nieuwe <i>kind</i>");
+  addContext.setPotFormVeld("doel", "2000");
+  addContext.setPotFormVeld("inleg", "50");
+  addContext.setPotFormVeld("geboortejaar", "2022");
+  await addContext.voegKidToe();
+  const added = addContext.api.getKids().find(item => item.naam === "Nieuwe <i>kind</i>");
+  assert.ok(added, "nieuw kinderpotje is lokaal toegevoegd");
+  assert.strictEqual(added.doel, 2000);
+  assert.strictEqual(added.inleg, 50);
+  assert.strictEqual(added.volwassen, 2040);
+  assert.strictEqual(addContext.api.getState().settings[added.doelKey], 2000);
+  assert.strictEqual(addContext.api.getState().settings[added.inlegKey], 50);
+  assert.strictEqual(addContext.api.getState().vooruit[added.key], 50, "nieuwe kinderinleg staat direct in komende inleg");
+  assert.ok(addContext.elements.get("app").innerHTML.includes("Nieuwe &lt;i&gt;kind&lt;/i&gt;"));
+}
+
+function request(port, route, method = "GET", payload) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json"} : {}}, res => {
+      let body = "";
+      res.on("data", chunk => { body += chunk; });
+      res.on("end", () => resolve({status:res.statusCode, body, headers:res.headers}));
+    });
+    req.on("error", reject);
+    if (payload) req.write(JSON.stringify(payload));
+    req.end();
+  });
+}
+
+async function testServerManagement() {
+  const dataDir = fs.mkdtempSync("/tmp/finhub-management-test-");
+  const defaultConfig = JSON.parse(fs.readFileSync(path.join(root, "config.default.json"), "utf8"));
+  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({...defaultConfig, kids:[legacyKid], settings:{...defaultConfig.settings, ...settings}}));
+  fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries, settings, settingsUpdatedAt:2, pots:[customPot], potsUpdatedAt:1, verwijderdePots:{}, kids:[legacyKid], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}}));
+  const port = 18424;
+  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
+  try {
+    let ready = false;
+    for (let i=0; i<50; i++) {
+      try { if ((await request(port, "/api/health")).status === 200) { ready = true; break; } } catch {}
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(ready, "server start op loopback");
+    let response = await request(port, "/api/kids", "POST", {id:"badkid01", naam:"Fout jaar", doel:1000, inleg:20, geboortejaar:1800});
+    assert.strictEqual(response.status, 400);
+    response = await request(port, "/api/kids", "POST", {id:"newkid01", naam:"Server kind", doel:1000, inleg:25, geboortejaar:2021, automatisch:true});
+    assert.strictEqual(response.status, 201, response.body);
+    const created = JSON.parse(response.body);
+    assert.strictEqual(created.kid.key, "kid_newkid01");
+    assert.strictEqual(created.kid.volwassen, 2039);
+    assert.strictEqual(created.state.kids.length, 2);
+    assert.strictEqual(created.state.settings[created.kid.doelKey], 1000);
+
+    response = await request(port, "/api/pots/delete", "POST", {id:customPot.id});
+    assert.strictEqual(response.status, 200, response.body);
+    assert.strictEqual(JSON.parse(response.body).state.pots.length, 0);
+    response = await request(port, "/api/kids/delete", "POST", {id:"kid_k1"});
+    assert.strictEqual(response.status, 200, response.body);
+    assert.strictEqual(JSON.parse(response.body).state.kids.length, 1);
+
+    response = await request(port, "/api/state", "POST", {entries:[], settings:{}, settingsUpdatedAt:0, pots:[customPot], potsUpdatedAt:0, verwijderdePots:{}, kids:[legacyKid], kidsUpdatedAt:0, verwijderdeKids:{}, verwijderd:[]});
+    assert.strictEqual(response.status, 200, response.body);
+    const afterStale = JSON.parse(response.body);
+    assert.strictEqual(afterStale.pots.length, 0, "server accepteert geen stale pot na delete");
+    assert.ok(!afterStale.kids.some(kid => kid.key === "k1"), "server accepteert geen stale kind na delete");
+    assert.ok(afterStale.kids.some(kid => kid.key === "kid_newkid01"));
+    const rawState = JSON.parse(fs.readFileSync(path.join(dataDir, "state.json"), "utf8"));
+    assert.strictEqual(rawState.entries[0].k1, 50, "ruwe kinderhistorie blijft bewaard");
+    assert.strictEqual(rawState.entries[0][customPot.key], 60, "ruwe eigen-pothistorie blijft bewaard");
+
+    response = await request(port, "/runtime-config.js");
+    assert.ok(response.body.includes("kid_newkid01"));
+    assert.ok(!response.body.includes("Noor"));
+    assert.ok(!response.body.includes("Vakantie"));
+
+    const newKid = afterStale.kids.find(kid => kid.key === "kid_newkid01");
+    const updatedKid = {...newKid, doel:1500, inleg:35, updatedAt:(newKid.updatedAt || 0) + 1};
+    response = await request(port, "/api/state", "POST", {entries:[], settings:{[newKid.doelKey]:1500, [newKid.inlegKey]:35}, settingsUpdatedAt:Date.now() + 1000, pots:[], potsUpdatedAt:0, kids:[updatedKid], kidsUpdatedAt:updatedKid.updatedAt, verwijderd:[]});
+    assert.strictEqual(response.status, 200, response.body);
+    const updated = JSON.parse(response.body);
+    assert.strictEqual(updated.settings[newKid.doelKey], 1500);
+    assert.strictEqual(updated.settings[newKid.inlegKey], 35);
+  } finally {
+    child.kill("SIGTERM");
+    fs.rmSync(dataDir, {recursive:true, force:true});
+  }
+}
+
+testClientManagement().then(testServerManagement).then(() => console.log("Beheertests: OK")).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
