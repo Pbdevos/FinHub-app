@@ -4,7 +4,7 @@ Een offline-friendly PWA voor gezamenlijk financieel overzicht, met synchronisat
 
 Pure Node.js, zonder frameworks of npm-dependencies.
 
-## Features (v1.6)
+## Features (v1.6.1)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
 - **Projectie** — vermogensverloop met rendement, inleg en opname-simulatie
