@@ -1,0 +1,13 @@
+services:
+  finhub:
+    image: node:22-alpine
+    container_name: finhub
+    restart: unless-stopped
+    ports:
+      - "8322:8322"
+    volumes:
+      - "${FINHUB_APP_DIR:-.}:/app"
+    environment:
+      - PORT=8322
+      - HOST=0.0.0.0
+    command: node /app/server.js

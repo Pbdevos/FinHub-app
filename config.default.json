@@ -1,0 +1,65 @@
+{
+  "familyLabel": "Mijn familie",
+  "people": [
+    {
+      "key": "personA",
+      "naam": "Persoon A",
+      "entryKey": "bufferA",
+      "inlegKey": "inlegPersonA",
+      "csvKey": "bufferA",
+      "avatarClass": "person-a"
+    },
+    {
+      "key": "personB",
+      "naam": "Persoon B",
+      "entryKey": "bufferB",
+      "inlegKey": "inlegPersonB",
+      "csvKey": "bufferB",
+      "avatarClass": "person-b"
+    }
+  ],
+  "kids": [],
+  "presentation": {
+    "milestoneAmounts": [],
+    "historyChartStep": 0,
+    "savingsNote": "Groot &amp; gewenst.",
+    "investmentBenchmark": "",
+    "wealthBenchmark": ""
+  },
+  "settings": {
+    "rendement": 0,
+    "inlegPersonA": 0,
+    "inlegPersonB": 0,
+    "inlegBux": 0,
+    "inlegIng": 0,
+    "bufferDoel": 0,
+    "pensioenJaar": 0,
+    "autoPilot": false,
+    "autoDag": 6,
+    "opnameSim": false,
+    "opnameSpaarKeren": 0,
+    "opnameSpaarBedrag": 0,
+    "opnameBufferKeren": 0,
+    "opnameBufferBedrag": 0,
+    "vastlegUur": 0,
+    "kindDoel": 0,
+    "kindRente": 0,
+    "hypoOrigineel": 0,
+    "hypoRest": 0,
+    "hypoMaandlast": 0,
+    "hypoWoz": 0,
+    "hypoWozPeildatum": "",
+    "hypoRente": 0,
+    "hypoStartJaar": 0,
+    "hypoAuto": false,
+    "hypoMijlpaal": 0
+  },
+  "entries": [],
+  "hypotheek": {
+    "origineel": 0,
+    "resterend": 0,
+    "maandlast": 0,
+    "woz": 0,
+    "wozPeildatum": ""
+  }
+}

@@ -1,0 +1,1728 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" />
+<title>Financiële Hub</title>
+<style>
+  :root{
+    --slate-900:#0f172a; --slate-800:#1e293b; --slate-700:#334155; --slate-600:#475569;
+    --slate-500:#64748b; --slate-400:#94a3b8; --slate-300:#cbd5e1; --slate-200:#e2e8f0;
+    --slate-100:#f1f5f9; --slate-50:#f8fafc;
+    --sky:#2A9AF0; --sky-light:#38BDF8; --green:#3AA475; --orange:#FA500F;
+    --pink:#EC4899; --emerald:#059669; --red:#ef4444;
+    --radius:0.75rem;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f9;color:var(--slate-900);-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:72rem;margin:0 auto;padding:1rem;gap:1rem;display:flex;flex-direction:column}
+  @media(min-width:768px){.wrap{padding:2rem;gap:1.25rem}}
+  .card{background:#fff;border-radius:var(--radius);border:1px solid var(--slate-200);box-shadow:0 1px 2px rgba(0,0,0,.05);padding:1rem}
+  .card h3{margin:0;font-size:1rem;font-weight:600;display:flex;align-items:center;gap:.5rem}
+  .card .sub{color:var(--slate-500)}
+  .grid{display:grid;gap:1rem}
+  @media(min-width:768px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}}
+  .badge{display:inline-flex;align-items:center;border-radius:9999px;padding:.15rem .6rem;font-size:.7rem;font-weight:600;background:var(--slate-100);color:var(--slate-600);border:1px solid var(--slate-200)}
+  .badge.ok{background:var(--emerald);color:#fff;border-color:var(--emerald)}
+  .badge.amber{background:#fffbeb;border-color:#fde68a;color:#92400e}
+  .badge.mini{padding:.05rem .4rem;font-size:.6rem}
+  .dark .badge.amber{background:#422006;border-color:#a16207;color:#fbbf24}
+  .meerupd{background:none;border:0;color:var(--slate-400);font-size:.75rem;font-weight:600;cursor:pointer;padding:.25rem 0;margin-top:.2rem;text-align:left;width:100%}
+  .dark .meerupd{color:#94a3b8}
+  .dot{display:inline-block;width:.75rem;height:.75rem;border-radius:9999px;flex:none}
+  .big{font-size:1.6rem;font-weight:700}
+  .header{display:flex;flex-direction:column;gap:.5rem}
+  h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0}
+  .muted{color:var(--slate-500);font-size:.85rem;margin:0}
+  .tabs{display:flex;gap:.3rem;background:#fff;border:1px solid var(--slate-300);border-radius:.9rem;padding:.3rem;width:100%}
+  .tabs button{flex:1;min-width:0;white-space:nowrap;border:0;background:transparent;padding:.5rem .3rem;font-size:.78rem;font-weight:600;color:var(--slate-700);border-radius:.6rem;cursor:pointer}
+  .tabs button.active{background:var(--slate-900);color:#fff}
+  .pillrow{display:flex;flex-wrap:wrap;gap:.35rem}
+  .pill{border:1px solid var(--slate-300);background:#fff;color:var(--slate-600);font-size:.7rem;font-weight:500;padding:.25rem .6rem;border-radius:.4rem;cursor:pointer}
+  .pill.active{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
+  .pill.green.active{background:var(--emerald);border-color:var(--emerald)}
+  .bar{height:.5rem;border-radius:9999px;background:var(--slate-200);overflow:hidden;margin:.6rem 0}
+  .bar>div{height:100%;border-radius:9999px}
+  .row{display:flex;align-items:center;justify-content:space-between;border-radius:.5rem;padding:.45rem .7rem;font-size:.85rem;background:var(--slate-50);margin:.35rem 0}
+  input,textarea{font:inherit}
+  input[type=number],input[type=text]{width:100%;padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff}
+  input[type=range]{width:100%;accent-color:var(--slate-700);min-height:1.6rem}
+  label{font-size:.8rem;font-weight:500;color:var(--slate-700)}
+  .btn{border:1px solid transparent;border-radius:.5rem;padding:.55rem .9rem;font-size:.85rem;font-weight:600;cursor:pointer;background:var(--slate-900);color:#fff}
+  .btn.green{background:var(--emerald)}
+  .btn.outline{background:#fff;border-color:var(--slate-300);color:var(--slate-700)}
+  .btn.red{background:#fff;border-color:var(--slate-300);color:var(--red)}
+  .btn.orange{background:var(--orange)}
+  .del{color:var(--red);font-size:.7rem;cursor:pointer;background:none;border:0}
+  .stat .big{font-size:1.35rem}
+  .note{background:var(--slate-100);border-radius:.4rem;padding:.35rem .55rem;font-size:.75rem;font-weight:600;color:var(--slate-700)}
+  .kidsbox{border:2px solid #fbcfe8;background:#fdf2f8cc;border-radius:var(--radius);margin:.5rem 0}
+  .kid{border:1px solid #fbcfe8;background:#fff;border-radius:.7rem;padding:1rem}
+  .sync{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:600;padding:.2rem .6rem;border-radius:9999px;border:1px solid var(--slate-200);background:#fff;color:var(--slate-600)}
+  .sync.ok{color:var(--emerald);border-color:#a7f3d0}
+  .sync.warn{color:#b45309;border-color:#fde68a}
+  .sync.off{color:var(--slate-500)}
+  .chartbox{width:100%}
+  .chartbox svg{width:100%;height:auto;display:block}
+  #tooltip{position:fixed;pointer-events:none;background:var(--slate-900);color:#fff;border-radius:.4rem;padding:.4rem .6rem;font-size:.7rem;z-index:10;display:none;white-space:nowrap}
+  .msg{font-size:.85rem;color:#047857}
+  textarea{width:100%;min-height:140px;border:1px solid var(--slate-300);border-radius:.5rem;padding:.5rem;font-family:monospace;font-size:.75rem}
+  .toggle{width:2.8rem;height:1.5rem;border-radius:9999px;background:var(--slate-300);border:0;position:relative;cursor:pointer;flex:none}
+  .toggle.on{background:#10b981}
+  .toggle span{position:absolute;top:.25rem;left:.25rem;width:1rem;height:1rem;background:#fff;border-radius:9999px;transition:left .2s}
+  .toggle.on span{left:1.55rem}
+  .flexrow{display:flex;align-items:center;gap:.75rem}
+  .space>*+*{margin-top:.5rem}
+  .ibtn{width:1.2rem;height:1.2rem;border-radius:9999px;border:1px solid var(--slate-300);background:#fff;color:var(--slate-500);font-size:.7rem;font-weight:700;cursor:pointer;flex:none;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+  .ibtn.on{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
+  .infonote{background:#eef2ff;border:1px solid #c7d2fe;border-radius:.5rem;padding:.5rem .7rem;font-size:.75rem;color:#3730a3;margin-top:.5rem}
+  .demo{background:#fffbeb;border:1px solid #fde68a;border-radius:.5rem;padding:.5rem .7rem;font-size:.8rem;font-weight:600;color:#92400e;margin-top:.5rem}
+  .updatepanel{background:var(--slate-100);border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .8rem;font-size:.8rem;margin-bottom:.5rem}
+  .sluit{background:none;border:0;color:var(--slate-400);font-size:.95rem;cursor:pointer;padding:.1rem .3rem;flex:none}
+  .avatar{width:1.35rem;height:1.35rem;border-radius:9999px;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none;letter-spacing:.02em}
+  .avatar.person-a{background:#2A9AF0}
+  .avatar.person-b{background:#EC4899}
+  .avatar.systeem{background:#64748b}
+  .ptick{border:0;background:none;color:var(--slate-400);font-size:.62rem;font-weight:600;cursor:pointer;padding:.05rem .1rem;line-height:1}
+  .upd-rij{display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px dashed var(--slate-200);font-size:.8rem}
+  .upd-rij:last-child{border-bottom:0}
+  .ptick:hover{color:var(--slate-700)}
+  .ptick.on{color:var(--slate-900)}
+
+  /* ---------- Dark mode ---------- */
+  body.dark{background:#0f172a;color:#e2e8f0}
+  .dark .card{background:#1e293b;border-color:#334155}
+  .dark .muted{color:#94a3b8}
+  .dark .row,.dark .note{background:#0f172a}
+  .dark .badge{background:#334155;color:#cbd5e1;border-color:#334155}
+  .dark .pill{background:#1e293b;color:#cbd5e1;border-color:#334155}
+  .dark .pill.active{background:#475569 !important;border-color:#475569 !important;color:#fff !important}
+  .dark .pill.green.active{background:#065f46 !important;border-color:#065f46 !important;color:#d1fae5 !important}
+  .dark .tabs{background:#1e293b;border-color:#334155}
+  .dark .tabs button{color:#cbd5e1}
+  .dark .tabs button.active{background:#475569;color:#fff}
+  .dark .btn{background:#475569}
+  .dark .btn.green{background:#065f46}
+  .dark .btn.orange{background:#c2410c}
+  .dark .btn.outline{background:#1e293b;border-color:#64748b;color:#e2e8f0}
+  .dark .btn.red{background:#1e293b;border-color:#334155;color:#f87171}
+  .dark input[type=number],.dark input[type=text],.dark textarea{background:#0f172b;color:#e2e8f0;border-color:#334155}
+  .dark .sync{background:#1e293b;color:#94a3b8;border-color:#334155}
+  .dark .sync.ok{color:#34d399}
+  .dark .kid{background:#1e293b;border-color:#334155}
+  .dark .kidsbox{background:#1e293b;border-color:#334155}
+  .dark .infonote{background:#312e81;border-color:#4338ca;color:#c7d2fe}
+  .dark .demo{background:#451a03;border-color:#92400e;color:#fbbf24}
+  .dark .bar{background:#334155}
+  .dark .ibtn{background:#0f172a;color:#94a3b8;border-color:#334155}
+  .dark .ibtn.on{background:#e2e8f0;color:#0f172a}
+  .dark .msg{color:#34d399}
+  .dark .chartbox svg text{fill:#94a3b8}
+  .dark .chartbox svg line{stroke:#334155 !important}
+  .dark .updatepanel{background:#172033;border-color:#334155}
+  .dark .sluit{color:#94a3b8}
+  .dark .toggle{background:#334155}
+  .dark .ptick{color:#64748b}
+  .dark .upd-rij{border-color:#334155}
+  .dark .ptick:hover{color:#cbd5e1}
+  .dark .ptick.on{color:#e2e8f0}
+  .dark .toggle.on{background:#10b981}
+  body.dark button{color:#e2e8f0}
+  body.dark [style*="color:var(--slate-700)"]{color:#e2e8f0 !important}
+  body.dark [style*="background:#fff"]{background:#243349 !important}
+  body.dark [style*="background:var(--slate-50)"]{background:#0f172a !important}
+  body.dark [style*="background:#fdf2f8"]{background:#3b2233 !important}
+  body.dark [style*="background:#ecfdf5"]{background:#06281f !important}
+  body.dark [style*="border:1px solid var(--slate-200)"]{border-color:#334155 !important}
+  body.dark [style*="border:1px solid var(--slate-300)"]{border-color:#334155 !important}
+  body.dark [style*="background:#fffbeb"]{background:#451a03 !important}
+  .dark .kid .space > div[style*="background:#fdf2f8"]{background:#3b2233 !important}
+  .dark .row{background:#0f172a !important}
+  .dark label{color:#cbd5e1}
+  .dark .badge[style*="background:#fdf2f8"]{background:#f9a8d4 !important;border-color:#f9a8d4 !important;color:#831843 !important}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="tooltip"></div>
+<script src="/runtime-config.js"></script>
+<script>
+"use strict";
+/* ==================== Basis ==================== */
+const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
+const MAANDEN = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+const uid = () => Math.random().toString(36).slice(2,10);
+const now = () => Date.now();
+
+const CONFIG = window.FINHUB_CONFIG;
+if (!CONFIG) throw new Error("Runtime-configuratie ontbreekt");
+const PEOPLE = CONFIG.people || [];
+const KIDS = CONFIG.kids || [];
+const DEMO = CONFIG.demo || null;
+const UI = { ...(CONFIG.presentation || {}) };
+const DEFAULT_SETTINGS = { ...(CONFIG.settings || {}) };
+if (!Number(DEFAULT_SETTINGS.pensioenJaar)) DEFAULT_SETTINGS.pensioenJaar = new Date().getFullYear() + 40;
+if (!Number(DEFAULT_SETTINGS.hypoStartJaar)) DEFAULT_SETTINGS.hypoStartJaar = new Date().getFullYear();
+const DEFAULT_ENTRIES = CONFIG.entries || [];
+const FAMILY_LABEL = CONFIG.familyLabel || "Mijn familie";
+const REAL_FAM = {
+  man: PEOPLE[0]?.naam || "Persoon A",
+  vrouw: PEOPLE[1]?.naam || "Persoon B",
+  people: PEOPLE,
+  kids: KIDS,
+};
+const num = (object, key) => Number(object?.[key]) || 0;
+const ratio = (value, target) => Number(target) > 0 ? Number(value) / Number(target) : 0;
+const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
+const peopleEntryKeys = (family = REAL_FAM) => family.people.map((person) => person.entryKey);
+const kidKeys = (family = REAL_FAM) => family.kids.map((kid) => kid.key);
+const bufferTotal = (entry, family = REAL_FAM) => sumKeys(entry, peopleEntryKeys(family));
+const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidKeys(family));
+const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
+const peopleInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.people.map((person) => person.inlegKey));
+const kidsInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.kids.map((kid) => kid.inlegKey));
+const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family) + kidsInleg(settings, family) + sumKeys(settings, ["inlegBux", "inlegIng"]);
+
+/* ==================== Lokale opslag (cache, werkt altijd) ==================== */
+const STORAGE_KEY = "financiele-hub-v7";
+const APP_VERSION = "v1.6";
+const BUILD = "b41"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
+function laadReleases(){
+  try{ releaseEvents = JSON.parse(localStorage.getItem("finhub-releases")||"[]"); }
+  catch(e){ releaseEvents = []; }
+}
+laadReleases();
+const eKey = e => `${e.jaar}-${e.maand}`;
+
+function normEntry(e){
+  const entry = {
+    id: e.id ?? uid(), jaar: e.jaar ?? new Date().getFullYear(), maand: e.maand ?? new Date().getMonth() + 1,
+    spaar: num(e, "spaar"), bux: num(e, "bux"), ing: num(e, "ing"),
+    updatedAt: e.updatedAt ?? 0, door: e.door ?? null,
+    comments: Array.isArray(e.comments) ? e.comments.slice() : [],
+    deletedComments: Array.isArray(e.deletedComments) ? e.deletedComments.slice() : [],
+  };
+  for (const person of PEOPLE) entry[person.entryKey] = num(e, person.entryKey);
+  for (const kid of KIDS) entry[kid.key] = num(e, kid.key);
+  return entry;
+}
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const p = JSON.parse(raw);
+      if(Array.isArray(p.entries) && p.settings){
+        return {
+          entries: p.entries.map(normEntry),
+          settings: {...DEFAULT_SETTINGS, ...p.settings},
+          settingsUpdatedAt: p.settingsUpdatedAt ?? 0,
+          vooruit: p.vooruit ? normEntry(p.vooruit) : null,
+          verwijderd: p.verwijderd || {},
+        };
+      }
+    }
+  }catch(e){/* opslag niet beschikbaar */}
+  return { entries: DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:1})), settings: {...DEFAULT_SETTINGS}, settingsUpdatedAt: 1 };
+}
+function saveLocal(state){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
+      vooruit: state.vooruit || null,
+      verwijderd: state.verwijderd || {},
+    }));
+  }catch(e){/* opslag niet beschikbaar */}
+}
+
+/* ==================== Sync met thuisserver ==================== */
+
+const SYNC = { status:"idle", lastOk:null, dirty:false, timer:null };
+
+function mergeComments(a, b, delA, delB){
+  const del = new Set([...(delA||[]), ...(delB||[])]);
+  const map = {};
+  for(const c of a||[]) map[c.id] = c;
+  for(const c of b||[]) if(!map[c.id] || (c.tijd||0) > (map[c.id].tijd||0)) map[c.id] = c;
+  return Object.values(map).filter(c=>!del.has(c.id)).sort((x,y)=>(x.tijd||0)-(y.tijd||0));
+}
+function mergeDeleted(a, b){ return [...new Set([...(a||[]), ...(b||[])])]; }
+function mergeStates(local, remote){
+  const map = {};
+  for(const e of local.entries) map[eKey(e)] = normEntry(e);
+  for(const e of (remote.entries||[])){
+    const r = normEntry(e);
+    const cur = map[eKey(r)];
+    if(!cur){ map[eKey(r)] = r; continue; }
+    const winnaar = (r.updatedAt||0) > (cur.updatedAt||0) ? r : cur;
+    map[eKey(r)] = {
+      ...winnaar,
+      deletedComments: mergeDeleted(cur.deletedComments, r.deletedComments),
+      comments: mergeComments(cur.comments, r.comments, cur.deletedComments, r.deletedComments),
+    };
+  }
+  // verwijder-markeringen: maand-key -> tijdstip van verwijderen;
+  // alleen entries met een oudere updatedAt blijven geblokkeerd (later opnieuw aangemaakte maanden gelden gewoon)
+  const verwijderd = { ...(local.verwijderd||{}) };
+  for(const [k, t] of Object.entries(remote.verwijderd||{})) verwijderd[k] = Math.max(verwijderd[k]||0, t||0);
+  const entries = Object.values(map)
+    .filter(e=>!((verwijderd[eKey(e)]||0) > (e.updatedAt||0)))
+    .sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
+  const rSettings = {...DEFAULT_SETTINGS, ...(remote.settings||{})};
+  const rTs = remote.settingsUpdatedAt || 0;
+  let settings = state.settings, sTs = state.settingsUpdatedAt;
+  if(rTs > sTs){ settings = rSettings; sTs = rTs; }
+  let vooruit = null;
+  const lv = local.vooruit, rv = remote.vooruit;
+  if(lv && rv){
+    const klv = lv.jaar*12+lv.maand, krv = rv.jaar*12+rv.maand;
+    vooruit = krv !== klv ? (krv > klv ? rv : lv) : ((rv.updatedAt||0) > (lv.updatedAt||0) ? rv : lv);
+  } else vooruit = lv || rv || null;
+  return { entries, settings, settingsUpdatedAt: sTs, vooruit, verwijderd };
+}
+
+async function sync(){
+  if(!navigator.onLine) { SYNC.status = state.entries ? "pending" : "off"; render(); return; }
+  SYNC.status = "busy";
+  try{
+    const res = await fetch("/api/state", { headers: { "Cache-Control":"no-store" } });
+    if(!res.ok) throw new Error("server onbereikbaar");
+    const remote = await res.json();
+    const merged = mergeStates(state, remote);
+    state = merged; saveLocal(state);
+    SYNC.status = "ok"; SYNC.lastOk = new Date(); SYNC.dirty = false;
+    await fetch("/api/state", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt, vooruit: state.vooruit || null,
+      verwijderd: Object.entries(state.verwijderd||{}).map(([key,tijd])=>({key, tijd})) }),
+    });
+    render();
+  }catch(e){
+    SYNC.status = SYNC.dirty ? "pending" : "off";
+    render();
+  }
+}
+function pushSoon(){
+  SYNC.dirty = true;
+  clearTimeout(SYNC.timer);
+  SYNC.timer = setTimeout(sync, 1500);
+}
+setInterval(sync, 30000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) sync(); });
+
+function touchEntry(e){ e.updatedAt = now(); pushSoon(); }
+function touchSettings(){ state.settingsUpdatedAt = now(); pushSoon(); }
+
+/* ==================== Rekengedeelte ==================== */
+function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
+  const people = family.people;
+  const buffers = people.map((person) => num(vorige, person.entryKey));
+  const inlegs = people.map((person) => num(settings, person.inlegKey));
+  const totaal = buffers.reduce((sum, value) => sum + value, 0);
+  const inlegTotaal = inlegs.reduce((sum, value) => sum + value, 0);
+  let naarSpaar = 0;
+  if(totaal >= num(settings, "bufferDoel")){
+    naarSpaar = inlegTotaal;
+  }else{
+    const ruimte = num(settings, "bufferDoel") - totaal;
+    if(inlegTotaal <= ruimte){
+      for(let i = 0; i < buffers.length; i++) buffers[i] += inlegs[i];
+    }else if(inlegTotaal > 0){
+      const fractie = ruimte / inlegTotaal;
+      for(let i = 0; i < buffers.length; i++) buffers[i] += inlegs[i] * fractie;
+      naarSpaar = inlegTotaal - ruimte;
+    }
+  }
+  const result = {
+    id: uid(), jaar, maand,
+    spaar: Math.round(num(vorige, "spaar") + naarSpaar),
+    bux: num(vorige, "bux") + num(settings, "inlegBux"),
+    ing: num(vorige, "ing") + num(settings, "inlegIng"),
+    updatedAt: 0, door: null, comments: [], deletedComments: [],
+  };
+  people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
+  family.kids.forEach((kid) => {
+    const huidig = num(vorige, kid.key);
+    const inleg = num(settings, kid.inlegKey);
+    result[kid.key] = (jaar*12+maand) <= (kid.volwassen*12+(kid.volwassenMaand||12)) ? huidig + inleg : huidig;
+  });
+  return result;
+}
+
+function dagenInMaand(jaar, maand){ return new Date(jaar, maand, 0).getDate(); }
+
+/* ==================== Komende inleg (vooruit) ==================== */
+// De maand van de eerstvolgende vastlegdag: vóór de vastlegdag de lopende maand,
+// erna de maand erop (tenzij die al vastligt: dan weer een maand verder).
+function komendeInlegMaand(settings, entries){
+  const n = new Date();
+  let j = n.getFullYear(), m = n.getMonth()+1;
+  if(n.getDate() >= Math.min(settings.autoDag||6, dagenInMaand(j,m))){ m++; if(m>12){ m=1; j++; } }
+  let pogingen = 0;
+  while(entries.some(e=>e.jaar===j&&e.maand===m) && pogingen++ < 24){ m++; if(m>12){ m=1; j++; } }
+  return { jaar: j, maand: m };
+}
+// Zorgt dat er altijd een vooruit-entry voor de komende inleg klaarstaat (buiten de historie).
+// Bij het overschakelen naar een andere maand worden de verwachte bedragen opnieuw berekend;
+// eigen aanpassingen blijven bewaard zolang de maand niet wisselt.
+function zorgVooruit(D, bewaar, family = REAL_FAM){
+  const km = komendeInlegMaand(D.settings, D.entries);
+  const bestaand = bewaar ? state.vooruit : D.vooruit;
+  if(bestaand && bestaand.jaar===km.jaar && bestaand.maand===km.maand) return bestaand;
+  const laatste = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)).pop();
+  if(!laatste) return null;
+  const v = expectedNext(laatste, D.settings, km.jaar, km.maand, family);
+  v.updatedAt = 1; // bewust laag: geen ruis in de updatelijst, wint wel merge-conflicten niet onterecht
+  v.door = null; v.comments = []; v.deletedComments = [];
+  if(bewaar){ state.vooruit = v; saveLocal(state); }
+  return v;
+}
+
+function potVooruit(start, settings, family = REAL_FAM){
+  const r = num(settings, "rendement") / 100 / 12;
+  const kr = num(settings, "kindRente") / 100 / 12;
+  const inlegTotaal = peopleInleg(settings, family);
+  let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
+      belegd = num(start, "bux") + num(start, "ing");
+  const kidAmounts = family.kids.map((kid) => num(start, kid.key));
+  const opnSpaar = settings.opnameSim !== false
+    ? ((settings.opnameSpaarKeren||0) * (settings.opnameSpaarBedrag||0)) / 12 : 0;
+  const opnBuffer = settings.opnameSim !== false
+    ? ((settings.opnameBufferKeren||0) * (settings.opnameBufferBedrag||0)) / 12 : 0;
+  const out = [];
+  const t0 = start.jaar * 12 + (start.maand - 1);
+  const tEnd = num(settings, "pensioenJaar") * 12 + 11;
+  for(let t = t0; t <= tEnd; t++){
+    const jaar = Math.floor(t/12), maand = (t%12)+1;
+    if(t > t0){
+      belegd = belegd * (1 + r) + num(settings, "inlegBux") + num(settings, "inlegIng");
+      const bufferDoel = num(settings, "bufferDoel");
+      if(buffer < bufferDoel){ buffer = Math.min(bufferDoel, buffer + inlegTotaal); }
+      else{ spaar = spaar + inlegTotaal; }
+      family.kids.forEach((kid, index) => {
+        if(t <= kid.volwassen*12+(kid.volwassenMaand||12)){
+          kidAmounts[index] = kidAmounts[index]*(1+kr) + num(settings, kid.inlegKey);
+        }
+      });
+      if(opnSpaar)   spaar   = Math.max(0, spaar   - opnSpaar);
+      if(opnBuffer)  buffer  = Math.max(0, buffer  - opnBuffer);
+    }
+    const isForecast = t > t0;
+    const kids = kidAmounts.reduce((sum, value) => sum + value, 0);
+    out.push({ label:`${MAANDEN[maand-1]} ${jaar}`, jaar, maand,
+      totaal: isForecast ? null : buffer + spaar + belegd + kids,
+      forecast: buffer + spaar + belegd + kids,
+      buffer: isForecast ? null : buffer, bufferFc: buffer, spaarFc: spaar,
+      belegdFc: belegd, kids });
+  }
+  return out;
+}
+
+function csvHeader(){
+  return ["jaar", "maand", ...PEOPLE.map((person) => person.csvKey), "spaar", "bux", "ing", ...KIDS.map((kid) => kid.csvKey)].join(";");
+}
+function parseCsv(text){
+  const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const rows = [];
+  const fullColumns = 2 + PEOPLE.length + 3 + KIDS.length;
+  for(const line of lines){
+    const parts = line.split(/[;,\t]/).map(p=>p.trim());
+    if(parts.length < 6) continue;
+    if(isNaN(Number(parts[0])) || String(parts[1]).toLowerCase()==="maand") continue;
+    const vals = parts.map(p=>Number(p.replace(",",".")));
+    if(vals.slice(0,6).some(isNaN)) continue;
+    const row = { id:uid(), jaar:vals[0], maand:vals[1], updatedAt:0, door:null, comments:[], deletedComments:[] };
+    if(parts.length >= fullColumns){
+      let index = 2;
+      for(const person of PEOPLE) row[person.entryKey] = vals[index++] || 0;
+      row.spaar = vals[index++] || 0;
+      row.bux = vals[index++] || 0;
+      row.ing = vals[index++] || 0;
+      for(const kid of KIDS) row[kid.key] = vals[index++] || 0;
+    }else{
+      if(PEOPLE[0]) row[PEOPLE[0].entryKey] = vals[2] || 0;
+      if(PEOPLE[1]) row[PEOPLE[1].entryKey] = 0;
+      row.spaar = vals[3] || 0;
+      row.bux = vals[4] || 0;
+      row.ing = vals[5] || 0;
+      KIDS.forEach((kid, index) => { row[kid.key] = vals[6 + index] || 0; });
+    }
+    rows.push(normEntry(row));
+  }
+  return rows;
+}
+function toCsv(entries){
+  const body = entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand))
+    .map(e=>[
+      e.jaar, e.maand,
+      ...PEOPLE.map((person) => num(e, person.entryKey)),
+      num(e, "spaar"), num(e, "bux"), num(e, "ing"),
+      ...KIDS.map((kid) => num(e, kid.key)),
+    ].join(";"));
+  return [csvHeader(),...body].join("\n");
+}
+
+/* ==================== Mini SVG-grafieken ==================== */
+function niceMax(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v/p; return Math.ceil(m<=1?1:m<=2?2:m<=5?5:10)*p; }
+
+function chart(data, series, opts){
+  // Desktop: bredere, mindre hoge grafiek met kleinere teksten en dunnere lijnen
+  const isDesktop = !!(window.matchMedia && window.matchMedia("(min-width:1024px)").matches);
+  const W = isDesktop ? 1250 : 800;
+  const H = isDesktop ? Math.round((opts.height ?? 300) * 0.68) : (opts.height ?? 300);
+  const fsY = isDesktop ? 13 : 17, fsX = isDesktop ? 13 : 15, lw = isDesktop ? 0.75 : 1;
+  const padL = 52, padB = 26, padT = 8, padR = 8;
+  const innerW = W - padL - padR, innerH = H - padB - padT;
+  const pts = data.map((d,i)=>({...d, __idx__:i}));
+  if(pts.length === 0) return `<div class="muted">Nog geen data.</div>`;
+
+  const stackTotals = pts.map(d=>series.filter(s=>s.stack).reduce((sum,s)=>sum+(Number(d[s.key])||0),0));
+  const lineMax = Math.max(...series.filter(s=>!s.stack).flatMap(s=>pts.map(d=>Number(d[s.key])||0)));
+  const rawMax = Math.max(1, ...stackTotals, lineMax);
+  const stepV = opts.step || 0;
+  const maxV = stepV ? Math.max(stepV, Math.ceil(rawMax/stepV)*stepV) : niceMax(rawMax);
+
+  const X = i => padL + (pts.length===1 ? innerW/2 : (i/(pts.length-1))*innerW);
+  const Y = v => padT + innerH - (v/maxV)*innerH;
+
+  let el = "";
+  const gridVals = stepV
+    ? Array.from({length: Math.round(maxV/stepV)+1}, (_,g)=>g*stepV)
+    : Array.from({length:5}, (_,g)=>maxV*g/4);
+  for(const v of gridVals){
+    const y = Y(v);
+    el += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3"/>`
+        + `<text x="${padL-6}" y="${y+5}" text-anchor="end" font-size="${fsY}" fill="#64748b" font-weight="600">${Math.round(v/1000)}k</text>`;
+  }
+  const nLab = Math.min(8, pts.length);
+  for(let i=0;i<nLab;i++){
+    const idx = Math.round(i*(pts.length-1)/Math.max(1,nLab-1));
+    el += `<text x="${X(idx)}" y="${H-7}" text-anchor="middle" font-size="${fsX}" fill="#64748b" font-weight="600">${pts[idx].label}</text>`;
+  }
+  el += `<line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="#cbd5e1"/>`;
+  pts.forEach((d,i)=>{
+    if(d.maand===1 && i>0) el += `<line x1="${X(i).toFixed(1)}" y1="${padT}" x2="${X(i).toFixed(1)}" y2="${padT+innerH}" stroke="#94a3b8" stroke-width="${1.5*lw}" stroke-dasharray="4 4"/>`;
+  });
+
+  const stackSeries = series.filter(s=>s.stack);
+  if(stackSeries.length){
+    let cum = pts.map(()=>0);
+    for(const s of stackSeries){
+      const nextCum = pts.map((d,i)=>cum[i] + (Number(d[s.key])||0));
+      const path = pts.map((d,i)=>`${i===0?"M":"L"}${X(i).toFixed(1)},${Y(nextCum[i]).toFixed(1)}`).join(" ")
+        + ` L${X(pts.length-1).toFixed(1)},${Y(cum[cum.length-1]??0)}` + pts.slice().reverse().map((d,i)=>`L${X(pts.length-1-i).toFixed(1)},${Y(cum[pts.length-1-i]).toFixed(1)}`).join(" ") + " Z";
+      el += `<path d="${path}" fill="${s.color}" fill-opacity="0.25" stroke="${s.color}" stroke-width="${1.5*lw}"/>`;
+      cum = nextCum;
+    }
+  }
+  for(const s of series.filter(s=>!s.stack)){
+    const segs = [];
+    let cur = [];
+    for(let i=0;i<pts.length;i++){
+      const v = pts[i][s.key];
+      if(v == null){ if(cur.length){segs.push(cur);cur=[];} }
+      else cur.push(i);
+    }
+    if(cur.length) segs.push(cur);
+    for(const seg of segs){
+      const d = seg.map((i,j)=>`${j===0?"M":"L"}${X(i).toFixed(1)},${Y(pts[i][s.key]).toFixed(1)}`).join(" ");
+      el += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${(s.width||2)*lw}" ${s.dash?`stroke-dasharray="${s.dash}"`:""}/>`;
+    }
+  }
+  const step = innerW/Math.max(1,pts.length-1);
+  el += `<g class="hits">` + pts.map((d,i)=>
+    `<rect data-i="${i}" x="${X(i)-step/2}" y="0" width="${step}" height="${H}" fill="transparent"/>`).join("") + `</g>`;
+
+  return `<div class="chartbox"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" data-chart="${opts.id||""}">${el}</svg></div>`;
+}
+
+function wireTooltips(){
+  const tip = document.getElementById("tooltip");
+  document.querySelectorAll("svg[data-chart]").forEach(svg=>{
+    const meta = JSON.parse(svg.dataset.tip || "null");
+    if(!meta) return;
+    svg.querySelectorAll(".hits rect").forEach(r=>{
+      r.addEventListener("mousemove", ev=>{
+        const d = meta.data[Number(r.dataset.i)];
+        if(!d) return;
+        tip.innerHTML = `<b>${d.label}</b><br>` + meta.series.map(s=>
+          d[s.key]!=null ? `<span style="color:${s.color}">●</span> ${s.name}: ${eur(d[s.key])}` : "").filter(Boolean).join("<br>");
+        tip.style.display = "block";
+        tip.style.left = Math.min(window.innerWidth-180, ev.clientX+12) + "px";
+        tip.style.top = (ev.clientY+12) + "px";
+      });
+      r.addEventListener("mouseleave", ()=>{ tip.style.display = "none"; });
+    });
+  });
+}
+
+/* ==================== App-state en UI ==================== */
+let state = loadLocal();
+let tab = "overzicht";
+let range = "5j", projRange = "10j";
+let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
+let csvText = "", msg = "";
+let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
+let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
+let infoOpen = { buffer:false, spaar:false, belegd:false, kids:false };
+let dark = false, demoMode = false;
+let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, kindEditKid = {};
+let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
+let vastlegEdit = false;
+function setHistMeer(v){ histMeer = v; render(); }
+
+const DEMO_MELDING = "Demo-modus staat aan: aanpassen is uitgeschakeld. Zet hem uit onderaan het Overzicht.";
+
+const PERIODES = [
+  { key:"1m",label:"1 maand",maanden:1 },{ key:"3m",label:"3 maanden",maanden:3 },
+  { key:"6m",label:"6 maanden",maanden:6 },{ key:"1j",label:"1 jaar",maanden:12 },
+  { key:"3j",label:"3 jaar",maanden:36 },{ key:"5j",label:"5 jaar",maanden:60 },
+  { key:"10j",label:"10 jaar",maanden:120 },{ key:"20j",label:"20 jaar",maanden:240 },
+  { key:"alles",label:"Alles",maanden:Infinity },
+];
+function periodeIdx(key){ const i = PERIODES.findIndex(p=>p.key===key); return i<0 ? 5 : i; }
+const PERIODE_TICKS = ["1m","3m","6m","1j","3j","5j","10j","20j","al"];
+function periodeSlider(key, fn){
+  const idx = periodeIdx(key);
+  const n = PERIODES.length;
+  return `<div style="width:100%">
+    <div class="flexrow" style="gap:.6rem">
+      <input type="range" min="0" max="${n-1}" step="1" value="${idx}"
+        onchange="${fn}(Number(this.value))" aria-label="Periode" style="flex:1;min-width:0">
+      <b style="font-size:.8rem;white-space:nowrap">${PERIODES[idx].label}</b>
+    </div>
+    <div style="position:relative;height:1.1rem;margin:.1rem .5rem 0">
+      ${PERIODES.map((p,i)=>{
+        const anchor = i===0 ? "left:0" : i===n-1 ? "right:0" : `left:${(i/(n-1)*100).toFixed(2)}%;transform:translateX(-50%)`;
+        return `<button class="ptick ${i===idx?"on":""}" style="position:absolute;${anchor};top:0"
+          onclick="${fn}(${i})" title="${p.label}" aria-label="${p.label}">${PERIODES[i].key==="alles"?"al":PERIODE_TICKS[i]}</button>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+
+function sortedEntries(){ return state.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)); }
+
+function setSettings(patch){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  Object.assign(state.settings, patch);
+  touchSettings(); render();
+}
+
+function render(){
+  const D = demoMode && DEMO ? DEMO : state;
+  const FAM = demoMode && DEMO ? DEMO.family : REAL_FAM;
+  const KIND_NAMEN = "Kinderpotjes";
+  const HYP = demoMode && DEMO ? DEMO.hypotheek : {
+    origineel: num(D.settings, "hypoOrigineel"), resterend: num(D.settings, "hypoRest"),
+    maandlast: num(D.settings, "hypoMaandlast"), woz: num(D.settings, "hypoWoz"),
+    wozPeildatum: D.settings.hypoWozPeildatum || "",
+  };
+  const s = D.settings;
+  const sorted = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
+  const latest = sorted[sorted.length-1];
+
+  const history = sorted.map(e=>({
+    label:`${MAANDEN[e.maand-1]} ${e.jaar}`, tijd:e.jaar*12+e.maand, jaar:e.jaar, maand:e.maand,
+    buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids:kidsTotal(e, FAM),
+    totaal:entryTotal(e, FAM),
+  }));
+
+  const keuze = PERIODES[periodeIdx(range)];
+  let histFiltered = history;
+  if(keuze && history.length){
+    const lt = history[history.length-1].tijd;
+    if(isFinite(keuze.maanden)) histFiltered = history.filter(h=>h.tijd>lt-keuze.maanden);
+  }
+
+  const projection = latest ? potVooruit(latest, s, FAM) : [];
+  const pKeuze = PERIODES[periodeIdx(projRange)];
+  let projFiltered = projection;
+  if(pKeuze && latest && projection.length){
+    const lt = latest.jaar*12+latest.maand;
+    if(isFinite(pKeuze.maanden)) projFiltered = projection.filter(p=>p.jaar*12+p.maand<=lt+pKeuze.maanden);
+  }
+
+  const belegdNu = latest ? num(latest, "bux") + num(latest, "ing") : 0;
+  const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") : 0;
+  const kidsNu = latest ? kidsTotal(latest, FAM) : 0;
+  const totaalNu = latest ? entryTotal(latest, FAM) : 0;
+  const bufferDoel = num(s, "bufferDoel");
+  const bufferNu = latest ? bufferTotal(latest, FAM) : 0;
+  const bufferPct = ratio(bufferNu, bufferDoel);
+  const laatstePunt = projection[projection.length-1] || null;
+  const verwacht65 = laatstePunt ? laatstePunt.forecast : 0;
+  const bufferVol = bufferDoel > 0 && latest && projection.length
+    ? projection.find(p=>p.bufferFc>=bufferDoel && p.jaar*12+p.maand>latest.jaar*12+latest.maand) : null;
+
+  let ytdDelta = null;
+  if(latest && history.length){
+    const eersteDitJaar = history.find(h=>h.tijd>(latest.jaar-1)*12);
+    ytdDelta = totaalNu - (eersteDitJaar ? eersteDitJaar.totaal : history[0].totaal);
+  }
+
+  const kindDoelVan = kid => s[kid.doelKey] ?? s.kindDoel ?? 0;
+  const kidPrognose = FAM.kids.map(kid=>{
+    const huidig = latest ? latest[kid.key] : 0;
+    const inleg = num(s, kid.inlegKey);
+    const doel = kindDoelVan(kid);
+    const r = (Number(s.kindRente)||0)/100/12;
+    const latestTijd = latest ? latest.jaar*12+latest.maand : 0;
+    const eindTijd = kid.volwassen*12 + (kid.volwassenMaand||12);
+    const maanden = Math.max(0, eindTijd - latestTijd);
+    // stand op zijn 18e bij huidige inleg en spaarrente
+    let op18 = huidig;
+    for(let i=0;i<maanden;i++) op18 = op18*(1+r) + inleg;
+    // wanneer wordt het doel bereikt? (na zijn 18e groeit het potje alleen nog met rente)
+    let doelOp = doel <= 0 ? null : huidig >= doel ? "al" : null;
+    if(doelOp === null && doel > 0){
+      let pot = huidig;
+      for(let m=1;m<=1200;m++){
+        pot = m<=maanden ? pot*(1+r) + inleg : pot*(1+r);
+        if(pot >= doel){ const tt = latestTijd + m; doelOp = { maand: ((tt-1)%12)+1, jaar: Math.floor((tt-1)/12) }; break; }
+      }
+    }
+    // maandbedrag dat precies op het doel uitkomt op zijn 18e
+    let benodigd = 0;
+    if(maanden > 0){
+      if(r > 0){
+        const groei = Math.pow(1+r, maanden);
+        benodigd = Math.max(0, (doel - huidig*groei) * r / (groei - 1));
+      } else benodigd = Math.max(0, (doel - huidig) / maanden);
+    }
+    return { kid, huidig, inleg, op18, doel, doelOp, benodigd, maanden };
+  });
+
+  // ==================== Mijlpalen & records ====================
+  const mTot = e => entryTotal(e, FAM);
+  const mPct = (v,d) => d>0 ? v/d : 0;
+  const mDrempels = [[0.25,"een kwart"],[0.5,"de helft"],[0.75,"drie kwart"]];
+  const mGrenzen = Array.isArray(UI.milestoneAmounts) ? UI.milestoneAmounts.map(Number).filter(v=>v>0) : [];
+  const mGrensTxt = v => v>=1000000 ? `€${v/1000000} mln` : `€${v/1000}.000`;
+  function mBasis(i){ // mijlpalen van maand i t.o.v. de vorige maand
+    const e = sorted[i], p = sorted[i-1], out = [];
+    const crossing = (was,nw,t)=> was < t && nw >= t;
+    for(const kid of FAM.kids){
+      const was = mPct(p[kid.key], kindDoelVan(kid)), nw = mPct(e[kid.key], kindDoelVan(kid));
+      for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Potje van ${kid.naam} voor ${l} gevuld.`);
+      if(crossing(was,nw,1)) out.push(`Potje van ${kid.naam} is vol — doel gehaald!`);
+    }
+    {
+      const was = mPct(bufferTotal(p, FAM), num(s, "bufferDoel")), nw = mPct(bufferTotal(e, FAM), num(s, "bufferDoel"));
+      for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Noodbuffer voor ${l} gevuld.`);
+      if(crossing(was,nw,1)) out.push(`Noodbuffer vol: vangnet compleet. Vanaf nu schuift de inleg vanzelf naar het spaargeld.`);
+    }
+    const gates = (was,nw,label)=>{ for(const g of mGrenzen) if(crossing(was,nw,g)) out.push(`${label} door de ${mGrensTxt(g)}.`); };
+    gates(num(p, "bux")+num(p, "ing"), num(e, "bux")+num(e, "ing"), "Beleggingen");
+    gates(num(p, "spaar"), num(e, "spaar"), "Spaarpot");
+    gates(mTot(p), mTot(e), "Totaal vermogen");
+    return out;
+  }
+  const mijlPerMaand = sorted.map((e,i)=> i===0 ? [] : mBasis(i));
+  const mijlCount = {};
+  sorted.forEach((e,i)=> mijlCount[e.id] = mijlPerMaand[i].length);
+  const laatsteMijlpalen = mijlPerMaand[mijlPerMaand.length-1] || [];
+  if(sorted.length>1){
+    const e = sorted[sorted.length-1];
+    // Records: maandverhoging (goud = hoogste ooit, zilver = op één na hoogste)
+    const deltas = [];
+    for(let k=1;k<sorted.length;k++) deltas.push(mTot(sorted[k])-mTot(sorted[k-1]));
+    const laatsteDelta = deltas[deltas.length-1];
+    if(laatsteDelta>0 && deltas.length>=2){
+      const rang = 1 + deltas.filter(d=>d>laatsteDelta).length;
+      if(rang===1) laatsteMijlpalen.push(`🥇 Allertijdsrecord: grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
+      else if(rang===2) laatsteMijlpalen.push(`🥈 Op één na grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
+    }
+    // Records: jaar-op-jaar
+    const yoy = [];
+    for(let k=12;k<sorted.length;k++) yoy.push(mTot(sorted[k])-mTot(sorted[k-12]));
+    if(yoy.length>=2){
+      const y = yoy[yoy.length-1];
+      if(y>0){
+        const rang = 1 + yoy.filter(v=>v>y).length;
+        if(rang===1) laatsteMijlpalen.push(`🥇 Record: grootste jaar-op-jaar groei ooit (+${eur(y)} t.o.v. ${MAANDEN[e.maand-1]} vorig jaar).`);
+        else if(rang===2) laatsteMijlpalen.push(`🥈 Op één na hoogste jaar-op-jaar groei ooit (+${eur(y)}).`);
+      }
+    }
+    // Groeistreak
+    let streak = 0;
+    for(let k=sorted.length-1;k>=1;k--){ if(mTot(sorted[k])-mTot(sorted[k-1])>0) streak++; else break; }
+    if([6,12,18,24,36,48,60].includes(streak)) laatsteMijlpalen.push(`🔥 Al ${streak} maanden op rij gegroeid.`);
+  }
+  // Hypotheek: afbetaald-drempels (worden één keer gemarkeerd in de instellingen)
+  {
+    const afbetaald = HYP.origineel>0 ? (HYP.origineel-HYP.resterend)/HYP.origineel : 0;
+    const gehaald = afbetaald>=1 ? 1 : afbetaald>=0.75 ? 0.75 : afbetaald>=0.5 ? 0.5 : afbetaald>=0.25 ? 0.25 : 0;
+    if(gehaald > (s.hypoMijlpaal||0)){
+      const teksten = {0.25:"Hypotheek voor een kwart afbetaald.",0.5:"Helft van de hypotheek afbetaald — de rente weegt nu minder zwaar mee.",0.75:"Drie kwart van de hypotheek afbetaald.",1:"Hypotheek volledig afbetaald!"};
+      laatsteMijlpalen.push("🏠 " + teksten[gehaald]);
+      if(!demoMode && sorted.length>1){ state.settings.hypoMijlpaal = gehaald; saveLocal(state); pushSoon(); }
+    }
+  }
+  window.__mijlpalenLaatsteMaand = sorted.length>1 ? {
+    label:`${MAANDEN[sorted[sorted.length-1].maand-1]} ${sorted[sorted.length-1].jaar}`,
+    items: laatsteMijlpalen.slice(),
+  } : null;
+
+  // Welke maand had als laatste mijlpalen? (voor in de update-balk)
+  let mijlIdx = mijlPerMaand.length-1;
+  while(mijlIdx>0 && mijlPerMaand[mijlIdx].length===0) mijlIdx--;
+  const mijlpalenTonen = mijlIdx>0 ? mijlPerMaand[mijlIdx] : [];
+  const mijlLabel = (mijlIdx>0 && mijlIdx!==sorted.length-1) ? `${MAANDEN[sorted[mijlIdx].maand-1]} ${sorted[mijlIdx].jaar}` : "";
+
+  const syncDatum = SYNC.lastOk
+    ? SYNC.lastOk.toLocaleDateString("nl-NL",{day:"numeric",month:"short"}) + " " +
+      SYNC.lastOk.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})
+    : "";
+  const syncPill = (()=>{
+    if(SYNC.status==="busy") return `<span class="sync">⟳ synchroniseren…</span>`;
+    if(SYNC.status==="ok" && !SYNC.dirty) return `<span class="sync ok">✓ Gesynchroniseerd · ${syncDatum}</span>`;
+    if(SYNC.status==="ok" && SYNC.dirty) return `<span class="sync warn">… wijzigingen worden nog gesynchroniseerd</span>`;
+    if(SYNC.status==="pending" || SYNC.dirty) return `<span class="sync warn">Offline · wijzigingen bewaard op je telefoon</span>`;
+    return `<span class="sync off">Offline · laatste bekende stand</span>`;
+  })();
+
+  // Laatste update: wat is er de afgelopen dag gewijzigd, en door wie?
+  const fmtTijd = t => {
+    const d = new Date(t);
+    return d.toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}) + " · " +
+      d.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"});
+  };
+  const avatarCls = naam => {
+    const person = FAM.people.find((candidate) => candidate.naam === naam);
+    return person ? person.avatarClass : "systeem";
+  };
+  const avatarIni = naam => naam ? naam[0] : "A";
+  const events = [];
+  for(const e of D.entries){
+    if(e.updatedAt && e.updatedAt > 1e9) events.push({ tijd:e.updatedAt, door:e.door||null, soort:"bedragen", label:`${MAANDEN[e.maand-1]} ${e.jaar}`, datumStr: fmtTijd(e.updatedAt) });
+    for(const c of e.comments||[]) events.push({ tijd:c.tijd||0, door:c.door||null, soort:"opmerking", label:`${MAANDEN[e.maand-1]} ${e.jaar}`, datumStr: c.tijdStr || fmtTijd(c.tijd||0) });
+  }
+  events.sort((a,b)=>b.tijd-a.tijd);
+  // Gecombineerde feed: reguliere updates + mijlpaal-maanden, nieuwste eerst
+  const feed = [];
+  for(const ev of events) feed.push({ tijd: ev.tijd, soort:"update", ev });
+  const MIJLPALen_MAX_LEEFTIJD = 31*24*3600*1000;
+  for(let i=1;i<sorted.length;i++){
+    const ms = mijlPerMaand[i];
+    if(!ms.length) continue;
+    const e = sorted[i];
+    const isLaatsteMaand = (i === sorted.length-1);
+    for(const tekst of ms){
+      // Exacte datum/tijd: het moment waarop die maand voor het laatst is vastgelegd
+      const tijd = (e.updatedAt && e.updatedAt > 1e9) ? e.updatedAt : Date.UTC(e.jaar, e.maand-1, 28, 20, 0);
+      // Recente mijlpalen (max 1 maand oud); mijlpalen van de nieuwste maand staan er altijd
+      if(isLaatsteMaand || tijd >= Date.now() - MIJLPALen_MAX_LEEFTIJD){
+        feed.push({ tijd, soort:"mijlpaal", tekst, label:`${MAANDEN[e.maand-1]} ${e.jaar}` });
+      }
+    }
+  }
+  for(const r of releaseEvents) feed.push({ tijd: r.tijd, soort:"mijlpaal", tekst: r.tekst, label:"release" });
+  feed.sort((a,b)=>b.tijd-a.tijd);
+
+  let updatePaneel = "";
+  if(feed.length){
+    const dag = new Date(feed[0].tijd).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"});
+    const rijUpdate = f => `
+      <div class="upd-rij">
+        <span class="avatar ${avatarCls(f.ev.door)}" style="width:1.1rem;height:1.1rem;font-size:.55rem">${avatarIni(f.ev.door)}</span>
+        <span style="min-width:0"><b>${f.ev.door||"Auto-pilot"}</b> ${f.ev.soort==="opmerking"?"plaatste een opmerking bij":"paste de bedragen aan van"} <b>${f.ev.label}</b></span>
+        <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${f.ev.datumStr}</span>
+      </div>`;
+    const rijMijlpaal = f => `
+      <div class="upd-rij">
+        <span style="flex:none">🎉</span>
+        <span style="min-width:0">${f.tekst}</span>
+        <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${fmtTijd(f.tijd)}</span>
+      </div>`;
+    const rijen = f => f.soort==="update" ? rijUpdate(f) : rijMijlpaal(f);
+    updatePaneel = `
+    <div class="updatepanel">
+      <div class="flexrow" style="justify-content:space-between">
+        <span class="muted" style="font-weight:600">${updatePaneelDicht?`Laatste updates (${feed.length})`:`Laatste updates · ${dag}`}</span>
+        <button class="sluit" onclick="toggleUpdatePaneel()" aria-label="Update-paneel ${updatePaneelDicht?"uitvouwen":"invouwen"}">${updatePaneelDicht?"▸":"▾"}</button>
+      </div>
+      ${updatePaneelDicht?"":`
+      <div style="margin-top:.3rem">
+        ${feed.slice(0, updateMeer).map(rijen).join("")}
+      </div>
+      ${updateMeer < feed.length?`<button class="meerupd" onclick="meerUpdates()">Meer updates…</button>`:""}`}
+    </div>`;
+  }
+
+  // Hypotheek: voortgang van de afbetaling (annuïteit)
+  const hypoN = demoMode && DEMO ? 0 : hypoLooptijdMaanden(s);
+  const hypoEindjaar = hypoN ? num(s, "hypoStartJaar") + Math.ceil(hypoN/12) : null;
+  const afgelostPct = HYP.origineel>0 ? Math.min(100, Math.max(0,(HYP.origineel-HYP.resterend)/HYP.origineel*100)) : 0;
+  const hypoVoortgangHtml = `
+    <div style="margin-top:.7rem">
+      <div class="flexrow" style="justify-content:space-between">
+        <span class="muted" style="font-size:.78rem;font-weight:600">Voortgang afbetaling</span>
+        <b style="font-size:.78rem">${eur(HYP.origineel-HYP.resterend)} van ${eur(HYP.origineel)} · ${Math.round(afgelostPct)}%</b>
+      </div>
+      <div class="bar"><div style="width:${afgelostPct}%;background:var(--emerald)"></div></div>
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <span class="muted" style="font-size:.72rem">Annuïteet · ${s.hypoRente}% rente · gestart ${s.hypoStartJaar}${hypoEindjaar?` · vol afbetaald ± ${hypoEindjaar}`:""}</span>
+        <span class="flexrow" style="gap:.4rem">
+          <span class="muted" style="font-size:.72rem">Automatisch</span>
+          <button class="toggle ${s.hypoAuto!==false?"on":""}" onclick="setSettings({hypoAuto:${s.hypoAuto===false}})" aria-label="Hypotheek automatisch bijwerken aan/uit"><span></span></button>
+        </span>
+      </div>
+    </div>`;
+
+  const ibtn = key => `<button class="ibtn ${infoOpen[key]?"on":""}" onclick="toggleInfo('${key}')" aria-label="Richtlijn tonen">i</button>`;
+  const infonote = (key, tekst) => infoOpen[key] ? `<div class="infonote">${tekst}</div>` : "";
+
+  const overzicht = `
+    ${updatePaneel}
+    <div class="grid g3">
+      <div class="card">
+        <h3><span class="dot" style="background:var(--sky)"></span> Noodbuffer ${ibtn("buffer")}
+          <span class="badge ${bufferDoel>0 && latest && bufferNu>=bufferDoel?"ok":""}" style="margin-left:auto">
+            ${bufferDoel<=0 ? "Doel instellen" : latest && bufferNu>=bufferDoel ? "Doel gehaald" : Math.round(bufferPct*100)+"%"}
+          </span></h3>
+        <div class="big" style="color:var(--sky);margin-top:.5rem">${eur(bufferNu)}</div>
+        <div class="bar"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
+        <div class="flexrow" style="justify-content:space-between;margin-top:.2rem">
+          <span class="muted" style="font-size:.72rem;font-weight:600">${bufferVol?`Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}`:"Op doel"}</span>
+          <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
+        </div>
+        <div style="margin-top:.5rem">
+          ${FAM.people.map((person) => [person.naam, latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${p[0]}</b></span>
+            <span>+${eur(p[2])}/m <b>${eur(p[1])}</b></span></div>`).join("")}
+        </div>
+        ${infonote("buffer","Alleen voor kapot of noodzakelijk. Aangesproken = eerst aanvullen.")}
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--green)"></span> Gezamenlijk spaargeld ${ibtn("spaar")}
+          <span class="badge" style="margin-left:auto">groeit vrij</span></h3>
+        <div class="big" style="color:var(--green);margin-top:.5rem">${eur(latest?latest.spaar:0)}</div>
+        <div class="row" style="margin-top:.5rem"><span class="muted">Vaste aanvulling</span><span>incidenteel</span></div>
+        ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--orange)"></span> Beleggingen ${ibtn("belegd")}
+          <span class="badge" style="margin-left:auto">pensioenpot</span></h3>
+        <div class="big" style="color:var(--orange);margin-top:.5rem">${eur(belegdNu)}</div>
+        <div style="margin-top:.5rem">
+          ${[["BUX",latest?latest.bux:0,s.inlegBux],["ING",latest?latest.ing:0,s.inlegIng]].map(b=>`
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--orange)"></span><b>${b[0]}</b></span>
+            <span>+${eur(b[2])}/m <b>${eur(b[1])}</b></span></div>`).join("")}
+        </div>
+        ${infonote("belegd","Nooit opnemen voor consumptie · onaanraakbaar tot "+s.pensioenJaar+".")}
+      </div>
+    </div>
+
+    <div class="card kidsbox">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <h3>Kinderpotjes ${ibtn("kids")}</h3>
+      </div>
+      <div class="grid g2" style="margin-top:.6rem">
+        ${kidPrognose.map(k=>`
+          <div class="kid">
+            <div class="flexrow" style="justify-content:space-between">
+              <b class="flexrow"><span class="dot" style="background:var(--pink)"></span> ${k.kid.naam}</b>
+              <span class="badge ${k.huidig>=k.doel?"ok":""}">${Math.round(k.huidig/Math.max(1,k.doel)*100)}%</span>
+            </div>
+            <div class="big" style="margin:.4rem 0">${eur(k.huidig)}</div>
+            <div class="bar"><div style="width:${Math.min(100,k.huidig/Math.max(1,k.doel)*100)}%;background:var(--pink)"></div></div>
+            <div class="space muted" style="margin-top:.5rem">
+              <div style="font-weight:600;color:var(--slate-600)">+${eur(k.inleg)} per maand (${k.maanden} maanden tot zijn 18e in ${MAANDEN[(k.kid.volwassenMaand||1)-1]} ${k.kid.volwassen})</div>
+              ${infoOpen.kids?`
+              <div style="background:#fdf2f8;border-radius:.5rem;padding:.5rem">
+                <b style="color:var(--slate-700)">Op zijn 18e: ${eur(k.op18)}</b>
+                <div style="font-size:.8rem;margin-top:.2rem">bij ${s.kindRente||0}% spaarrente en huidige inleg</div>
+                <div style="font-size:.8rem;margin-top:.35rem">
+                  Doel ${eur(k.doel)}:
+                  ${k.doel<=0 ? "nog geen doel ingesteld"
+                    : k.doelOp==="al" ? "al gehaald ✓"
+                    : k.doelOp ? `verwacht in ${MAANDEN[k.doelOp.maand-1]} ${k.doelOp.jaar}`
+                    : "wordt op deze weg niet meer bereikt"}
+                </div>
+                <div style="font-size:.8rem;margin-top:.2rem">Precies op doel op zijn 18e: ${eur(k.benodigd)} per maand</div>
+                <div class="flexrow" style="justify-content:space-between;gap:.4rem;margin-top:.45rem;flex-wrap:wrap">
+                  ${kindEditKid[k.kid.key]
+                    ? `<span class="flexrow" style="gap:.4rem;min-width:0">
+                        <label style="margin:0;font-size:.78rem;flex:none">Doel</label>
+                        <input type="number" min="0" step="250" value="${k.doel}" onchange="setSettings({${k.kid.doelKey}:Math.max(0,Number(this.value)||0)})" style="width:6.5rem;text-align:right;flex:none">
+                      </span>`
+                    : "<span></span>"}
+                  <button class="btn ${kindEditKid[k.kid.key]?"green":"outline"}" style="padding:.25rem .55rem;font-size:.7rem;flex:none" onclick="setKindEdit('${k.kid.key}',${!kindEditKid[k.kid.key]})">${kindEditKid[k.kid.key]?"Klaar":"Doel aanpassen"}</button>
+                </div>
+              </div>`:""}
+            </div>
+          </div>`).join("")}
+      </div>
+      ${infoOpen.kids?`
+      <div class="flexrow" style="gap:.4rem;margin-top:.5rem;flex-wrap:wrap;align-items:center">
+        <label style="margin:0;font-size:.78rem">Spaarrente kinderpotjes</label>
+        <input type="number" min="0" step="0.1" value="${s.kindRente||0}" onchange="setSettings({kindRente:Math.max(0,Number(this.value)||0)})" style="width:4.5rem;text-align:right">
+        <span class="muted" style="font-size:.75rem">% per jaar — meegenomen in de prognose</span>
+      </div>`:""}
+      ${infonote("kids",`Doel per kind voor zijn of haar 18e; het bedrag gaat dan over naar het kind zelf.`)}
+    </div>
+
+    <div class="grid g4">
+      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">noodbuffer + gezamenlijk spaargeld</div></div>
+      <div class="card stat"><div class="muted">Beleggingen (niet-liquide)</div><div class="big" style="color:var(--orange)">${eur(belegdNu)}</div><div class="muted">BUX + ING${UI.investmentBenchmark?` · ${UI.investmentBenchmark}`:""}</div></div>
+      <div class="card stat"><div class="muted">Overwaarde woning (niet-liquide)</div><div class="big" style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</div><div class="muted">WOZ ${eur(HYP.woz)} (peildatum ${HYP.wozPeildatum || "onbekend"}) minus hypotheek</div></div>
+      <div class="card stat"><div class="muted">Totaal vermogen</div><div class="big" style="color:var(--emerald)">${eur(liquideNu+belegdNu+kidsNu+HYP.woz-HYP.resterend)}</div><div class="muted">incl. overwaarde${UI.wealthBenchmark?` · ${UI.wealthBenchmark}`:""}</div></div>
+    </div>
+
+    <div class="card" style="margin:.5rem 0">
+      <div class="flexrow" style="justify-content:space-between">
+        <h3>Hypotheek</h3>
+        <div class="flexrow" style="gap:.4rem">
+          ${hypoOpen && !demoMode ? `<button class="btn ${hypoEdit?"green":"outline"}" style="padding:.35rem .7rem;font-size:.75rem" onclick="setHypoEdit(${!hypoEdit})">${hypoEdit?"Opslaan":"Aanpassen"}</button>`:""}
+          <button class="btn outline" style="padding:.35rem .7rem;font-size:.75rem" onclick="toggleHypo()">${hypoOpen?"Minder tonen ▾":"Meer tonen ▸"}</button>
+        </div>
+      </div>
+      ${hypoOpen ? `
+      ${hypoEdit ? `
+      <div class="space" style="margin-top:.6rem">
+        ${[["hypoOrigineel","Oorspronkelijke hoofdsom"],["hypoRest","Resterende hoofdsom"],["hypoMaandlast","Maandlast"],["hypoWoz","Meest actuele WOZ-waarde"],["hypoRente","Jaarrente (%) — voor de annuïteitsberekening"],["hypoStartJaar","Startjaar betalen"]].map(f=>`
+        <div class="flexrow" style="justify-content:space-between;gap:.75rem">
+          <label style="flex:1;min-width:0">${f[1]}</label>
+          <input type="number" inputmode="numeric" step="any" value="${s[f[0]]}" onchange="setSettings({${f[0]}:Number(this.value)||0})" style="width:9rem;text-align:right;flex:none">
+        </div>`).join("")}
+        <p class="muted">Tik op <b>Opslaan</b> om de nieuwe waarden te gebruiken (de peildatum van de WOZ-waarde noteer je zelf bij de opmerkingen van een maand).</p>
+      </div>` : `
+      <div class="grid g4" style="margin-top:.6rem;font-size:.85rem">
+        <div><div class="muted">Oorspronkelijke hoofdsom</div><b>${eur(HYP.origineel)}</b></div>
+        <div><div class="muted">Resterende hoofdsom</div><b>${eur(HYP.resterend)}</b></div>
+        <div><div class="muted">Maandlast</div><b>${eur(HYP.maandlast)} p/m</b></div>
+        <div><div class="muted">WOZ-waarde</div><b>${eur(HYP.woz)}</b> <span class="muted">(peildatum ${HYP.wozPeildatum || "onbekend"})</span></div>
+        <div style="background:#ecfdf5;border-radius:.4rem;padding:.4rem"><div class="muted">Overwaarde</div><b style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</b></div>
+        <div style="background:#ecfdf5;border-radius:.4rem;padding:.4rem"><div class="muted">Netto vermogen</div><b style="color:var(--emerald)">${eur((latest?mTot(latest):0)+HYP.woz-HYP.resterend)}</b> <span class="muted" style="font-size:.75rem">tegoeden + overwaarde</span></div>
+      </div>
+      ${hypoVoortgangHtml}`}` : `
+      <p class="muted" style="margin-top:.4rem">WOZ ${eur(HYP.woz)} · resterend ${eur(HYP.resterend)} · overwaarde <b style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</b></p>`}
+    </div>
+
+        </div>`;
+
+  const totaalKleur = dark ? "#ffffff" : "#0f172a";
+  const projSeries = [
+    {key:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
+    {key:"forecast",name:"Verwacht (totaal)",color:totaalKleur,width:3,dash:"8 5"},
+    {key:"belegdFc",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5"},
+    {key:"spaarFc",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5"},
+    {key:"bufferFc",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5"},
+    {key:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5"},
+  ];
+  const projToggles = [
+    {key:"totaal",label:"Totaal",kleur:totaalKleur},{key:"belegd",label:"Beleggingen",kleur:"#FA500F"},
+    {key:"spaar",label:"Spaargeld",kleur:"#3AA475"},{key:"buffer",label:"Buffer",kleur:"#2A9AF0"},
+    {key:"kids",label:KIND_NAMEN,kleur:"#EC4899"},
+  ];
+
+  const projectie = `
+    <div class="card" style="margin-bottom:.5rem">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.75rem">
+        <h3 style="flex:none">Vermogensprojectie</h3>
+      </div>
+      <div class="pillrow" style="margin:.5rem 0">
+        ${projToggles.map(t=>`<button class="pill ${series[t.key]?"active":""}" onclick="toggleSeries('${t.key}')">
+          <span class="dot" style="width:.6rem;height:.6rem;background:${series[t.key]?t.kleur:"#cbd5e1"};margin-right:.3rem"></span>${t.label}</button>`).join("")}
+      </div>
+      ${chart(projFiltered, projSeries.filter(x => series[({totaal:"totaal",forecast:"totaal",belegdFc:"belegd",spaarFc:"spaar",bufferFc:"buffer",kids:"kids"})[x.key]]), { height:520, id:"proj" })}
+      <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>
+    </div>
+
+    <div class="card stat"><div class="muted">Verwacht tijdens pensioen (${s.pensioenJaar})</div><div class="big" style="color:var(--emerald)">${eur(verwacht65)}</div><div class="muted">bij ${s.rendement}% reëel rendement${s.opnameSim!==false&&((s.opnameSpaarKeren*s.opnameSpaarBedrag)+(s.opnameBufferKeren*s.opnameBufferBedrag))>0?` · incl. gesimuleerde opnames (${[s.opnameBufferKeren?`${s.opnameBufferKeren}× ${eur(s.opnameBufferBedrag)} uit de buffer`:"",s.opnameSpaarKeren?`${s.opnameSpaarKeren}× ${eur(s.opnameSpaarBedrag)} uit spaar`:""].filter(Boolean).join(" + ")})`:""}</div></div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:.5rem;margin:.5rem 0">
+      <div class="card stat"><div class="muted">Vaste inleg p/m</div><div class="big">${eur(totalInleg(s, FAM))}</div></div>
+      <div class="card stat"><div class="muted">Jaarlijks rendement</div><div class="big">${s.rendement}%</div></div>
+    </div>
+
+    <div class="card" style="margin:.5rem 0">
+      <h3>Aannames</h3>
+      <div style="margin-top:.8rem">
+        <label for="rendement">Reëel rendement: ${s.rendement}%</label>
+        <input id="rendement" type="range" min="2" max="8" step="0.5" value="${s.rendement}"
+          oninput="setSettings({rendement:Number(this.value)})" style="margin-top:.4rem">
+      </div>
+      <div class="grid g2" style="margin-top:.8rem">
+        <div><label for="bufferDoel">Bufferdoel</label>
+          <input id="bufferDoel" type="number" value="${s.bufferDoel}" onchange="setSettings({bufferDoel:Number(this.value)||0})"></div>
+        <div><label for="pensioenjaar">Pensioenjaar</label>
+          <input id="pensioenjaar" type="number" value="${s.pensioenJaar}" onchange="setSettings({pensioenJaar:Number(this.value)||new Date().getFullYear()+40})"></div>
+      </div>
+      <div style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
+        <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem"
+          onclick="setOpnameOpen(${!opnameOpen})">
+          <span class="flexrow" style="gap:.5rem">
+            <b>Opnames simuleren</b>
+            <span class="toggle ${s.opnameSim!==false?"on":""}" style="width:2rem;height:1.1rem;pointer-events:none"><span style="width:.7rem;height:.7rem;top:.2rem;left:.2rem"></span></span>
+          </span>
+          <span>${opnameOpen?"Minder ▾":"Meer ▸"}</span>
+        </button>
+        <p class="muted" style="margin:.35rem 0 0">Gemiddelde opnames uit de potjes, meegerekend in de projectie.</p>
+        ${opnameOpen ? `
+        <div style="margin-top:.6rem">
+          <div class="flexrow" style="justify-content:space-between;margin-bottom:.5rem">
+            <span class="muted" style="font-size:.78rem;font-weight:600">Simulatie ${s.opnameSim!==false?"staat <b style='color:var(--emerald)'>aan</b>":"staat <b>uit</b>"}</span>
+            <button class="toggle ${s.opnameSim!==false?"on":""}" onclick="setSettings({opnameSim:${s.opnameSim===false}})" aria-label="Opname-simulatie aan/uit"><span></span></button>
+          </div>
+          <div class="grid g2">
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .7rem">
+              <b style="font-size:.8rem" class="flexrow"><span class="dot" style="width:.55rem;height:.55rem;background:var(--sky)"></span>Uit de noodbuffer</b>
+              <div class="space" style="margin-top:.4rem">
+                <div><label for="opnbufkeren">Keer per jaar</label>
+                  <input id="opnbufkeren" type="number" min="0" step="1" value="${s.opnameBufferKeren}" onchange="setSettings({opnameBufferKeren:Math.max(0,Number(this.value)||0)})"></div>
+                <div><label for="opnbufbedrag">Gemiddeld per opname</label>
+                  <input id="opnbufbedrag" type="number" min="0" step="50" value="${s.opnameBufferBedrag}" onchange="setSettings({opnameBufferBedrag:Math.max(0,Number(this.value)||0)})"></div>
+              </div>
+              <div class="muted" style="font-size:.7rem;margin-top:.3rem">${s.opnameBufferKeren?s.opnameBufferKeren+"× "+eur(s.opnameBufferBedrag)+" per jaar ≈ "+eur((s.opnameBufferKeren*s.opnameBufferBedrag)/12)+" per maand":""}</div>
+            </div>
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .7rem">
+              <b style="font-size:.8rem" class="flexrow"><span class="dot" style="width:.55rem;height:.55rem;background:var(--green)"></span>Uit het spaargeld</b>
+              <div class="space" style="margin-top:.4rem">
+                <div><label for="opnspakeren">Keer per jaar</label>
+                  <input id="opnspakeren" type="number" min="0" step="1" value="${s.opnameSpaarKeren}" onchange="setSettings({opnameSpaarKeren:Math.max(0,Number(this.value)||0)})"></div>
+                <div><label for="opnspabedrag">Gemiddeld per opname</label>
+                  <input id="opnspabedrag" type="number" min="0" step="50" value="${s.opnameSpaarBedrag}" onchange="setSettings({opnameSpaarBedrag:Math.max(0,Number(this.value)||0)})"></div>
+              </div>
+              <div class="muted" style="font-size:.7rem;margin-top:.3rem">${s.opnameSpaarKeren?s.opnameSpaarKeren+"× "+eur(s.opnameSpaarBedrag)+" per jaar ≈ "+eur((s.opnameSpaarKeren*s.opnameSpaarBedrag)/12)+" per maand":""}</div>
+            </div>
+          </div>
+        </div>` : ""}
+      </div>
+      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Kinderpotjes stoppen automatisch op hun 18e. Pensioen en AOW zitten hier niet in.</p>
+    </div>`;
+
+  const POTJES = [
+    ...FAM.people.map((person, index) => ({
+      key: person.entryKey, label: `Buffer ${person.naam}`,
+      kleur: index === 0 ? "#2A9AF0" : "#38BDF8", inlegKey: person.inlegKey,
+    })),
+    { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
+    { key:"bux",     label:"BUX (belegd)",     kleur:"#FA500F", inlegKey:"inlegBux" },
+    { key:"ing",     label:"ING (belegd)",     kleur:"#9734B5", inlegKey:"inlegIng" },
+    ...FAM.kids.map((kid) => ({ key:kid.key, label:kid.naam, kleur:"#EC4899", inlegKey:kid.inlegKey })),
+  ];
+  const komende = zorgVooruit(D, !demoMode, FAM);
+  if(!demoMode && komende) D.vooruit = komende;
+  const detailEntry = detailId ? (D.entries.find(e=>e.id===detailId) || (komende && komende.id===detailId ? komende : null)) : null;
+  const detailIsVooruit = !!(komende && detailEntry && detailEntry.id===komende.id);
+  const detailIdx = detailEntry && !detailIsVooruit ? sorted.indexOf(detailEntry) : -1;
+  const detailMijlpalen = detailIdx>0 ? mijlPerMaand[detailIdx] : [];
+
+  // verschil t.o.v. vorige maand (voor de historie-lijst)
+  const deltaMap = {};
+  const totVan = e => entryTotal(e, FAM);
+  for(let i=1;i<sorted.length;i++) deltaMap[sorted[i].id] = totVan(sorted[i]) - totVan(sorted[i-1]);
+  const deltaHtml = id => {
+    const d = deltaMap[id];
+    if(d === undefined) return "";
+    return `<span style="font-size:.75rem;font-weight:700;color:${d>=0?"var(--emerald)":"var(--red)"}">${d>=0?"+":"−"}${eur(Math.abs(d))}</span>`;
+  };
+
+  const inlegKaart = `
+    <div class="card">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <h3>Vaste inleg per maand</h3>
+        <button class="btn ${editInleg?"green":"outline"}" onclick="setEditInleg(${!editInleg})">${editInleg?"Gereed":"Aanpassen"}</button>
+      </div>
+      <div class="space" style="margin-top:.6rem">
+        ${POTJES.filter(p=>p.inlegKey).map(p=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
+            <label class="flexrow" style="gap:.4rem;min-width:0">${p.label}</label>
+            ${editInleg
+              ? `<input type="number" inputmode="numeric" value="${s[p.inlegKey]}" onchange="setSettings({${p.inlegKey}:Number(this.value)||0})" style="width:7rem;text-align:right;flex:none">`
+              : `<span style="font-weight:600;white-space:nowrap">+ ${eur(s[p.inlegKey])} <span class="muted">/m</span></span>`}
+          </div>`).join("")}
+        <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-300);background:var(--slate-50);border-radius:.5rem;padding:.55rem .8rem">
+          <span style="font-weight:600">Totaal per maand</span>
+          <span style="font-weight:700;font-size:1.05rem">${eur(totalInleg(s, FAM))}</span>
+        </div>
+      </div>
+    </div>`;
+
+  const vastlegKaart = `
+    <div class="card" style="margin-top:.5rem">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <h3>Vastlegmoment</h3>
+        <button class="btn ${vastlegEdit?"green":"outline"}" onclick="setVastlegEdit(${!vastlegEdit})">${vastlegEdit?"Gereed":"Aanpassen"}</button>
+      </div>
+      <div class="space" style="margin-top:.6rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
+          <label class="flexrow" style="gap:.4rem;min-width:0">Automatisch vastleggen</label>
+          ${vastlegEdit
+            ? `<select onchange="setSettings({autoDag:Math.min(31,Math.max(1,Number(this.value)||1))})" style="width:8.5rem;flex:none" aria-label="Vastlegdag">
+                ${Array.from({length:31},(_,i)=>i+1).map(d=>`<option value="${d}" ${d===(s.autoDag||6)?"selected":""}>de ${d}e</option>`).join("")}
+              </select>`
+            : `<span style="font-weight:600;white-space:nowrap">de <b>${s.autoDag}e</b> van de maand</span>`}
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
+          <label class="flexrow" style="gap:.4rem;min-width:0">Bevestigings-melding</label>
+          ${vastlegEdit
+            ? `<select onchange="setSettings({vastlegUur:Math.min(23,Math.max(0,Number(this.value)||0))})" style="width:8.5rem;flex:none" aria-label="Tijdstip vastlegmelding">
+                ${Array.from({length:24},(_,i)=>i).map(u=>`<option value="${u}" ${u===(s.vastlegUur??17)?"selected":""}>${String(u).padStart(2,"0")}:00</option>`).join("")}
+              </select>`
+            : `<span style="font-weight:600;white-space:nowrap">rond <b>${String(s.vastlegUur??17).padStart(2,"0")}:00</b></span>`}
+        </div>
+        ${vastlegEdit?`<p class="muted" style="font-size:.78rem">De maand wordt op de vastlegdag automatisch doorgevoerd; rond het tijdstip gaan beide telefoons de bevestiging met het nieuwe totaal.</p>`:""}
+      </div>
+    </div>`;
+
+  const geschiedenisLijst = `
+    <div class="card">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <h3>Geschiedenis per maand</h3>
+        <div class="flexrow" style="flex-wrap:wrap">
+          <button class="btn outline" onclick="exportCsv()">Export</button>
+          <button class="btn outline" onclick="toggleCsv()">Import</button>
+        </div>
+      </div>
+      ${csvOpen ? `
+      <div style="margin-top:.6rem">
+        <p class="muted" style="margin:.2rem 0 .4rem">Plak Excel-rijen: <code>${csvHeader()}</code></p>
+        <textarea id="csvbox" placeholder="${csvHeader()}">${csvText}</textarea>
+        <div class="flexrow" style="margin-top:.5rem">
+          <button class="btn green" onclick="importCsv()">Importeren</button>
+          <button class="btn outline" onclick="toggleCsv()">Sluiten</button>
+        </div>
+      </div>` : ""}
+      <div class="space" style="margin-top:.6rem">
+        ${(histMeer ? sorted.slice().reverse() : sorted.slice(-13).reverse()).map(e=>`
+          <button onclick="openDetail('${e.id}')" style="display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--slate-200);background:#fff;border-radius:.5rem;padding:.7rem .8rem;gap:.75rem;text-align:left;cursor:pointer">
+            <span style="font-weight:600;font-size:.95rem">${MAANDEN[e.maand-1]} ${e.jaar}</span>
+            <span class="flexrow" style="gap:.5rem;flex:none">
+              ${(e.comments&&e.comments.length)?`<span class="badge mini" style="border-color:#fbcfe8;background:#fdf2f8;color:#9d174d">💬 ${e.comments.length}</span>`:""}
+              ${mijlCount[e.id]?`<span class="badge amber mini">🎉 ${mijlCount[e.id]}</span>`:""}
+              ${deltaHtml(e.id)}
+              <span style="font-weight:700">${eur(entryTotal(e, FAM))}</span>
+              <span style="color:var(--slate-400)">›</span>
+            </span>
+          </button>`).join("")}
+        ${sorted.length>13
+          ? (histMeer
+              ? `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(false)">Minder tonen ▲</button>`
+              : `<button class="btn outline" style="width:100%;padding:.5rem;font-size:.8rem" onclick="setHistMeer(true)">Meer… (${sorted.length-13} oudere maanden) ▼</button>`)
+          : ""}
+      </div>
+    </div>`;
+
+  const detailKaart = !detailEntry ? "" : `
+    <div class="card">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <div class="flexrow">
+          <button class="btn outline" onclick="closeDetail()">‹ Terug</button>
+          <h3 style="margin-left:.4rem">${MAANDEN[detailEntry.maand-1]} ${detailEntry.jaar}${detailIsVooruit?` <span class="badge amber">komende inleg</span>`:""}</h3>
+        </div>
+        <button class="btn ${detailEdit?"green":"outline"}" onclick="setDetailEdit(${!detailEdit})">${detailEdit?"Opslaan (stap 2)":"Bedragen aanpassen"}</button>
+      </div>
+
+      <div class="space" style="margin-top:.8rem">
+        ${detailEdit ? `
+          <p class="muted">Pas de bedragen aan en tik daarna op <b>Opslaan</b> hieronder.</p>
+          ${POTJES.map(p=>`
+          <div class="flexrow" style="justify-content:space-between;gap:.75rem">
+            <label class="flexrow" style="gap:.4rem"><span class="dot" style="width:.5rem;height:.5rem;background:${p.kleur}"></span>${p.label}</label>
+            <input type="number" inputmode="numeric" id="ed-${p.key}" value="${detailEntry[p.key]}" style="width:7.5rem;text-align:right;flex:none">
+          </div>`).join("")}
+          <button class="btn green" style="width:100%;padding:.7rem" onclick="saveDetail()">Opslaan</button>
+        ` : `
+          ${POTJES.map(p=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
+            <span class="flexrow" style="gap:.4rem"><span class="dot" style="background:${p.kleur}"></span>${p.label}</span>
+            <span style="font-weight:600;white-space:nowrap">${eur(detailEntry[p.key])}</span>
+          </div>`).join("")}
+          <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-300);background:var(--slate-50);border-radius:.5rem;padding:.55rem .8rem">
+            <span style="font-weight:600">Totaal</span>
+            <span style="font-weight:700;font-size:1.05rem">${eur(entryTotal(detailEntry, FAM))}</span>
+          </div>
+        `}
+
+        <div style="padding-top:.8rem;margin-top:.4rem">
+          <h3 style="margin-bottom:.4rem">Opmerkingen</h3>
+          ${(detailEntry.comments&&detailEntry.comments.length) ? detailEntry.comments.map(c=>`
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .8rem;margin:.35rem 0">
+              <div class="flexrow" style="justify-content:space-between">
+                <span class="flexrow" style="gap:.4rem">
+                  <span class="avatar ${avatarCls(c.door)}">${c.door?c.door[0]:"?"}</span>
+                  <b style="font-size:.8rem;color:${c.door===FAM.vrouw?"#0e7490":"var(--slate-700)"}">${c.door}</b>
+                </span>
+                <span class="flexrow" style="gap:.6rem">
+                  <span class="muted" style="font-size:.65rem">${c.tijdStr||""}</span>
+                  <button class="del" onclick="verwijderComment('${detailEntry.id}','${c.id}')" aria-label="Opmerking verwijderen">verwijder</button>
+                </span>
+              </div>
+              <div style="font-size:.9rem;margin-top:.2rem;white-space:pre-wrap">${String(c.tekst).replace(/</g,"&lt;")}</div>
+            </div>`).join("") : `<p class="muted">Nog geen opmerkingen.</p>`}
+          ${detailMijlpalen.length?`
+          <div style="margin-top:.5rem">
+            ${detailMijlpalen.map(m=>`
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .8rem;margin:.35rem 0;font-size:.9rem">🎉 ${m}</div>`).join("")}
+          </div>`:""}
+          ${demoMode
+            ? `<p class="muted">In de demo-modus kun je geen opmerkingen plaatsen.</p>`
+            : `<div style="margin-top:.6rem">
+            <div class="flexrow" style="margin-bottom:.4rem">
+              ${FAM.people.map((person) => person.naam).map(nm=>`<button class="pill ${commentDoor===nm?"active":""}" onclick="setCommentDoor('${nm}')" style="display:inline-flex;align-items:center;gap:.35rem">
+                <span class="avatar ${avatarCls(nm)}" style="width:1.1rem;height:1.1rem;font-size:.55rem">${nm[0]}</span>${nm}</button>`).join("")}
+            </div>
+            <textarea id="commentbox" placeholder="Schrijf een opmerking bij deze maand…" style="min-height:70px">${commentTekst}</textarea>
+            <button class="btn" style="margin-top:.5rem" onclick="plaatsComment()">Plaatsen</button>
+          </div>`}
+        </div>
+      </div>
+    </div>`;
+
+  const historie = `
+    ${history.length>1 ? `
+    <div class="card" style="margin-bottom:.5rem">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.75rem">
+        <h3 style="flex:none">Historie</h3>
+      </div>
+      ${chart(histFiltered, [
+        {key:"belegd",name:"Belegd",color:"#FA500F",stack:"1"},
+        {key:"kids",name:KIND_NAMEN,color:"#EC4899",stack:"1"},
+        {key:"spaar",name:"Spaargeld",color:"#3AA475",stack:"1"},
+        {key:"buffer",name:"Buffer",color:"#2A9AF0",stack:"1"},
+      ], { height:480, step:num(UI, "historyChartStep"), id:"hist" })}
+      <div class="pillrow" style="margin-top:.45rem;gap:.75rem;flex-wrap:wrap">
+        ${[["Beleggingen","#FA500F"],["Kinderpotjes","#EC4899"],["Spaargeld","#3AA475"],["Noodbuffer","#2A9AF0"]].map(l=>`
+        <span class="muted" style="font-size:.65rem;font-weight:600;display:inline-flex;align-items:center;gap:.3rem">
+          <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${l[0]}
+        </span>`).join("")}
+      </div>
+      <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>
+    </div>` : ""}
+    ${detailId ? detailKaart : geschiedenisLijst}
+    ${msg?`<div class="msg">${msg}</div>`:""}`;
+
+  // Komende inleg: staat altijd klaar, buiten de historie om
+  const komendeMaandKaart = !komende ? "" : `
+    <div class="card" style="margin-top:.75rem">
+      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+        <h3>Komende inleg <span class="badge">${MAANDEN[komende.maand-1]} ${komende.jaar}</span></h3>
+        <span class="badge amber">${komende.updatedAt>1e9?"aangepast":"verwacht"} · nog niet verwerkt</span>
+      </div>
+      <p class="muted" style="margin:.35rem 0 .5rem;font-size:.78rem">De vastlegdag is de <b>${s.autoDag||6}e</b>: tot die dag staat hier de lopende maand, erna de maand erop. Tik erop om de bedragen alvast aan te passen (bijvoorbeeld een eenmalige extra storting). Op de vastlegdag schuift deze maand automatisch door naar de historie en staat de volgende hier klaar.</p>
+      <button onclick="openDetail('${komende.id}')" style="display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--slate-200);background:#fff;border-radius:.5rem;padding:.7rem .8rem;gap:.75rem;text-align:left;cursor:pointer">
+        <span style="font-weight:600;font-size:.95rem">${MAANDEN[komende.maand-1]} ${komende.jaar}</span>
+        <span class="flexrow" style="gap:.5rem;flex:none">
+          ${(komende.comments&&komende.comments.length)?`<span class="badge mini" style="border-color:#fbcfe8;background:#fdf2f8;color:#9d174d">💬 ${komende.comments.length}</span>`:""}
+          <span style="font-weight:700">${eur(entryTotal(komende, FAM))}</span>
+          <span style="color:var(--slate-400)">›</span>
+        </span>
+      </button>
+    </div>`;
+
+  const inleg = `
+    ${inlegKaart}
+    ${vastlegKaart}
+    ${(detailId && komende && detailId===komende.id) ? `<div style="margin-top:.75rem">${detailKaart}</div>` : komendeMaandKaart}
+    ${msg?`<div class="msg">${msg}</div>`:""}`;
+
+  document.getElementById("app").innerHTML = `
+    <div class="header" style="gap:.5rem">
+      <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+        <div style="min-width:0">
+          <h1 style="margin:0">Financiële Hub</h1>
+          <div class="flexrow" style="gap:.4rem;margin-top:.15rem">
+            <span class="badge" title="App-versie" style="flex:none">${APP_VERSION} <span style="opacity:.65;font-weight:500">· ${BUILD}</span></span>
+            ${demoMode
+              ? `<span style="color:var(--emerald);font-size:.85rem;font-weight:600">Demo-modus</span>`
+              : `<span class="muted" style="font-size:.85rem">${FAMILY_LABEL}</span>`}
+          </div>
+        </div>
+        <div style="text-align:right;margin-top:.3rem">
+          <div class="muted">Totaal vermogen</div>
+          <div class="big">${eur(totaalNu)}</div>
+          ${ytdDelta!==null?`<div style="font-size:.75rem;font-weight:600;color:${ytdDelta>=0?"var(--emerald)":"var(--red)"}">${ytdDelta>=0?"+":""}${eur(ytdDelta)} YTD</div>`:""}
+        </div>
+      </div>
+      <div class="pillrow" style="align-items:center">
+        ${syncPill}
+      </div>
+    </div>
+
+    <div class="tabs">
+      ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
+        `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
+    </div>
+
+    <div id="tab-${tab}">${tab==="overzicht"?overzicht:tab==="projectie"?projectie:tab==="historie"?historie:inleg}</div>
+    ${tab==="overzicht"&&msg?`<div class="msg">${msg}</div>`:""}
+
+    <div class="card" style="margin-top:1.25rem;padding:.6rem 1rem">
+      <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem" onclick="toggleSettings()">
+        <span style="font-weight:700">⚙️ Instellingen</span>
+        <span>${settingsOpen?"Minder ▴":"Meer ▾"}</span>
+      </button>
+      ${settingsOpen?`
+      <div class="space" style="margin-top:.7rem">
+        <div class="flexrow" style="justify-content:space-between">
+          <span style="font-size:.85rem;font-weight:600">Donkere modus</span>
+          <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
+        </div>
+        <div class="flexrow" style="justify-content:space-between">
+          <span style="font-size:.85rem;font-weight:600">Demo-modus</span>
+          <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
+        </div>
+        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Aanpassen is uitgeschakeld tot je de demo-modus uit zet.</div>`:""}
+        <div>
+          <div class="flexrow" style="justify-content:space-between">
+            <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
+            <button class="toggle ${PUSH.status==="aan"?"on":""}" onclick="togglePush()" aria-label="Push-notificaties aan/uit"><span></span></button>
+          </div>
+          <div class="muted" style="font-size:.75rem;margin-top:.2rem">${pushInfoTekst()}</div>
+          ${PUSH.status==="aan"?`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
+            <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="verstuurTestPush()">🔔 Testmelding</button>
+          </div>`:""}
+          ${pushMsg?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${pushMsg}</div>`:""}
+        </div>
+      </div>`:""}
+    </div>
+  `;
+
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNieuweMijlpalen, 2500);
+
+  document.querySelectorAll("svg[data-chart]").forEach(svg=>{
+    const id = svg.dataset.chart;
+    if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:[{key:"belegd",name:"Belegd",color:"#FA500F"},{key:"kids",name:KIND_NAMEN,color:"#EC4899"},{key:"spaar",name:"Spaargeld",color:"#3AA475"},{key:"buffer",name:"Buffer",color:"#2A9AF0"}]});
+    if(id==="proj") svg.dataset.tip = JSON.stringify({data:projFiltered, series:projSeries});
+  });
+  wireTooltips();
+}
+
+/* ==================== Acties ==================== */
+function setTab(t){ tab = t; msg = ""; render(); }
+function setRangeIdx(i){ range = PERIODES[i].key; render(); }
+function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
+function toggleSeries(k){ series[k] = !series[k]; render(); }
+function toggleInfo(k){ infoOpen[k] = !infoOpen[k]; render(); }
+function toggleUpdatePaneel(){
+  updatePaneelDicht = !updatePaneelDicht;
+  try{ localStorage.setItem("finhub-updates-ingevouwd", updatePaneelDicht?"1":"0"); }catch(e){}
+  render();
+}
+function meerUpdates(){ updateMeer += 10; render(); }
+function toggleSettings(){ settingsOpen = !settingsOpen; render(); }
+function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; render(); }
+function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
+function setOpnameOpen(v){ opnameOpen = v; render(); }
+function setKindEdit(key, v){ kindEditKid[key] = v; if(!v) msg = "Kinderdoel opgeslagen."; render(); }
+
+/* ==================== Push-notificaties ==================== */
+const PUSH = { status: "laden", publicKey: null, abonnees: null };
+function pushInfoTekst(){
+  if(PUSH.status==="aan") return "Aan: bij nieuwe mijlpalen en records komt een melding binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ".";
+  if(PUSH.status==="niet-ondersteund") return "Deze browser ondersteunt geen push-notificaties.";
+  if(PUSH.status==="onbekend") return "Server onbereikbaar; push kan nu niet worden ingesteld.";
+  if(PUSH.status==="laden") return "Push-status laden…";
+  return "Ontvang een melding bij nieuwe mijlpalen en records. Eenmalig toestemming geven voor meldingen volstaat.";
+}
+function urlB64ToUint8Array(b64){
+  const pad = "=".repeat((4 - b64.length % 4) % 4);
+  const base64 = (b64 + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function b64uVanBuf(buf){
+  let s = "";
+  const bytes = new Uint8Array(buf);
+  for(let i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function initPush(){
+  try{
+    const r = await fetch("/api/vapid", { headers: { "Cache-Control":"no-store" } });
+    const d = await r.json();
+    PUSH.publicKey = d.publicKey;
+    if(!("serviceWorker" in navigator) || !("PushManager" in window)){ PUSH.status = "niet-ondersteund"; render(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(sub){
+      // Zelfherstel: opnieuw aanmelden bij de server én opnieuw inschrijven
+      // als het abonnement bij een andere (oude) VAPID-sleutel hoort.
+      let sleutelOk = true;
+      try{
+        const optKey = sub.options && sub.options.applicationServerKey;
+        if(optKey && PUSH.publicKey && b64uVanBuf(optKey) !== PUSH.publicKey) sleutelOk = false;
+      }catch(e){}
+      if(!sleutelOk){
+        await sub.unsubscribe().catch(()=>{});
+        sub = null;
+      }
+    }
+    if(!sub && Notification.permission === "granted"){
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(PUSH.publicKey) }).catch(()=>null);
+    }
+    if(sub){
+      await fetch("/api/push-subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription: sub.toJSON()})}).catch(()=>{});
+      PUSH.status = "aan";
+    } else {
+      PUSH.status = "uit";
+    }
+  }catch(e){ PUSH.status = "onbekend"; }
+  fetch("/api/push-status",{ headers:{ "Cache-Control":"no-store" } })
+    .then(r=>r.json()).then(d=>{ PUSH.abonnees = d.abonnees||0; render(); }).catch(()=>{});
+  render();
+  if(PUSH.status === "aan") pushNieuweMijlpalen(); // niet wachten op de volgende render
+}
+async function togglePush(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  try{
+    if(PUSH.status === "aan"){
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if(sub){
+        await fetch("/api/push-unsubscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});
+        sub.unsubscribe().catch(()=>{});
+      }
+      PUSH.status = "uit"; msg = "Push-notificaties uitgezet."; render(); return;
+    }
+    if(PUSH.status === "niet-ondersteund" || PUSH.status === "onbekend" || PUSH.status === "laden") return;
+    const toestemming = await Notification.requestPermission();
+    if(toestemming !== "granted"){ PUSH.status = "uit"; msg = "Toestemming voor meldingen is geweigerd."; render(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(PUSH.publicKey) });
+    await fetch("/api/push-subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription: sub.toJSON()})});
+    PUSH.status = "aan";
+    msg = "Push-notificaties staan aan! De welkomstmelding is onderweg naar beide telefoons.";
+    render();
+    fetch("/api/push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({force:true,
+      titel:"🔔 De mijlpalen staan aan!",
+      body:"Jullie krijgen vanaf nu een melding bij nieuwe mijlpalen en records. Dit bericht kwam via jullie eigen server."})}).catch(()=>{});
+  }catch(e){
+    PUSH.status = "uit";
+    msg = "Push inschakelen mislukt: " + e.message + " (werkt alleen via HTTPS, dus via het Tailscale-adres.)";
+    render();
+  }
+}
+let pushMsg = "";
+async function verstuurTestPush(){
+  pushMsg = "Testmelding versturen…"; render();
+  try{
+    const nu = new Date();
+    const res = await fetch("/api/push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({force:true,
+      titel:"🔔 Testmelding Financiële Hub",
+      body:"Push werkt! Verstuur op " + nu.toLocaleDateString("nl-NL",{day:"numeric",month:"short"}) + " om " + nu.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}) + "."})});
+    const u = await res.json();
+    const details = (u.details||[]).join(" · ");
+    pushMsg = u.verzonden > 0
+      ? "Testmelding aangeboden aan de pushdienst: " + u.verzonden + " toestel" + (u.verzonden===1?"":"(len)") + (details ? " (" + details + ")" : "") + ". Komen er geen binnen, controleer dan de meldingsinstellingen van de app op Android-niveau."
+      : "Testmelding geweigerd door de pushdienst (" + (details || u.mislukt + " mislukt") + "). Staat de NAS online? Bij 403/401: push op de telefoons uit en weer aan zetten.";
+  }catch(e){
+    pushMsg = "Testmelding mislukt: server onbereikbaar.";
+  }
+  render();
+}
+function gelezenPushes(){ try{ return JSON.parse(localStorage.getItem("finhub-pushed")||"[]"); }catch(e){ return []; } }
+let pushTimer = null;
+function pushNieuweMijlpalen(){
+  if(demoMode || !navigator.onLine || PUSH.status!=="aan") return;
+  const M = window.__mijlpalenLaatsteMaand;
+  const kandidaten = M ? M.items.slice() : [];
+  for(const r of releaseEvents) kandidaten.push(r.tekst);
+  if(!kandidaten.length) return;
+  const al = gelezenPushes();
+  const nieuw = kandidaten.filter(txt => !al.includes(txt)).slice(0,3);
+  if(!nieuw.length) return;
+  try{ localStorage.setItem("finhub-pushed", JSON.stringify(al.concat(nieuw).slice(-80))); }catch(e){}
+  const body = nieuw.length===1 ? nieuw[0] : nieuw.slice(0,2).join(" · ") + (nieuw.length>2?` (en nog ${nieuw.length-2})`:"");
+  fetch("/api/push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    titel:`🎉 Mijlpaal · ${M ? M.label : "app"}`, body, tag:"mijlpaal" })}).catch(()=>{});
+}
+
+function toggleDark(){
+  dark = !dark;
+  try{ localStorage.setItem("finhub-dark", dark?"1":"0"); }catch(e){}
+  document.body.classList.toggle("dark", dark);
+  render();
+}
+function toggleDemo(){
+  if(!demoMode && !DEMO){ msg = "Demo-data is niet geconfigureerd op deze server."; render(); return; }
+  demoMode = !demoMode;
+  try{ localStorage.setItem("finhub-demo", demoMode?"1":"0"); }catch(e){}
+  msg = demoMode ? "" : "Demo-modus uit: je ziet weer de echte data.";
+  render();
+}
+
+function setEditInleg(v){ editInleg = v; render(); }
+function setVastlegEdit(v){ vastlegEdit = v; render(); }
+function toggleCsv(){ csvOpen = !csvOpen; render(); }
+function openDetail(id){ detailId = id; detailEdit = false; msg = ""; render(); }
+function closeDetail(){ detailId = null; detailEdit = false; render(); }
+function setDetailEdit(v){
+  if(v){ detailEdit = true; render(); }
+  else{ saveDetail(); }
+}
+function detailDoel(){
+  if(!detailId) return null;
+  return state.entries.find(x=>x.id===detailId) ||
+    (state.vooruit && state.vooruit.id===detailId ? state.vooruit : null);
+}
+function saveDetail(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  if(!detailId) return;
+  const e = detailDoel();
+  if(!e) return;
+  for(const p of [...PEOPLE.map((person) => person.entryKey), "spaar", "bux", "ing", ...KIDS.map((kid) => kid.key)]){
+    const el = document.getElementById("ed-"+p);
+    if(el) e[p] = Number(el.value)||0;
+  }
+  e.door = commentDoor;
+  touchEntry(e); saveLocal(state);
+  detailEdit = false;
+  msg = `Wijzigingen in ${MAANDEN[e.maand-1]} ${e.jaar} opgeslagen.`;
+  render();
+}
+function setCommentDoor(nm){ commentDoor = nm; render(); }
+function plaatsComment(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  const box = document.getElementById("commentbox");
+  const tekst = (box?box.value:commentTekst).trim();
+  if(!tekst || !detailId) return;
+  const e = detailDoel();
+  if(!e) return;
+  if(!e.comments) e.comments = [];
+  e.comments.push({
+    id: uid(), door: commentDoor, tekst,
+    tijd: now(),
+    tijdStr: new Date().toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}) + " · " + new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}),
+  });
+  touchEntry(e); saveLocal(state);
+  commentTekst = "";
+  msg = "Opmerking geplaatst.";
+  render();
+}
+function verwijderComment(entryId, commentId){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  if(!confirm("Deze opmerking verwijderen?")) return;
+  const e = state.entries.find(x=>x.id===entryId) ||
+    (state.vooruit && state.vooruit.id===entryId ? state.vooruit : null);
+  if(!e || !e.comments) return;
+  e.comments = e.comments.filter(c=>c.id!==commentId);
+  if(!e.deletedComments) e.deletedComments = [];
+  if(!e.deletedComments.includes(commentId)) e.deletedComments.push(commentId);
+  touchEntry(e); saveLocal(state);
+  msg = "Opmerking verwijderd.";
+  render();
+}
+
+function importCsv(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  const rows = parseCsv(document.getElementById("csvbox").value);
+  if(!rows.length){
+    msg = `Geen geldige rijen gevonden. Verwacht: ${csvHeader()}`;
+    render(); return;
+  }
+  rows.forEach(r=>{ r.updatedAt = now(); });
+  state.entries = state.entries.filter(e=>!rows.some(r=>r.jaar===e.jaar&&r.maand===e.maand)).concat(rows);
+  saveLocal(state); pushSoon();
+  msg = `${rows.length} maanden geïmporteerd (bestaande maanden vervangen).`;
+  csvText = ""; render();
+}
+function exportCsv(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  csvText = toCsv(state.entries);
+  csvOpen = true;
+  msg = "Je data staat in het tekstvak; kopieer het naar Excel of een bestand.";
+  render();
+}
+function reset(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  if(!confirm("Terug naar de startwaarden? Dit wist ook lokale wijzigingen.")) return;
+  state.entries = DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:now()}));
+  state.settings = {...DEFAULT_SETTINGS}; state.settingsUpdatedAt = now();
+  saveLocal(state); pushSoon();
+  msg = "Terug naar de startwaarden."; render();
+}
+
+/* ==================== Auto-pilot ==================== */
+// Annuïteitenhypotheek: resterende schuld na p betaalde maanden
+// (M = maandlast, r = maandrente, start in hypoStartJaar)
+function hypoLooptijdMaanden(s){
+  const P = Number(s.hypoOrigineel)||0, M = Number(s.hypoMaandlast)||0;
+  const r = num(s, "hypoRente")/100/12;
+  if(P<=0 || M<=0) return 0;
+  if(r===0) return Math.ceil(P/M);
+  if(M<=P*r) return 0;
+  return Math.ceil(-Math.log(1 - P*r/M) / Math.log(1+r));
+}
+function hypoRestAutomatisch(s, jaar, maand){
+  const P = Number(s.hypoOrigineel)||0, M = Number(s.hypoMaandlast)||0;
+  const r = num(s, "hypoRente")/100/12;
+  const n = hypoLooptijdMaanden(s);
+  if(P<=0 || !n) return Number(s.hypoRest)||0;
+  const p = (jaar - num(s, "hypoStartJaar"))*12 + (maand-1);
+  if(p<=0) return P;
+  if(p>=n) return 0;
+  if(r===0) return Math.max(0, P-M*p);
+  return P*Math.pow(1+r,p) - M*((Math.pow(1+r,p)-1)/r);
+}
+function autoPilot(){
+  const s = state.settings;
+  const nowD = new Date();
+  // Hypotheek: maandelijks automatisch bijwerken (op de ingestelde meetdag)
+  const hj = nowD.getFullYear(), hm = nowD.getMonth()+1;
+  if(s.hypoAuto !== false && nowD.getDate() >= Math.min(s.autoDag||6, dagenInMaand(hj,hm))){
+    const rest = Math.max(0, Math.round(hypoRestAutomatisch(s, hj, hm)));
+    if(rest !== s.hypoRest){
+      s.hypoRest = rest; state.settingsUpdatedAt = now(); pushSoon(); saveLocal(state);
+    }
+  }
+  if(!s.autoPilot) return;
+  const j = nowD.getFullYear(), m = nowD.getMonth()+1;
+  if(nowD.getDate() < Math.min(s.autoDag||6, dagenInMaand(j,m))) return;
+  if(state.entries.some(e=>e.jaar===j&&e.maand===m)) return;
+  const laatste = sortedEntries().pop();
+  if(!laatste || laatste.jaar*12+laatste.maand >= j*12+m) return;
+  const klaar = (state.vooruit && state.vooruit.jaar===j && state.vooruit.maand===m)
+    ? { ...state.vooruit } : expectedNext(laatste, s, j, m);
+  klaar.id = uid(); klaar.updatedAt = now();
+  state.entries.push(klaar);
+  state.vooruit = null; // de volgende maand komt opnieuw klaar te staan
+  saveLocal(state); pushSoon(); render();
+}
+
+/* ==================== Start ==================== */
+try{ dark = localStorage.getItem("finhub-dark")==="1"; }catch(e){}
+try{ demoMode = localStorage.getItem("finhub-demo")==="1"; }catch(e){}
+try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1"; }catch(e){}
+document.body.classList.toggle("dark", dark);
+saveLocal(state);
+(function releaseCheck(){
+  // Bij een nieuwe app-versie komt er een blijvende mijlpaal met de exacte datum en tijd
+  if(!releaseEvents.some(r => r.versie === APP_VERSION)){
+    releaseEvents.push({ versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` });
+    try{ localStorage.setItem("finhub-releases", JSON.stringify(releaseEvents)); }catch(e){}
+  }
+})();
+if(demoMode && !DEMO) demoMode = false;
+render();
+autoPilot();
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+sync();
+initPush();
+
+window.setTab = setTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
+window.toggleSeries = toggleSeries;
+window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
+window.setSettings = setSettings;
+window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
+window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
+window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.plaatsComment = plaatsComment;
+window.verwijderComment = verwijderComment;
+window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
+window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
+window.toggleUpdatePaneel = toggleUpdatePaneel; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
+</script>
+</body>
+</html>

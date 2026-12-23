@@ -1,0 +1,106 @@
+# Financiële Hub
+
+Een offline-friendly PWA voor gezamenlijk financieel overzicht, met synchronisatie naar een eigen server op TrueNAS SCALE.
+
+Pure Node.js, zonder frameworks of npm-dependencies.
+
+## Features (v1.6)
+
+- **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
+- **Projectie** — vermogensverloop met rendement, inleg en opname-simulatie
+- **Historie** — maandgrafieken, verschillen en opmerkingen
+- **Inleg** — vaste maandbedragen en een instelbare vastlegdag
+- **Mijlpalen** — doelen, records en groeireeksen
+- **Hypotheek** — annuïteit, aflossingsvoortgang en overwaarde
+- **Kinderpotjes** — prognose en benodigde maandinleg
+- **Push en offline** — Web Push, lokale opslag en synchronisatie bij herstel van de verbinding
+- **Demo en back-ups** — afschermde demo-modus en dagelijkse statesnapshots
+- **Privéconfiguratie** — persoons- en financiële gegevens staan buiten Git
+
+## Privacy en opslag
+
+`config.default.json` bevat alleen lege, generieke startwaarden. De echte configuratie staat op de server in:
+
+- `data/config.json` — namen, veldkoppelingen, instellingen en presentatiekeuzes
+- `data/demo.json` — afgeschermde demodata
+- `data/state.json` — gesynchroniseerde maandgegevens
+- `data/vapid.json` en `data/push.json` — pushsleutels en abonnementen
+
+De volledige map `data/` staat in `.gitignore`. Deel deze map nooit via Git. Ook `/runtime-config.js` en `/api/state` bevatten privégegevens: gebruik daarom afgeschermde toegang zoals Tailscale en stel de app niet onbeveiligd open op internet.
+
+## Installatie
+
+1. Clone de repository naar een zelfgekozen app-map:
+   ```bash
+   git clone <repository-url> /pad/naar/finhub
+   ```
+2. Mount die map in de TrueNAS Custom App op `/app`, gebruik image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
+3. Of gebruik Docker Compose vanuit de repository:
+   ```bash
+   FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
+   ```
+4. Open `http://<nas-adres>:8322` via het beveiligde thuis- of Tailscale-netwerk.
+
+## Migratie van een bestaande installatie
+
+Maak eerst een back-up. Voer daarna het migratiescript uit vóór je de oude `public/index.html` vervangt:
+
+```bash
+node scripts/migrate-config.js /pad/naar/oude-index.html /pad/naar/finhub/data
+```
+
+Het script:
+
+- laat `data/state.json` ongewijzigd;
+- schrijft `config.json` en `demo.json` met bestandsmodus `0600`;
+- bewaart bestaande state-, config- en demo-back-ups in `data/backups/`;
+- behoudt de legacy-veldsleutels, zodat bestaande serverdata en telefoon-localStorage leesbaar blijven;
+- weigert een bestaande configuratie te overschrijven tenzij bewust `--force` wordt meegegeven.
+
+## Automatisch bijwerken op TrueNAS
+
+`scripts/update-from-git.sh` voert een fetch uit, maar werkt alleen bij een nieuwe commit. Het maakt dan een volledige back-up buiten de app-map, behoudt `data/`, voert zo nodig de legacy-migratie uit en herstart pas na een geslaagde update de ingestelde container. Een mislukte herstart wordt bij de volgende controle opnieuw geprobeerd. `flock` voorkomt overlappende runs.
+
+Zet het script en zijn configuratie buiten de repository, bijvoorbeeld:
+
+```bash
+sudo install -m 0755 scripts/update-from-git.sh /usr/local/sbin/finhub-update
+sudo install -m 0600 /dev/null /etc/finhub-updater.env
+sudoedit /etc/finhub-updater.env
+```
+
+Voorbeeld van `/etc/finhub-updater.env`:
+
+```bash
+FINHUB_REPO="https://github.com/<owner>/<repository>.git"
+FINHUB_APP_DIR="/pad/naar/finhub"
+FINHUB_CONTAINER="<containernaam>"
+FINHUB_BACKUP_DIR="/pad/naar/finhub-backups"
+FINHUB_BRANCH="main"
+```
+
+Plan het daarna als `root` in de TrueNAS Cron Jobs, omdat de gewone gebruikersaccount niet altijd Docker-rechten heeft:
+
+```cron
+*/5 * * * * FINHUB_CONFIG=/etc/finhub-updater.env /usr/local/sbin/finhub-update >>/var/log/finhub-update.log 2>&1
+```
+
+De eerste run kan een bestaande niet-Git app-map migreren. Het script gebruikt daarna bewust alleen fast-forward updates; het overschrijft geen afwijkende lokale Git-history.
+
+## Tests
+
+```bash
+node tests/runtime.test.js
+node tests/service-worker.test.js
+node tests/migrate-config.test.js
+node tests/updater.test.js
+```
+
+De tests gebruiken fictieve gegevens, tijdelijke mappen, loopback en een nep-Dockercommando.
+
+## Data en herstel
+
+- De server maakt dagelijkse snapshots in `data/backups/` en bewaart de nieuwste 30.
+- De updater maakt bij iedere nieuwe commit een volledige app- en databack-up in `FINHUB_BACKUP_DIR`.
+- CSV import/export blijft beschikbaar via Historie.
+- Herstellen: stop de container, zet de gewenste back-up terug en start de container opnieuw.

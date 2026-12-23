@@ -1,0 +1,75 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((match) => match[1]).filter(Boolean);
+const clientSource = scripts.join("\n");
+
+function makeContext(runtimeConfig, initialStorage = {}) {
+  const elements = new Map();
+  const element = (id) => {
+    if (!elements.has(id)) elements.set(id, { id, innerHTML: "", value: "", dataset: {}, classList: { toggle() {} }, querySelectorAll: () => [] });
+    return elements.get(id);
+  };
+  const storage = new Map(Object.entries(initialStorage).map(([key, value]) => [key, String(value)]));
+  const context = {
+    console,
+    window: { FINHUB_CONFIG: runtimeConfig, matchMedia: () => ({ matches: false }) },
+    document: {
+      body: { classList: { toggle() {} } },
+      hidden: false,
+      getElementById: element,
+      querySelectorAll: () => [],
+      addEventListener() {},
+    },
+    localStorage: {
+      getItem: (key) => storage.has(key) ? storage.get(key) : null,
+      setItem: (key, value) => storage.set(key, String(value)),
+    },
+    navigator: { onLine: false },
+    fetch: async () => { throw new Error("offline"); },
+    setInterval: () => 0,
+    clearInterval() {},
+    setTimeout: () => 0,
+    clearTimeout() {},
+    Date,
+    Math,
+    JSON,
+    Intl,
+    Number,
+    String,
+    Array,
+    Object,
+    Promise,
+    Error,
+    TypeError,
+    RegExp,
+    Map,
+    Set,
+    Uint8Array,
+    ArrayBuffer,
+    atob: (value) => Buffer.from(value, "base64").toString("binary"),
+    btoa: (value) => Buffer.from(value, "binary").toString("base64"),
+    confirm: () => true,
+    Notification: { permission: "denied" },
+    elements,
+    storage,
+  };
+  context.window.window = context.window;
+  context.window.document = context.document;
+  context.window.localStorage = context.localStorage;
+  context.window.navigator = context.navigator;
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(clientSource, context, { timeout: 5000 });
+  context.api = vm.runInContext(`({
+    entryTotal, bufferTotal, kidsTotal, totalInleg, expectedNext, potVooruit,
+    toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
+    normEntry, mergeStates, csvHeader, getState: () => state,
+  })`, context);
+  return context;
+}
+
+module.exports = { makeContext, clientSource };
