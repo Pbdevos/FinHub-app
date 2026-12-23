@@ -46,15 +46,15 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
-assert.strictEqual(context.api.getReleaseEvents().length, 0);
-assert.ok(context.elements.get("app").innerHTML.includes("v1.6.3"));
-assert.ok(context.elements.get("app").innerHTML.includes("b44"));
+assert.strictEqual(context.api.getReleaseEvents().length, 1);
+assert.ok(context.elements.get("app").innerHTML.includes("v1.7"));
+assert.ok(context.elements.get("app").innerHTML.includes("b45"));
 context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
 context.fetchCalls.length = 0;
 context.api.pushNieuweMijlpalen();
-assert.strictEqual(context.fetchCalls.length, 0, "patchrelease zonder pushcall");
+assert.ok(context.fetchCalls.length > 0, "hoofdrelease mag een pushcall doen");
 context.navigator.onLine = false;
 const releaseContext = makeContext(config, {
   "finhub-releases": JSON.stringify([
@@ -236,7 +236,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b44");
+    assert.strictEqual(JSON.parse(health.body).build, "b45");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

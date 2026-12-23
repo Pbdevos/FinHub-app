@@ -1,0 +1,205 @@
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const {spawn} = require("child_process");
+const {makeContext} = require("./client-harness");
+const {FIXED_POT_COLORS} = require("../pots.js");
+
+const root = path.resolve(__dirname, "..");
+const id = "testpot1";
+const key = `pot_${id}`;
+const inlegKey = `inleg_${key}`;
+const doelKey = `doel_${key}`;
+const customPot = {
+  id, key, entryKey:key, inlegKey, doelKey, csvKey:key,
+  naam:"Vakantie <b>", kleur:"#8B5CF6", doel:150, inleg:100, createdAt:1, updatedAt:1,
+};
+const settings = {
+  rendement:5, inlegA:100, inlegB:50, inlegBux:20, inlegIng:30,
+  bufferDoel:1000, pensioenJaar:2060, autoPilot:false, autoDag:6,
+  opnameSim:false, opnameSpaarKeren:0, opnameSpaarBedrag:0, opnameBufferKeren:0, opnameBufferBedrag:0,
+  stortingSim:false, stortingSpaarKeren:0, stortingSpaarBedrag:0,
+  kindDoel:0, kindRente:0, hypoOrigineel:1000, hypoRest:500, hypoMaandlast:50,
+  hypoWoz:2000, hypoWozPeildatum:"2025-01-01", hypoRente:3, hypoStartJaar:2020,
+  hypoAuto:false, hypoMijlpaal:0, vastlegUur:17,
+  [doelKey]:150, [inlegKey]:100,
+};
+const entries = [
+  {id:"one", jaar:2025, maand:1, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [key]:50, updatedAt:1},
+  {id:"two", jaar:2025, maand:2, bufferA:200, bufferB:100, spaar:300, bux:400, ing:500, [key]:100, updatedAt:2},
+];
+const config = {
+  familyLabel:"Testfamilie",
+  people:[
+    {key:"personA", naam:"Alex", entryKey:"bufferA", inlegKey:"inlegA", csvKey:"bufferA", avatarClass:"person-a"},
+    {key:"personB", naam:"Sam", entryKey:"bufferB", inlegKey:"inlegB", csvKey:"bufferB", avatarClass:"person-b"},
+  ],
+  kids:[], pots:[customPot], settings, presentation:{milestoneAmounts:[], historyChartStep:100}, entries, demo:null,
+};
+
+async function testClient() {
+  const context = makeContext(config);
+  assert.strictEqual(context.api.getPots().length, 1);
+  assert.strictEqual(context.api.customPotTotal(entries[1]), 100);
+  assert.strictEqual(context.api.entryTotal(entries[1]), 1600);
+  assert.strictEqual(context.api.totalInleg(settings), 300);
+  const next = context.api.expectedNext(entries[1], settings, 2025, 3);
+  assert.strictEqual(next[key], 150, "inleg stopt op het spaardoel");
+  assert.strictEqual(context.api.expectedNext(next, settings, 2025, 4)[key], 150);
+  assert.strictEqual(context.api.expectedNext({...entries[1], [key]:200}, settings, 2025, 3)[key], 200, "bestaand saldo boven het doel blijft behouden");
+  const projection = context.api.potVooruit(entries[1], settings);
+  assert.strictEqual(projection[1][context.api.potForecastKey(customPot)], 150);
+  assert.strictEqual(projection[2][context.api.potForecastKey(customPot)], 150);
+  assert.strictEqual(projection[1].potsFc, 150);
+  const csv = context.api.toCsv(entries);
+  assert.ok(csv.startsWith(`jaar;maand;bufferA;bufferB;spaar;bux;ing;${key}`));
+  const parsed = context.api.parseCsv(csv);
+  assert.strictEqual(parsed[1][key], 100);
+  const oldCsv = "jaar;maand;bufferA;bufferB;spaar;bux;ing\n2025;2;200;100;300;400;500";
+  const oldParsed = context.api.parseCsv(oldCsv);
+  assert.strictEqual(oldParsed[0].bufferA, 200);
+  assert.strictEqual(oldParsed[0].bufferB, 100);
+  assert.strictEqual(oldParsed[0][key], 0);
+  const overview = context.elements.get("app").innerHTML;
+  assert.ok(overview.includes("Vakantie &lt;b&gt;"));
+  assert.ok(!overview.includes("Vakantie <b>"));
+  assert.ok(overview.includes("+ voeg spaarpot toe"));
+  context.setTab("inleg");
+  assert.ok(context.elements.get("app").innerHTML.includes("Vakantie &lt;b&gt;"));
+  assert.ok(context.elements.get("app").innerHTML.includes("background:#8B5CF6"));
+  context.setTab("projectie");
+  assert.ok(context.elements.get("app").innerHTML.includes("Vakantie &lt;b&gt;"));
+  const freeColor = context.api.kiesVrijePotKleur(context.api.getPots());
+  assert.ok(![...FIXED_POT_COLORS, customPot.kleur].map(value => value.toLowerCase()).includes(freeColor.toLowerCase()));
+
+  const otherId = "otherpot1";
+  const otherKey = `pot_${otherId}`;
+  const otherPot = {...customPot, id:otherId, key:otherKey, entryKey:otherKey, csvKey:otherKey,
+    inlegKey:`inleg_${otherKey}`, doelKey:`doel_${otherKey}`, naam:"Auto", kleur:"#F59E0B", doel:500, inleg:25, updatedAt:2};
+  const local = {entries:[], settings:{...settings, settingsUpdatedAt:1}, settingsUpdatedAt:5, pots:[customPot], potsUpdatedAt:1, verwijderd:{}};
+  const remote = {entries:[], settings:{[otherPot.doelKey]:500, [otherPot.inlegKey]:25}, settingsUpdatedAt:6, pots:[otherPot], potsUpdatedAt:2, verwijderd:{}};
+  const merged = context.api.mergeStates(local, remote);
+  assert.strictEqual(JSON.stringify(merged.pots.map(pot => pot.id).sort()), JSON.stringify([id, otherId].sort()));
+  assert.strictEqual(merged.settings[doelKey], 150);
+  assert.strictEqual(merged.settings[inlegKey], 100);
+  assert.strictEqual(merged.settings[otherPot.doelKey], 500);
+  assert.strictEqual(merged.settings[otherPot.inlegKey], 25);
+
+  const offlineConfig = {...config, pots:[], settings:Object.fromEntries(Object.entries(settings).filter(([name]) => name !== doelKey && name !== inlegKey)), entries};
+  const offline = makeContext(offlineConfig);
+  offline.navigator.onLine = false;
+  offline.togglePotForm();
+  offline.setPotFormVeld("naam", "Offline <i>pot</i>");
+  offline.setPotFormVeld("doel", "800");
+  offline.setPotFormVeld("inleg", "40");
+  await offline.voegPotToe();
+  const offlineState = offline.api.getState();
+  assert.strictEqual(offlineState.pots.length, 1);
+  const offlinePot = offlineState.pots[0];
+  assert.strictEqual(offlinePot.naam, "Offline <i>pot</i>");
+  assert.strictEqual(offlinePot.doel, 800);
+  assert.strictEqual(offlinePot.inleg, 40);
+  assert.strictEqual(offlineState.settings[offlinePot.doelKey], 800);
+  assert.strictEqual(offlineState.settings[offlinePot.inlegKey], 40);
+  assert.strictEqual(JSON.parse(offline.storage.get("financiele-hub-v7")).pots.length, 1);
+  assert.strictEqual(offline.api.getState().vooruit[offlinePot.entryKey], 40, "komende inleg bevat de nieuwe pot direct");
+  assert.ok(offline.elements.get("app").innerHTML.includes("Offline &lt;i&gt;pot&lt;/i&gt;"));
+  const retried = offline.api.mergeStates(offlineState, {entries:[], settings:offlineState.settings, settingsUpdatedAt:offlineState.settingsUpdatedAt, pots:[offlinePot], potsUpdatedAt:offlineState.potsUpdatedAt});
+  assert.strictEqual(retried.pots.length, 1, "retry maakt geen dubbel potje");
+
+  const online = makeContext(offlineConfig);
+  online.navigator.onLine = true;
+  let creationCalls = 0;
+  online.fetch = async (route, options = {}) => {
+    if (route !== "/api/pots") return {ok:false, json:async () => ({})};
+    creationCalls++;
+    const body = JSON.parse(options.body);
+    const pot = online.api.normPot({...body, createdAt:Date.now(), updatedAt:Date.now()});
+    return {ok:true, json:async () => ({state:{
+      entries:[], settings:{[pot.doelKey]:body.doel, [pot.inlegKey]:body.inleg}, settingsUpdatedAt:pot.updatedAt,
+      pots:[pot], potsUpdatedAt:pot.updatedAt,
+    }})};
+  };
+  online.togglePotForm();
+  online.setPotFormVeld("naam", "Online pot");
+  online.setPotFormVeld("doel", "600");
+  online.setPotFormVeld("inleg", "30");
+  await online.voegPotToe();
+  assert.strictEqual(creationCalls, 1);
+  assert.strictEqual(online.api.getState().pots.length, 1);
+  assert.strictEqual(online.api.getState().pots[0].naam, "Online pot");
+  assert.strictEqual(online.api.getState().settings[online.api.getState().pots[0].inlegKey], 30);
+}
+
+function request(port, route, method = "GET", payload) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json"} : {}}, res => {
+      let body = "";
+      res.on("data", chunk => { body += chunk; });
+      res.on("end", () => resolve({status:res.statusCode, body, headers:res.headers}));
+    });
+    req.on("error", reject);
+    if (payload) req.write(JSON.stringify(payload));
+    req.end();
+  });
+}
+
+async function testServer() {
+  const dataDir = fs.mkdtempSync("/tmp/finhub-pots-server-test-");
+  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+  const port = 18423;
+  const child = spawn(process.execPath, [path.join(root, "server.js")], {
+    env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir},
+    stdio:["ignore", "pipe", "pipe"],
+  });
+  try {
+    let ready = false;
+    for (let i=0; i<50; i++) {
+      try { if ((await request(port, "/api/health")).status === 200) { ready = true; break; } } catch {}
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(ready, "server start op loopback");
+    let response = await request(port, "/api/pots", "POST", {naam:"", doel:100, inleg:10});
+    assert.strictEqual(response.status, 400);
+    response = await request(port, "/api/pots", "POST", {id:"serverpot1", naam:"Server <b>pot</b>", doel:1200, inleg:100, automatisch:true});
+    assert.strictEqual(response.status, 201, response.body);
+    const first = JSON.parse(response.body);
+    assert.strictEqual(first.pot.id, "serverpot1");
+    assert.strictEqual(first.pot.entryKey, "pot_serverpot1");
+    assert.strictEqual(first.state.settings[first.pot.doelKey], 1200);
+    assert.strictEqual(first.state.settings[first.pot.inlegKey], 100);
+    assert.ok(!FIXED_POT_COLORS.includes(first.pot.kleur));
+    response = await request(port, "/api/pots", "POST", {id:"serverpot2", naam:"Tweede pot", doel:800, inleg:20, automatisch:true});
+    assert.strictEqual(response.status, 201, response.body);
+    const second = JSON.parse(response.body);
+    assert.notStrictEqual(second.pot.kleur.toLowerCase(), first.pot.kleur.toLowerCase(), "automatische kleuren zijn uniek");
+    response = await request(port, "/api/pots", "POST", {id:"serverpot3", naam:"Handmatige kleur", doel:500, inleg:10, kleur:"#123ABC"});
+    assert.strictEqual(response.status, 201, response.body);
+    assert.strictEqual(JSON.parse(response.body).pot.kleur, "#123ABC");
+    response = await request(port, "/api/pots", "POST", {id:"serverpot3", naam:"Retry mag niet dupliceren", doel:500, inleg:10, kleur:"#123ABC"});
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(JSON.parse(response.body).state.pots.length, 3);
+    response = await request(port, "/api/pots", "POST", {id:"badcolor1", naam:"Foute kleur", doel:500, inleg:10, kleur:"red"});
+    assert.strictEqual(response.status, 400);
+    response = await request(port, "/api/pots", "POST", {id:"badgoal1", naam:"Fout doel", doel:0, inleg:10});
+    assert.strictEqual(response.status, 400);
+    response = await request(port, "/api/state");
+    assert.strictEqual(JSON.parse(response.body).pots.length, 3);
+    response = await request(port, "/runtime-config.js");
+    assert.ok(response.body.includes("serverpot1"));
+    assert.ok(!response.body.includes("Server <b>pot</b>"));
+    const offlinePot = {...customPot, id:"offlinepot1", key:"pot_offlinepot1", entryKey:"pot_offlinepot1", csvKey:"pot_offlinepot1", inlegKey:"inleg_pot_offlinepot1", doelKey:"doel_pot_offlinepot1", naam:"Offline sync", updatedAt:99};
+    response = await request(port, "/api/state", "POST", {entries:[], settings:{[offlinePot.doelKey]:150, [offlinePot.inlegKey]:100}, settingsUpdatedAt:100, pots:[offlinePot], potsUpdatedAt:99, verwijderd:[]});
+    assert.strictEqual(response.status, 200, response.body);
+    assert.ok(JSON.parse(response.body).pots.some(pot => pot.id === "offlinepot1"));
+  } finally {
+    child.kill("SIGTERM");
+    fs.rmSync(dataDir, {recursive:true, force:true});
+  }
+}
+
+testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

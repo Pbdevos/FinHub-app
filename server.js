@@ -10,9 +10,10 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const {cleanId, validateNewPot, mergePots, mergeSettings} = require("./pots.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b44"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b45"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -34,11 +35,14 @@ function readJson(file, fallback) {
 function loadRuntimeConfig() {
   const base = readJson(DEFAULT_CONFIG_FILE, {});
   const custom = readJson(CONFIG_FILE, {});
+  const stored = loadState();
+  const configuredPots = Array.isArray(custom.pots) ? custom.pots : (base.pots || []);
   return {
     ...base,
     ...custom,
     people: Array.isArray(custom.people) ? custom.people : (base.people || []),
     kids: Array.isArray(custom.kids) ? custom.kids : (base.kids || []),
+    pots: Array.isArray(stored?.pots) ? mergePots(stored.pots, []) : configuredPots,
     settings: { ...(base.settings || {}), ...(custom.settings || {}) },
     presentation: { ...(base.presentation || {}), ...(custom.presentation || {}) },
     entries: Array.isArray(custom.entries) ? custom.entries : (base.entries || []),
@@ -49,9 +53,11 @@ function loadRuntimeConfig() {
 function entryTotal(entry, config) {
   const people = config.people || [];
   const kids = config.kids || [];
+  const pots = config.pots || [];
   return [
     ...people.map((person) => Number(entry[person.entryKey]) || 0),
     ...kids.map((kid) => Number(entry[kid.key]) || 0),
+    ...pots.map((pot) => Number(entry[pot.entryKey]) || 0),
     Number(entry.spaar) || 0,
     Number(entry.bux) || 0,
     Number(entry.ing) || 0,
@@ -140,10 +146,14 @@ function merge(incoming) {
   }
   cur.entries = Object.values(map).sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
   cur.verwijderd = ver;
-  if ((incoming.settingsUpdatedAt || 0) > (cur.settingsUpdatedAt || 0)) {
-    cur.settings = incoming.settings;
-    cur.settingsUpdatedAt = incoming.settingsUpdatedAt;
-  }
+  const currentPots = mergePots(cur.pots, []);
+  const incomingPots = mergePots([], incoming.pots);
+  const pots = mergePots(currentPots, incomingPots);
+  const custom = mergeSettings(cur, incoming, currentPots, incomingPots, pots);
+  cur.settings = custom.settings;
+  cur.settingsUpdatedAt = custom.settingsUpdatedAt;
+  cur.pots = custom.pots;
+  cur.potsUpdatedAt = Math.max(Number(cur.potsUpdatedAt) || 0, Number(incoming.potsUpdatedAt) || 0, ...custom.pots.map(pot => pot.updatedAt || 0));
   const iv = incoming.vooruit;
   if (iv && iv.jaar && iv.maand) {
     if (!cur.vooruit || cur.vooruit.jaar !== iv.jaar || cur.vooruit.maand !== iv.maand
@@ -204,7 +214,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET") {
       const s = loadState();
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(s || { entries: [], settings: null, settingsUpdatedAt: 0, vooruit: null }));
+      return res.end(JSON.stringify(s || { entries: [], settings: null, settingsUpdatedAt: 0, pots: [], potsUpdatedAt: 0, vooruit: null }));
     }
     if (req.method === "POST") {
       try {
@@ -219,6 +229,45 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(405);
     return res.end();
+  }
+
+  if (url.pathname === "/api/pots" && req.method === "GET") {
+    const state = loadState();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({pots:mergePots(state?.pots, []), potsUpdatedAt:Number(state?.potsUpdatedAt) || 0}));
+  }
+
+  if (url.pathname === "/api/pots" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || {entries:[], settings:{}, settingsUpdatedAt:0, pots:[], potsUpdatedAt:0, vooruit:null, verwijderd:{}};
+      const currentPots = mergePots(current.pots, []);
+      const requestedId = cleanId(body.id);
+      const existing = currentPots.find(pot => pot.id === requestedId);
+      if (existing) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ok:true, pot:existing, state:{...current, pots:currentPots}}));
+      }
+      const pot = validateNewPot(body, currentPots);
+      const timestamp = Date.now();
+      const next = {
+        ...current,
+        entries:current.entries || [],
+        settings:{...(current.settings || {}), [pot.doelKey]:pot.doel, [pot.inlegKey]:pot.inleg},
+        settingsUpdatedAt:timestamp,
+        pots:[...currentPots, pot],
+        potsUpdatedAt:Math.max(timestamp, pot.updatedAt || 0),
+        vooruit:current.vooruit || null,
+        verwijderd:current.verwijderd || {},
+      };
+      saveState(next);
+      dagSnapshot();
+      res.writeHead(201, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, pot, state:next}));
+    } catch (error) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De spaarpot kon niet worden toegevoegd."}));
+    }
   }
 
   if (url.pathname === "/api/vapid" && req.method === "GET") {
