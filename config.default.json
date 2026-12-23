@@ -19,6 +19,8 @@
     }
   ],
   "kids": [],
+  "potColors": ["#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16", "#06B6D4", "#F43F5E", "#A855F7", "#A16207"],
+  "pots": [],
   "presentation": {
     "milestoneAmounts": [],
     "historyChartStep": 0,

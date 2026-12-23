@@ -2,7 +2,7 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY server.js push.js config.default.json ./
+COPY server.js push.js pots.js config.default.json ./
 COPY public/ ./public/
 
 ENV PORT=8322

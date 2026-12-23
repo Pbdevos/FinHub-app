@@ -183,12 +183,35 @@ if (!Number(DEFAULT_SETTINGS.pensioenJaar)) DEFAULT_SETTINGS.pensioenJaar = new 
 if (!Number(DEFAULT_SETTINGS.hypoStartJaar)) DEFAULT_SETTINGS.hypoStartJaar = new Date().getFullYear();
 const DEFAULT_ENTRIES = CONFIG.entries || [];
 const FAMILY_LABEL = CONFIG.familyLabel || "Mijn familie";
-const REAL_FAM = {
-  man: PEOPLE[0]?.naam || "Persoon A",
-  vrouw: PEOPLE[1]?.naam || "Persoon B",
-  people: PEOPLE,
-  kids: KIDS,
-};
+const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ""));
+const amount = value => { const number = Number(value); return Number.isFinite(number) ? Math.max(0, number) : 0; };
+const POT_COLORS = (Array.isArray(CONFIG.potColors) ? CONFIG.potColors : []).filter(isHexColor);
+if(!POT_COLORS.length) POT_COLORS.push("#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16", "#06B6D4", "#F43F5E", "#A855F7", "#A16207");
+const FIXED_POT_COLORS = ["#2A9AF0", "#38BDF8", "#3AA475", "#FA500F", "#EC4899"];
+const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const potKeyForId = id => `pot_${String(id).replace(/[^A-Za-z0-9_]/g, "")}`;
+function normPot(p){
+  const id = String(p?.id || "").replace(/[^A-Za-z0-9_]/g, "") || uid();
+  const key = potKeyForId(id);
+  return {
+    id, key, entryKey:key, inlegKey:`inleg_${key}`, doelKey:`doel_${key}`, csvKey:key,
+    naam:String(p?.naam || "Spaarpot").trim().slice(0,60) || "Spaarpot",
+    kleur:isHexColor(p?.kleur) ? p.kleur : POT_COLORS[0],
+    doel:amount(p?.doel), inleg:amount(p?.inleg),
+    createdAt:Number(p?.createdAt) || 0, updatedAt:Number(p?.updatedAt) || 0,
+  };
+}
+function normPots(list){
+  const map = new Map();
+  for(const raw of Array.isArray(list) ? list : []){
+    const id = String(raw?.id || "").replace(/[^A-Za-z0-9_]/g, "");
+    if(!raw || typeof raw !== "object" || id.length < 8 || id.length > 64 || !String(raw.naam || "").trim()) continue;
+    const pot = normPot({...raw, id});
+    const previous = map.get(pot.id);
+    if(!previous || pot.updatedAt >= previous.updatedAt) map.set(pot.id, pot);
+  }
+  return [...map.values()];
+}
 const num = (object, key) => Number(object?.[key]) || 0;
 const ratio = (value, target) => Number(target) > 0 ? Number(value) / Number(target) : 0;
 const tint = (hex, alpha) => {
@@ -197,19 +220,51 @@ const tint = (hex, alpha) => {
 };
 const collapseIcon = open => `<span class="collapse-icon" aria-hidden="true">${open?"▾":"▸"}</span>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
+const REAL_FAM = {
+  man: PEOPLE[0]?.naam || "Persoon A",
+  vrouw: PEOPLE[1]?.naam || "Persoon B",
+  people: PEOPLE,
+  kids: KIDS,
+  pots: normPots(CONFIG.pots),
+};
+function setCustomPots(list){
+  REAL_FAM.pots = normPots(list);
+  for(const pot of REAL_FAM.pots){
+    if(DEFAULT_SETTINGS[pot.doelKey] === undefined) DEFAULT_SETTINGS[pot.doelKey] = pot.doel;
+    if(DEFAULT_SETTINGS[pot.inlegKey] === undefined) DEFAULT_SETTINGS[pot.inlegKey] = pot.inleg;
+  }
+  return REAL_FAM.pots;
+}
+const potsFor = (family = REAL_FAM) => Array.isArray(family?.pots) ? family.pots : [];
+const potDoel = (settings, pot) => amount(settings?.[pot.doelKey] ?? pot.doel);
+const potInleg = (settings, pot) => amount(settings?.[pot.inlegKey] ?? pot.inleg);
+function kiesVrijePotKleur(pots = potsFor()){
+  const used = new Set([...FIXED_POT_COLORS, ...pots.map(pot => pot.kleur)].map(kleur => String(kleur).toLowerCase()));
+  const available = POT_COLORS.filter(kleur => !used.has(kleur.toLowerCase()));
+  if(available.length) return available[Math.floor(Math.random()*available.length)];
+  for(let i=0; i<100; i++){
+    const kleur = `#${Math.floor(Math.random()*0xffffff).toString(16).padStart(6,"0")}`;
+    if(!used.has(kleur)) return kleur;
+  }
+  return POT_COLORS[0];
+}
 const peopleEntryKeys = (family = REAL_FAM) => family.people.map((person) => person.entryKey);
 const kidKeys = (family = REAL_FAM) => family.kids.map((kid) => kid.key);
+const potKeys = (family = REAL_FAM) => potsFor(family).map((pot) => pot.entryKey);
+const potForecastKey = pot => `${pot.key}Fc`;
 const bufferTotal = (entry, family = REAL_FAM) => sumKeys(entry, peopleEntryKeys(family));
 const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidKeys(family));
-const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
+const customPotTotal = (entry, family = REAL_FAM) => sumKeys(entry, potKeys(family));
+const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
 const peopleInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.people.map((person) => person.inlegKey));
 const kidsInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.kids.map((kid) => kid.inlegKey));
-const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family) + kidsInleg(settings, family) + sumKeys(settings, ["inlegBux", "inlegIng"]);
+const customPotInleg = (settings, family = REAL_FAM) => potsFor(family).reduce((total, pot) => total + potInleg(settings, pot), 0);
+const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family) + kidsInleg(settings, family) + customPotInleg(settings, family) + sumKeys(settings, ["inlegBux", "inlegIng"]);
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.6.3";
-const BUILD = "b44"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.7";
+const BUILD = "b45"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
@@ -222,7 +277,7 @@ function laadReleases(){
 laadReleases();
 const eKey = e => `${e.jaar}-${e.maand}`;
 
-function normEntry(e){
+function normEntry(e, family = REAL_FAM){
   const entry = {
     id: e.id ?? uid(), jaar: e.jaar ?? new Date().getFullYear(), maand: e.maand ?? new Date().getMonth() + 1,
     spaar: num(e, "spaar"), bux: num(e, "bux"), ing: num(e, "ing"),
@@ -230,8 +285,10 @@ function normEntry(e){
     comments: Array.isArray(e.comments) ? e.comments.slice() : [],
     deletedComments: Array.isArray(e.deletedComments) ? e.deletedComments.slice() : [],
   };
-  for (const person of PEOPLE) entry[person.entryKey] = num(e, person.entryKey);
-  for (const kid of KIDS) entry[kid.key] = num(e, kid.key);
+  if(e.potsUpdatedAt !== undefined) entry.potsUpdatedAt = Number(e.potsUpdatedAt) || 0;
+  for (const person of family.people || PEOPLE) entry[person.entryKey] = num(e, person.entryKey);
+  for (const kid of family.kids || KIDS) entry[kid.key] = num(e, kid.key);
+  for (const pot of potsFor(family)) entry[pot.entryKey] = num(e, pot.entryKey);
   return entry;
 }
 function loadLocal(){
@@ -240,22 +297,28 @@ function loadLocal(){
     if(raw){
       const p = JSON.parse(raw);
       if(Array.isArray(p.entries) && p.settings){
+        const pots = normPots(Array.isArray(p.pots) ? p.pots : CONFIG.pots);
+        const family = {...REAL_FAM, pots};
         return {
-          entries: p.entries.map(normEntry),
+          entries: p.entries.map(e=>normEntry(e, family)),
           settings: {...DEFAULT_SETTINGS, ...p.settings},
           settingsUpdatedAt: p.settingsUpdatedAt ?? 0,
-          vooruit: p.vooruit ? normEntry(p.vooruit) : null,
+          pots, potsUpdatedAt:p.potsUpdatedAt ?? 0,
+          vooruit: p.vooruit ? normEntry(p.vooruit, family) : null,
           verwijderd: p.verwijderd || {},
         };
       }
     }
   }catch(e){/* opslag niet beschikbaar */}
-  return { entries: DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:1})), settings: {...DEFAULT_SETTINGS}, settingsUpdatedAt: 1 };
+  const pots = normPots(CONFIG.pots);
+  const family = {...REAL_FAM, pots};
+  return { entries: DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:1}, family)), settings: {...DEFAULT_SETTINGS}, settingsUpdatedAt: 1, pots, potsUpdatedAt:0 };
 }
 function saveLocal(state){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
+      pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0,
       vooruit: state.vooruit || null,
       verwijderd: state.verwijderd || {},
     }));
@@ -274,11 +337,54 @@ function mergeComments(a, b, delA, delB){
   return Object.values(map).filter(c=>!del.has(c.id)).sort((x,y)=>(x.tijd||0)-(y.tijd||0));
 }
 function mergeDeleted(a, b){ return [...new Set([...(a||[]), ...(b||[])])]; }
+function mergePots(localList, remoteList){
+  const map = new Map();
+  for(const pot of normPots(localList)) map.set(pot.id, pot);
+  for(const pot of normPots(remoteList)){
+    const current = map.get(pot.id);
+    if(!current || pot.updatedAt >= current.updatedAt) map.set(pot.id, pot);
+  }
+  return [...map.values()];
+}
+function mergeCustomSettings(local, remote, localPots, remotePots, pots){
+  const lTs = local.settingsUpdatedAt || 0, rTs = remote.settingsUpdatedAt || 0;
+  const settings = {...DEFAULT_SETTINGS, ...((rTs > lTs ? remote.settings : local.settings) || {})};
+  const readValue = (side, pot, key) => {
+    if(!side) return undefined;
+    const fromSettings = side.settings?.[key];
+    if(fromSettings !== undefined) return fromSettings;
+    return key === pot.doelKey ? side.pot?.doel : side.pot?.inleg;
+  };
+  for(const pot of pots){
+    const localPot = localPots.find(candidate => candidate.id === pot.id);
+    const remotePot = remotePots.find(candidate => candidate.id === pot.id);
+    const localSide = {pot:localPot, settings:local.settings};
+    const remoteSide = {pot:remotePot, settings:remote.settings};
+    const source = !localPot ? remoteSide : !remotePot ? localSide : (remotePot.updatedAt >= localPot.updatedAt ? remoteSide : localSide);
+    const other = source === localSide ? remoteSide : localSide;
+    const differs = !localPot || !remotePot || localPot.updatedAt !== remotePot.updatedAt;
+    for(const key of [pot.doelKey, pot.inlegKey]){
+      const primary = readValue(source, pot, key), secondary = readValue(other, pot, key);
+      if(differs ? primary !== undefined : settings[key] === undefined){
+        const value = primary ?? secondary;
+        if(value !== undefined) settings[key] = amount(value);
+      }
+    }
+  }
+  return {
+    settings, settingsUpdatedAt:Math.max(lTs, rTs),
+    pots:pots.map(pot => ({...pot, doel:potDoel(settings, pot), inleg:potInleg(settings, pot)})),
+  };
+}
 function mergeStates(local, remote){
+  const localPots = normPots(Array.isArray(local.pots) ? local.pots : CONFIG.pots);
+  const remotePots = normPots(remote.pots);
+  const pots = mergePots(localPots, remotePots);
+  const family = {...REAL_FAM, pots};
   const map = {};
-  for(const e of local.entries) map[eKey(e)] = normEntry(e);
+  for(const e of local.entries) map[eKey(e)] = normEntry(e, family);
   for(const e of (remote.entries||[])){
-    const r = normEntry(e);
+    const r = normEntry(e, family);
     const cur = map[eKey(r)];
     if(!cur){ map[eKey(r)] = r; continue; }
     const winnaar = (r.updatedAt||0) > (cur.updatedAt||0) ? r : cur;
@@ -295,17 +401,17 @@ function mergeStates(local, remote){
   const entries = Object.values(map)
     .filter(e=>!((verwijderd[eKey(e)]||0) > (e.updatedAt||0)))
     .sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
-  const rSettings = {...DEFAULT_SETTINGS, ...(remote.settings||{})};
-  const rTs = remote.settingsUpdatedAt || 0;
-  let settings = state.settings, sTs = state.settingsUpdatedAt;
-  if(rTs > sTs){ settings = rSettings; sTs = rTs; }
+  const custom = mergeCustomSettings(local, remote, localPots, remotePots, pots);
   let vooruit = null;
-  const lv = local.vooruit, rv = remote.vooruit;
+  const lv = local.vooruit ? normEntry(local.vooruit, family) : null;
+  const rv = remote.vooruit ? normEntry(remote.vooruit, family) : null;
   if(lv && rv){
     const klv = lv.jaar*12+lv.maand, krv = rv.jaar*12+rv.maand;
     vooruit = krv !== klv ? (krv > klv ? rv : lv) : ((rv.updatedAt||0) > (lv.updatedAt||0) ? rv : lv);
   } else vooruit = lv || rv || null;
-  return { entries, settings, settingsUpdatedAt: sTs, vooruit, verwijderd };
+  const potsUpdatedAt = Math.max(local.potsUpdatedAt || 0, remote.potsUpdatedAt || 0, ...custom.pots.map(pot => pot.updatedAt || 0));
+  setCustomPots(custom.pots);
+  return { entries, settings:custom.settings, settingsUpdatedAt:custom.settingsUpdatedAt, pots:custom.pots, potsUpdatedAt, vooruit, verwijderd };
 }
 
 async function sync(){
@@ -316,12 +422,13 @@ async function sync(){
     if(!res.ok) throw new Error("server onbereikbaar");
     const remote = await res.json();
     const merged = mergeStates(state, remote);
-    state = merged; saveLocal(state);
+    state = merged; state.pots = setCustomPots(state.pots); saveLocal(state);
     SYNC.status = "ok"; SYNC.lastOk = new Date(); SYNC.dirty = false;
     await fetch("/api/state", {
       method:"POST",
       headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt, vooruit: state.vooruit || null,
+      body: JSON.stringify({ entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
+      pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, vooruit: state.vooruit || null,
       verwijderd: Object.entries(state.verwijderd||{}).map(([key,tijd])=>({key, tijd})) }),
     });
     render();
@@ -374,6 +481,12 @@ function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
     const inleg = num(settings, kid.inlegKey);
     result[kid.key] = (jaar*12+maand) <= (kid.volwassen*12+(kid.volwassenMaand||12)) ? huidig + inleg : huidig;
   });
+  potsFor(family).forEach((pot) => {
+    const huidig = num(vorige, pot.entryKey);
+    const doel = potDoel(settings, pot);
+    const inleg = potInleg(settings, pot);
+    result[pot.entryKey] = doel > 0 ? (huidig >= doel ? huidig : Math.min(doel, huidig + inleg)) : huidig + inleg;
+  });
   return result;
 }
 
@@ -396,13 +509,23 @@ function komendeInlegMaand(settings, entries){
 function zorgVooruit(D, bewaar, family = REAL_FAM){
   const km = komendeInlegMaand(D.settings, D.entries);
   const bestaand = bewaar ? state.vooruit : D.vooruit;
-  if(bestaand && bestaand.jaar===km.jaar && bestaand.maand===km.maand) return bestaand;
+  const potRevision = Number(D.potsUpdatedAt) || 0;
   const laatste = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)).pop();
-  if(!laatste) return null;
+  const zelfdeMaand = bestaand && bestaand.jaar===km.jaar && bestaand.maand===km.maand;
+  if(zelfdeMaand && (Number(bestaand.potsUpdatedAt) || 0) === potRevision) return bestaand;
+  if(!laatste) return bestaand || null;
   const v = expectedNext(laatste, D.settings, km.jaar, km.maand, family);
-  v.updatedAt = 1; // bewust laag: geen ruis in de updatelijst, wint wel merge-conflicten niet onterecht
-  v.door = null; v.comments = []; v.deletedComments = [];
-  if(bewaar){ state.vooruit = v; saveLocal(state); }
+  if(zelfdeMaand){
+    const customKeys = new Set(potsFor(family).map(pot => pot.entryKey));
+    for(const [key, value] of Object.entries(bestaand)) if(!customKeys.has(key)) v[key] = value;
+  }
+  v.potsUpdatedAt = potRevision;
+  v.updatedAt = zelfdeMaand ? bestaand.updatedAt : 1;
+  if(!zelfdeMaand){ v.door = null; v.comments = []; v.deletedComments = []; }
+  if(bewaar){
+    state.vooruit = v; saveLocal(state);
+    if(zelfdeMaand) pushSoon();
+  }
   return v;
 }
 
@@ -412,7 +535,9 @@ function potVooruit(start, settings, family = REAL_FAM){
   const inlegTotaal = peopleInleg(settings, family);
   let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
       belegd = num(start, "bux") + num(start, "ing");
-  const kidAmounts = family.kids.map((kid) => num(start, kid.key));
+  const kidAmounts = (family.kids || []).map((kid) => num(start, kid.key));
+  const customPots = potsFor(family);
+  const potAmounts = customPots.map((pot) => num(start, pot.entryKey));
   const opnSpaar = settings.opnameSim !== false
     ? ((settings.opnameSpaarKeren||0) * (settings.opnameSpaarBedrag||0)) / 12 : 0;
   const opnBuffer = settings.opnameSim !== false
@@ -429,10 +554,15 @@ function potVooruit(start, settings, family = REAL_FAM){
       const bufferDoel = num(settings, "bufferDoel");
       if(buffer < bufferDoel){ buffer = Math.min(bufferDoel, buffer + inlegTotaal); }
       else{ spaar = spaar + inlegTotaal; }
-      family.kids.forEach((kid, index) => {
+      (family.kids || []).forEach((kid, index) => {
         if(t <= kid.volwassen*12+(kid.volwassenMaand||12)){
           kidAmounts[index] = kidAmounts[index]*(1+kr) + num(settings, kid.inlegKey);
         }
+      });
+      customPots.forEach((pot, index) => {
+        const doel = potDoel(settings, pot);
+        const inleg = potInleg(settings, pot);
+        potAmounts[index] = doel > 0 ? (potAmounts[index] >= doel ? potAmounts[index] : Math.min(doel, potAmounts[index] + inleg)) : potAmounts[index] + inleg;
       });
       if(stortingSpaar) spaar += stortingSpaar;
       if(opnSpaar)   spaar   = Math.max(0, spaar   - opnSpaar);
@@ -440,57 +570,81 @@ function potVooruit(start, settings, family = REAL_FAM){
     }
     const isForecast = t > t0;
     const kids = kidAmounts.reduce((sum, value) => sum + value, 0);
-    out.push({ label:`${MAANDEN[maand-1]} ${jaar}`, jaar, maand,
-      totaal: isForecast ? null : buffer + spaar + belegd + kids,
-      forecast: buffer + spaar + belegd + kids,
+    const custom = potAmounts.reduce((sum, value) => sum + value, 0);
+    const row = { label:`${MAANDEN[maand-1]} ${jaar}`, jaar, maand,
+      totaal: isForecast ? null : buffer + spaar + belegd + kids + custom,
+      forecast: buffer + spaar + belegd + kids + custom,
       buffer: isForecast ? null : buffer, bufferFc: buffer, spaarFc: spaar,
-      belegdFc: belegd, kids });
+      belegdFc: belegd, kids, potsFc:custom };
+    customPots.forEach((pot, index) => {
+      row[pot.key] = isForecast ? null : potAmounts[index];
+      row[potForecastKey(pot)] = potAmounts[index];
+    });
+    out.push(row);
   }
   return out;
 }
 
-function csvHeader(){
-  return ["jaar", "maand", ...PEOPLE.map((person) => person.csvKey), "spaar", "bux", "ing", ...KIDS.map((kid) => kid.csvKey)].join(";");
+function csvHeader(family = REAL_FAM){
+  return ["jaar", "maand", ...(family.people || PEOPLE).map((person) => person.csvKey), "spaar", "bux", "ing",
+    ...(family.kids || KIDS).map((kid) => kid.csvKey), ...potsFor(family).map((pot) => pot.csvKey)].join(";");
 }
-function parseCsv(text){
+function parseCsv(text, family = REAL_FAM){
   const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const rows = [];
-  const fullColumns = 2 + PEOPLE.length + 3 + KIDS.length;
-  for(const line of lines){
-    const parts = line.split(/[;,\t]/).map(p=>p.trim());
+  const people = family.people || PEOPLE, kids = family.kids || KIDS, pots = potsFor(family);
+  const splitLine = line => line.split(/[;,\t]/).map(p=>p.trim());
+  const header = lines.length ? splitLine(lines[0]) : [];
+  const hasHeader = String(header[0]).toLowerCase() === "jaar" && String(header[1]).toLowerCase() === "maand";
+  const fullColumns = 2 + people.length + 3 + kids.length + pots.length;
+  for(let lineIndex=0; lineIndex<lines.length; lineIndex++){
+    if(hasHeader && lineIndex === 0) continue;
+    const parts = splitLine(lines[lineIndex]);
     if(parts.length < 6) continue;
     if(isNaN(Number(parts[0])) || String(parts[1]).toLowerCase()==="maand") continue;
     const vals = parts.map(p=>Number(p.replace(",",".")));
     if(vals.slice(0,6).some(isNaN)) continue;
     const row = { id:uid(), jaar:vals[0], maand:vals[1], updatedAt:0, door:null, comments:[], deletedComments:[] };
-    if(parts.length >= fullColumns){
+    if(hasHeader){
+      const valueFor = key => {
+        const index = header.indexOf(key);
+        return index >= 0 ? vals[index] || 0 : 0;
+      };
+      for(const person of people) row[person.entryKey] = valueFor(person.csvKey);
+      row.spaar = valueFor("spaar"); row.bux = valueFor("bux"); row.ing = valueFor("ing");
+      for(const kid of kids) row[kid.key] = valueFor(kid.csvKey);
+      for(const pot of pots) row[pot.entryKey] = valueFor(pot.csvKey);
+    }else if(parts.length >= fullColumns){
       let index = 2;
-      for(const person of PEOPLE) row[person.entryKey] = vals[index++] || 0;
+      for(const person of people) row[person.entryKey] = vals[index++] || 0;
       row.spaar = vals[index++] || 0;
       row.bux = vals[index++] || 0;
       row.ing = vals[index++] || 0;
-      for(const kid of KIDS) row[kid.key] = vals[index++] || 0;
+      for(const kid of kids) row[kid.key] = vals[index++] || 0;
+      for(const pot of pots) row[pot.entryKey] = vals[index++] || 0;
     }else{
-      if(PEOPLE[0]) row[PEOPLE[0].entryKey] = vals[2] || 0;
-      if(PEOPLE[1]) row[PEOPLE[1].entryKey] = 0;
+      if(people[0]) row[people[0].entryKey] = vals[2] || 0;
+      if(people[1]) row[people[1].entryKey] = 0;
       row.spaar = vals[3] || 0;
       row.bux = vals[4] || 0;
       row.ing = vals[5] || 0;
-      KIDS.forEach((kid, index) => { row[kid.key] = vals[6 + index] || 0; });
+      kids.forEach((kid, index) => { row[kid.key] = vals[6 + index] || 0; });
+      pots.forEach((pot, index) => { row[pot.entryKey] = vals[6 + kids.length + index] || 0; });
     }
-    rows.push(normEntry(row));
+    rows.push(normEntry(row, family));
   }
   return rows;
 }
-function toCsv(entries){
+function toCsv(entries, family = REAL_FAM){
   const body = entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand))
     .map(e=>[
       e.jaar, e.maand,
-      ...PEOPLE.map((person) => num(e, person.entryKey)),
+      ...(family.people || PEOPLE).map((person) => num(e, person.entryKey)),
       num(e, "spaar"), num(e, "bux"), num(e, "ing"),
-      ...KIDS.map((kid) => num(e, kid.key)),
+      ...(family.kids || KIDS).map((kid) => num(e, kid.key)),
+      ...potsFor(family).map((pot) => num(e, pot.entryKey)),
     ].join(";"));
-  return [csvHeader(),...body].join("\n");
+  return [csvHeader(family),...body].join("\n");
 }
 
 /* ==================== Mini SVG-grafieken ==================== */
@@ -576,8 +730,8 @@ function wireTooltips(){
       r.addEventListener("mousemove", ev=>{
         const d = meta.data[Number(r.dataset.i)];
         if(!d) return;
-        tip.innerHTML = `<b>${d.label}</b><br>` + meta.series.map(s=>
-          d[s.key]!=null ? `<span style="color:${s.color}">●</span> ${s.name}: ${eur(d[s.key])}` : "").filter(Boolean).join("<br>");
+        tip.innerHTML = `<b>${esc(d.label)}</b><br>` + meta.series.map(s=>
+          d[s.key]!=null ? `<span style="color:${s.color}">●</span> ${esc(s.name)}: ${eur(d[s.key])}` : "").filter(Boolean).join("<br>");
         tip.style.display = "block";
         tip.style.left = Math.min(window.innerWidth-180, ev.clientX+12) + "px";
         tip.style.top = (ev.clientY+12) + "px";
@@ -589,6 +743,7 @@ function wireTooltips(){
 
 /* ==================== App-state en UI ==================== */
 let state = loadLocal();
+state.pots = setCustomPots(state.pots);
 let tab = "overzicht";
 let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
@@ -598,6 +753,8 @@ let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false, kids:false };
 let dark = false, demoMode = false, kerstModus = false;
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false, kindEditKid = {};
+let potFormOpen = false, potSaving = false;
+let potForm = {naam:"", doel:"1000", inleg:"50", kleur:""};
 let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
@@ -636,8 +793,89 @@ function sortedEntries(){ return state.entries.slice().sort((a,b)=>a.jaar*12+a.m
 
 function setSettings(patch){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  const timestamp = now();
   Object.assign(state.settings, patch);
-  touchSettings(); render();
+  let potsChanged = false;
+  for(const pot of state.pots || []){
+    let changed = false;
+    if(Object.prototype.hasOwnProperty.call(patch, pot.doelKey)){
+      pot.doel = amount(patch[pot.doelKey]); changed = true;
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, pot.inlegKey)){
+      pot.inleg = amount(patch[pot.inlegKey]); changed = true;
+    }
+    if(changed){ pot.updatedAt = timestamp; potsChanged = true; }
+  }
+  if(potsChanged){ state.potsUpdatedAt = timestamp; state.pots = setCustomPots(state.pots); }
+  state.settingsUpdatedAt = timestamp;
+  pushSoon(); render();
+}
+function setPotFormVeld(key, value){
+  if(Object.prototype.hasOwnProperty.call(potForm, key)) potForm[key] = value;
+}
+function togglePotForm(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  potFormOpen = !potFormOpen;
+  if(potFormOpen) potForm = {naam:"", doel:"1000", inleg:"50", kleur:""};
+  msg = ""; render();
+}
+function setPotFormKleur(kleur){
+  potForm.kleur = isHexColor(kleur) ? kleur : "";
+  render();
+}
+function maakNieuwePot(naam, kleur){
+  let id = uid() + uid();
+  while((state.pots || []).some(pot => pot.id === id)) id = uid() + uid();
+  const timestamp = now();
+  return normPot({id, naam, kleur, doel:Number(potForm.doel), inleg:Number(potForm.inleg), createdAt:timestamp, updatedAt:timestamp});
+}
+function pasPotToeLokaal(pot){
+  state.pots = [...(state.pots || []), pot];
+  state.settings = {...state.settings, [pot.doelKey]:pot.doel, [pot.inlegKey]:pot.inleg};
+  state.settingsUpdatedAt = now();
+  state.potsUpdatedAt = Math.max(state.potsUpdatedAt || 0, pot.updatedAt || 0);
+  state.pots = setCustomPots(state.pots);
+  saveLocal(state); pushSoon();
+}
+async function voegPotToe(){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  if(potSaving) return;
+  const naam = potForm.naam.trim();
+  const doel = Number(potForm.doel), inleg = Number(potForm.inleg);
+  if(!naam || naam.length > 60 || !Number.isFinite(doel) || doel <= 0 || !Number.isFinite(inleg) || inleg < 0){
+    msg = "Vul een naam, een positief spaardoel en een geldige maandelijkse inleg in.";
+    render(); return;
+  }
+  const automatisch = !potForm.kleur;
+  const pot = maakNieuwePot(naam, automatisch ? kiesVrijePotKleur() : potForm.kleur);
+  pot.doel = doel; pot.inleg = inleg;
+  if(navigator.onLine){
+    potSaving = true; msg = ""; render();
+    try{
+      const res = await fetch("/api/pots", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id:pot.id, naam, doel, inleg, automatisch, kleur:automatisch ? undefined : pot.kleur}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        potSaving = false; msg = data.error || "De spaarpot kon niet worden toegevoegd."; render(); return;
+      }
+      const savedPot = data.pot || pot;
+      const remote = data.state || {
+        entries:[], settings:{[savedPot.doelKey]:savedPot.doel, [savedPot.inlegKey]:savedPot.inleg}, settingsUpdatedAt:savedPot.updatedAt,
+        pots:[savedPot], potsUpdatedAt:savedPot.updatedAt,
+      };
+      state = mergeStates(state, remote);
+      state.pots = setCustomPots(state.pots);
+      saveLocal(state);
+      potSaving = false; potFormOpen = false; potForm = {naam:"", doel:"1000", inleg:"50", kleur:""};
+      msg = "Spaarpot toegevoegd."; pushSoon(); render(); return;
+    }catch(e){}
+  }
+  pasPotToeLokaal(pot);
+  potSaving = false; potFormOpen = false; potForm = {naam:"", doel:"1000", inleg:"50", kleur:""};
+  msg = navigator.onLine ? "Server onbereikbaar; de spaarpot is lokaal bewaard en wordt later gesynchroniseerd." : "Spaarpot offline bewaard; hij synchroniseert zodra de server weer bereikbaar is.";
+  render();
 }
 
 function render(){
@@ -653,11 +891,15 @@ function render(){
   const sorted = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
   const latest = sorted[sorted.length-1];
 
-  const history = sorted.map(e=>({
-    label:`${MAANDEN[e.maand-1]} ${e.jaar}`, tijd:e.jaar*12+e.maand, jaar:e.jaar, maand:e.maand,
-    buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids:kidsTotal(e, FAM),
-    totaal:entryTotal(e, FAM),
-  }));
+  const history = sorted.map(e=>{
+    const row = {
+      label:`${MAANDEN[e.maand-1]} ${e.jaar}`, tijd:e.jaar*12+e.maand, jaar:e.jaar, maand:e.maand,
+      buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids:kidsTotal(e, FAM),
+      totaal:entryTotal(e, FAM),
+    };
+    potsFor(FAM).forEach(pot => { row[pot.key] = num(e, pot.entryKey); });
+    return row;
+  });
 
   const keuze = PERIODES[periodeIdx(range)];
   let histFiltered = history;
@@ -675,7 +917,8 @@ function render(){
   }
 
   const belegdNu = latest ? num(latest, "bux") + num(latest, "ing") : 0;
-  const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") : 0;
+  const customNu = latest ? customPotTotal(latest, FAM) : 0;
+  const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") + customNu : 0;
   const kidsNu = latest ? kidsTotal(latest, FAM) : 0;
   const totaalNu = latest ? entryTotal(latest, FAM) : 0;
   const bufferDoel = num(s, "bufferDoel");
@@ -723,6 +966,13 @@ function render(){
     }
     return { kid, huidig, inleg, op18, doel, doelOp, benodigd, maanden };
   });
+  const customPotPrognose = potsFor(FAM).map(pot => {
+    const huidig = latest ? num(latest, pot.entryKey) : 0;
+    const doel = potDoel(s, pot), inleg = potInleg(s, pot);
+    const goalPoint = doel > 0 && latest && huidig < doel ? projection.find(p =>
+      p[potForecastKey(pot)] >= doel && p.jaar*12+p.maand > latest.jaar*12+latest.maand) : null;
+    return { pot, huidig, doel, inleg, goalPoint, doelGehaald:doel > 0 && huidig >= doel };
+  });
 
   // ==================== Mijlpalen & records ====================
   const mTot = e => entryTotal(e, FAM);
@@ -737,6 +987,12 @@ function render(){
       const was = mPct(p[kid.key], kindDoelVan(kid)), nw = mPct(e[kid.key], kindDoelVan(kid));
       for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Potje van ${kid.naam} voor ${l} gevuld.`);
       if(crossing(was,nw,1)) out.push(`Potje van ${kid.naam} is vol — doel gehaald!`);
+    }
+    for(const pot of potsFor(FAM)){
+      const doel = potDoel(s, pot);
+      const was = mPct(num(p, pot.entryKey), doel), nw = mPct(num(e, pot.entryKey), doel);
+      for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Spaarpot ${pot.naam} voor ${l} gevuld.`);
+      if(crossing(was,nw,1)) out.push(`Spaarpot ${pot.naam} is vol — doel gehaald!`);
     }
     {
       const was = mPct(bufferTotal(p, FAM), num(s, "bufferDoel")), nw = mPct(bufferTotal(e, FAM), num(s, "bufferDoel"));
@@ -863,7 +1119,7 @@ function render(){
     const rijMijlpaal = f => `
       <div class="upd-rij">
         <span style="flex:none">🎉</span>
-        <span style="min-width:0">${f.tekst}</span>
+        <span style="min-width:0">${esc(f.tekst)}</span>
         <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${fmtTijd(f.tijd)}</span>
       </div>`;
     const rijen = f => f.soort==="update" ? rijUpdate(f) : rijMijlpaal(f);
@@ -903,6 +1159,51 @@ function render(){
 
   const ibtn = key => `<button class="ibtn ${infoOpen[key]?"on":""}" onclick="toggleInfo('${key}')" aria-label="Richtlijn tonen">i</button>`;
   const infonote = (key, tekst) => infoOpen[key] ? `<div class="infonote">${tekst}</div>` : "";
+  const potFormKaart = potFormOpen && !demoMode ? `
+    <div class="card" style="margin-top:.6rem;border-style:dashed">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h3>Nieuwe spaarpot</h3>
+        <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="togglePotForm()">Sluiten</button>
+      </div>
+      <div class="grid g2" style="margin-top:.7rem">
+        <div><label for="nieuw-pot-naam">Naam</label>
+          <input id="nieuw-pot-naam" type="text" maxlength="60" value="${esc(potForm.naam)}" oninput="setPotFormVeld('naam',this.value)" placeholder="Bijvoorbeeld Vakantie"></div>
+        <div><label for="nieuw-pot-doel">Spaardoel</label>
+          <input id="nieuw-pot-doel" type="number" min="1" step="50" value="${esc(potForm.doel)}" oninput="setPotFormVeld('doel',this.value)"></div>
+        <div><label for="nieuw-pot-inleg">Maandelijkse inleg</label>
+          <input id="nieuw-pot-inleg" type="number" min="0" step="10" value="${esc(potForm.inleg)}" oninput="setPotFormVeld('inleg',this.value)"></div>
+      </div>
+      <div style="margin-top:.7rem">
+        <span class="muted" style="font-size:.8rem;font-weight:600">Kleur</span>
+        <div class="pillrow" style="margin-top:.35rem;align-items:center">
+          <button class="pill ${!potForm.kleur?"active":""}" onclick="setPotFormKleur('')" aria-pressed="${!potForm.kleur}">Automatisch</button>
+          ${POT_COLORS.map(kleur => `<button class="pill" style="width:2rem;height:2rem;padding:.25rem;background:${kleur};border:2px solid ${potForm.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setPotFormKleur('${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${potForm.kleur===kleur}"></button>`).join("")}
+        </div>
+        <p class="muted" style="font-size:.72rem;margin-top:.3rem">Automatisch kiest een willekeurige kleur die nog niet in gebruik is.</p>
+      </div>
+      <button class="btn green" style="width:100%;margin-top:.7rem" onclick="voegPotToe()" ${potSaving?"disabled":""}>${potSaving?"Bezig met toevoegen…":"Spaarpot toevoegen"}</button>
+    </div>` : "";
+  const customPotsKaart = (!demoMode || customPotPrognose.length) ? `
+    <div class="card" style="margin:.5rem 0">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h3>Spaarpotjes</h3><span class="muted" style="font-size:.75rem">${customPotPrognose.length} ${customPotPrognose.length===1?"potje":"potjes"}</span>
+      </div>
+      ${customPotPrognose.length ? `<div class="grid g2" style="margin-top:.6rem">
+        ${customPotPrognose.map(({pot, huidig, doel, inleg, goalPoint, doelGehaald}) => `
+          <div style="border:1px solid ${tint(pot.kleur,.35)};background:${tint(pot.kleur,.07)};border-radius:.7rem;padding:.8rem">
+            <div class="flexrow" style="justify-content:space-between;gap:.4rem">
+              <b class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="background:${pot.kleur};flex:none"></span><span>${esc(pot.naam)}</span></b>
+              <span class="badge ${doelGehaald?"ok":""}">${doelGehaald?"Doel gehaald":doel>0?Math.round(huidig/doel*100)+"%":"Geen doel"}</span>
+            </div>
+            <div class="big" style="color:${pot.kleur};margin:.4rem 0">${eur(huidig)}</div>
+            <div class="bar"><div style="width:${doel>0?Math.min(100,Math.max(0,huidig/doel*100)):0}%;background:${pot.kleur}"></div></div>
+            <div class="muted" style="font-size:.78rem">+${eur(inleg)} per maand · Doel ${eur(doel)}</div>
+            <div class="muted" style="font-size:.75rem;margin-top:.25rem">${doelGehaald?"Het spaardoel is bereikt.":goalPoint?`Doel verwacht in ${MAANDEN[goalPoint.maand-1]} ${goalPoint.jaar}.`:doel>0?"Het doel wordt met deze inleg niet in de projectie bereikt.":""}</div>
+          </div>`).join("")}
+      </div>` : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor bijvoorbeeld een vakantie, auto of verbouwing.</p>`}
+      ${!demoMode ? `<button class="btn outline" style="width:100%;margin-top:.6rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm()" aria-expanded="${potFormOpen}">${potFormOpen?"Sluiten":"+ voeg spaarpot toe"}</button>` : ""}
+      ${potFormKaart}
+    </div>` : "";
 
   const overzicht = `
     ${updatePaneel}
@@ -944,6 +1245,8 @@ function render(){
         ${infonote("belegd","Nooit opnemen voor consumptie · onaanraakbaar tot "+s.pensioenJaar+".")}
       </div>
     </div>
+
+    ${customPotsKaart}
 
     <div class="card kidsbox">
       <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
@@ -995,7 +1298,7 @@ function render(){
     </div>
 
     <div class="grid g4">
-      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">noodbuffer + gezamenlijk spaargeld</div></div>
+      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">noodbuffer + spaargeld + spaarpotjes</div></div>
       <div class="card stat"><div class="muted">Beleggingen (niet-liquide)</div><div class="big" style="color:var(--orange)">${eur(belegdNu)}</div><div class="muted">BUX + ING${UI.investmentBenchmark?` · ${UI.investmentBenchmark}`:""}</div></div>
       <div class="card stat"><div class="muted">Overwaarde woning (niet-liquide)</div><div class="big" style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</div><div class="muted">WOZ ${eur(HYP.woz)} (peildatum ${HYP.wozPeildatum || "onbekend"}) minus hypotheek</div></div>
       <div class="card stat"><div class="muted">Totaal vermogen</div><div class="big" style="color:var(--emerald)">${eur(liquideNu+belegdNu+kidsNu+HYP.woz-HYP.resterend)}</div><div class="muted">incl. overwaarde${UI.wealthBenchmark?` · ${UI.wealthBenchmark}`:""}</div></div>
@@ -1034,18 +1337,21 @@ function render(){
         </div>`;
 
   const totaalKleur = dark ? "#ffffff" : "#0f172a";
+  potsFor(FAM).forEach(pot => { if(series[pot.key] === undefined) series[pot.key] = true; });
   const projSeries = [
-    {key:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
-    {key:"forecast",name:"Verwacht (totaal)",color:totaalKleur,width:3,dash:"8 5"},
-    {key:"belegdFc",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5"},
-    {key:"spaarFc",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5"},
-    {key:"bufferFc",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5"},
-    {key:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5"},
+    {key:"totaal",seriesKey:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
+    {key:"forecast",seriesKey:"totaal",name:"Verwacht (totaal)",color:totaalKleur,width:3,dash:"8 5"},
+    {key:"belegdFc",seriesKey:"belegd",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5"},
+    {key:"spaarFc",seriesKey:"spaar",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5"},
+    {key:"bufferFc",seriesKey:"buffer",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5"},
+    {key:"kids",seriesKey:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5"},
+    ...potsFor(FAM).map(pot => ({key:potForecastKey(pot),seriesKey:pot.key,name:`${pot.naam} (verwacht)`,color:pot.kleur,width:2,dash:"8 5"})),
   ];
   const projToggles = [
     {key:"totaal",label:"Totaal",kleur:totaalKleur},{key:"belegd",label:"Beleggingen",kleur:"#FA500F"},
     {key:"spaar",label:"Spaargeld",kleur:"#3AA475"},{key:"buffer",label:"Buffer",kleur:"#2A9AF0"},
     {key:"kids",label:KIND_NAMEN,kleur:"#EC4899"},
+    ...potsFor(FAM).map(pot => ({key:pot.key,label:pot.naam,kleur:pot.kleur})),
   ];
   const stortingSummary = s.stortingSim === true && num(s, "stortingSpaarKeren") * num(s, "stortingSpaarBedrag") > 0
     ? ` · incl. gesimuleerde spaarinleg (${num(s, "stortingSpaarKeren")}× ${eur(num(s, "stortingSpaarBedrag"))} per jaar)` : "";
@@ -1057,9 +1363,9 @@ function render(){
       </div>
       <div class="pillrow" style="margin:.5rem 0">
         ${projToggles.map(t=>`<button class="pill ${series[t.key]?"active":""}" onclick="toggleSeries('${t.key}')">
-          <span class="dot" style="width:.6rem;height:.6rem;background:${series[t.key]?t.kleur:"#cbd5e1"};margin-right:.3rem"></span>${t.label}</button>`).join("")}
+          <span class="dot" style="width:.6rem;height:.6rem;background:${series[t.key]?t.kleur:"#cbd5e1"};margin-right:.3rem"></span>${esc(t.label)}</button>`).join("")}
       </div>
-      ${chart(projFiltered, projSeries.filter(x => series[({totaal:"totaal",forecast:"totaal",belegdFc:"belegd",spaarFc:"spaar",bufferFc:"buffer",kids:"kids"})[x.key]]), { height:520, id:"proj" })}
+      ${chart(projFiltered, projSeries.filter(x => series[x.seriesKey]), { height:520, id:"proj" })}
       <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>
     </div>
 
@@ -1155,7 +1461,7 @@ function render(){
           </div>` : ""}
         </div>
       </div>
-      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Kinderpotjes stoppen automatisch op hun 18e. Pensioen en AOW zitten hier niet in.</p>
+      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Kinderpotjes stoppen automatisch op hun 18e en eigen spaarpotten op hun spaardoel. Pensioen en AOW zitten hier niet in.</p>
     </div>`;
 
   const POTJES = [
@@ -1167,6 +1473,7 @@ function render(){
     { key:"bux",     label:"BUX (belegd)",     kleur:"#FA500F", inlegKey:"inlegBux" },
     { key:"ing",     label:"ING (belegd)",     kleur:"#FA500F", inlegKey:"inlegIng" },
     ...FAM.kids.map((kid) => ({ key:kid.key, label:kid.naam, kleur:"#EC4899", inlegKey:kid.inlegKey })),
+    ...potsFor(FAM).map((pot) => ({ key:pot.entryKey, label:pot.naam, kleur:pot.kleur, inlegKey:pot.inlegKey, doelKey:pot.doelKey, inleg:pot.inleg })),
   ];
   const komende = zorgVooruit(D, !demoMode, FAM);
   if(!demoMode && komende) D.vooruit = komende;
@@ -1194,10 +1501,10 @@ function render(){
       <div class="space" style="margin-top:.6rem">
         ${POTJES.filter(p=>p.inlegKey).map(p=>`
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid ${tint(p.kleur,0.35)};background:${tint(p.kleur,0.07)};border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
-            <label class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="width:.55rem;height:.55rem;background:${p.kleur};flex:none"></span>${p.label}</label>
+            <label class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="width:.55rem;height:.55rem;background:${p.kleur};flex:none"></span>${esc(p.label)}</label>
             ${editInleg
-              ? `<input type="number" inputmode="numeric" value="${s[p.inlegKey]}" onchange="setSettings({${p.inlegKey}:Number(this.value)||0})" style="width:7rem;text-align:right;flex:none">`
-              : `<span style="font-weight:600;white-space:nowrap">+ ${eur(s[p.inlegKey])} <span class="muted">/m</span></span>`}
+              ? `<input type="number" inputmode="numeric" value="${(s[p.inlegKey] ?? p.inleg ?? 0)}" onchange="setSettings({${p.inlegKey}:Number(this.value)||0})" style="width:7rem;text-align:right;flex:none">`
+              : `<span style="font-weight:600;white-space:nowrap">+ ${eur((s[p.inlegKey] ?? p.inleg ?? 0))} <span class="muted">/m</span></span>`}
           </div>`).join("")}
         <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-300);background:var(--slate-50);border-radius:.5rem;padding:.55rem .8rem">
           <span style="font-weight:600">Totaal per maand</span>
@@ -1286,15 +1593,15 @@ function render(){
           <p class="muted">Pas de bedragen aan en tik daarna op <b>Opslaan</b> hieronder.</p>
           ${POTJES.map(p=>`
           <div class="flexrow" style="justify-content:space-between;gap:.75rem">
-            <label class="flexrow" style="gap:.4rem"><span class="dot" style="width:.5rem;height:.5rem;background:${p.kleur}"></span>${p.label}</label>
-            <input type="number" inputmode="numeric" id="ed-${p.key}" value="${detailEntry[p.key]}" style="width:7.5rem;text-align:right;flex:none">
+            <label class="flexrow" style="gap:.4rem"><span class="dot" style="width:.5rem;height:.5rem;background:${p.kleur}"></span>${esc(p.label)}</label>
+            <input type="number" inputmode="numeric" id="ed-${p.key}" value="${num(detailEntry,p.key)}" style="width:7.5rem;text-align:right;flex:none">
           </div>`).join("")}
           <button class="btn green" style="width:100%;padding:.7rem" onclick="saveDetail()">Opslaan</button>
         ` : `
           ${POTJES.map(p=>`
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
-            <span class="flexrow" style="gap:.4rem"><span class="dot" style="background:${p.kleur}"></span>${p.label}</span>
-            <span style="font-weight:600;white-space:nowrap">${eur(detailEntry[p.key])}</span>
+            <span class="flexrow" style="gap:.4rem"><span class="dot" style="background:${p.kleur}"></span>${esc(p.label)}</span>
+            <span style="font-weight:600;white-space:nowrap">${eur(num(detailEntry,p.key))}</span>
           </div>`).join("")}
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-300);background:var(--slate-50);border-radius:.5rem;padding:.55rem .8rem">
             <span style="font-weight:600">Totaal</span>
@@ -1321,7 +1628,7 @@ function render(){
           ${detailMijlpalen.length?`
           <div style="margin-top:.5rem">
             ${detailMijlpalen.map(m=>`
-            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .8rem;margin:.35rem 0;font-size:.9rem">🎉 ${m}</div>`).join("")}
+            <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .8rem;margin:.35rem 0;font-size:.9rem">🎉 ${esc(m)}</div>`).join("")}
           </div>`:""}
           ${demoMode
             ? `<p class="muted">In de demo-modus kun je geen opmerkingen plaatsen.</p>`
@@ -1348,11 +1655,12 @@ function render(){
         {key:"kids",name:KIND_NAMEN,color:"#EC4899",stack:"1"},
         {key:"spaar",name:"Spaargeld",color:"#3AA475",stack:"1"},
         {key:"buffer",name:"Buffer",color:"#2A9AF0",stack:"1"},
+        ...potsFor(FAM).map(pot => ({key:pot.key,name:pot.naam,color:pot.kleur,stack:"1"})),
       ], { height:480, step:num(UI, "historyChartStep"), id:"hist" })}
       <div class="pillrow" style="margin-top:.45rem;gap:.75rem;flex-wrap:wrap">
-        ${[["Beleggingen","#FA500F"],["Kinderpotjes","#EC4899"],["Spaargeld","#3AA475"],["Noodbuffer","#2A9AF0"]].map(l=>`
+        ${[["Beleggingen","#FA500F"],["Kinderpotjes","#EC4899"],["Spaargeld","#3AA475"],["Noodbuffer","#2A9AF0"], ...potsFor(FAM).map(pot => [pot.naam,pot.kleur])].map(l=>`
         <span class="muted" style="font-size:.65rem;font-weight:600;display:inline-flex;align-items:center;gap:.3rem">
-          <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${l[0]}
+          <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${esc(l[0])}
         </span>`).join("")}
       </div>
       <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>
@@ -1456,7 +1764,7 @@ function render(){
 
   document.querySelectorAll("svg[data-chart]").forEach(svg=>{
     const id = svg.dataset.chart;
-    if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:[{key:"belegd",name:"Belegd",color:"#FA500F"},{key:"kids",name:KIND_NAMEN,color:"#EC4899"},{key:"spaar",name:"Spaargeld",color:"#3AA475"},{key:"buffer",name:"Buffer",color:"#2A9AF0"}]});
+    if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:[{key:"belegd",name:"Belegd",color:"#FA500F"},{key:"kids",name:KIND_NAMEN,color:"#EC4899"},{key:"spaar",name:"Spaargeld",color:"#3AA475"},{key:"buffer",name:"Buffer",color:"#2A9AF0"}, ...potsFor(FAM).map(pot => ({key:pot.key,name:pot.naam,color:pot.kleur}))]});
     if(id==="proj") svg.dataset.tip = JSON.stringify({data:projFiltered, series:projSeries});
   });
   wireTooltips();
@@ -1676,7 +1984,7 @@ function saveDetail(){
   if(!detailId) return;
   const e = detailDoel();
   if(!e) return;
-  for(const p of [...PEOPLE.map((person) => person.entryKey), "spaar", "bux", "ing", ...KIDS.map((kid) => kid.key)]){
+  for(const p of [...PEOPLE.map((person) => person.entryKey), "spaar", "bux", "ing", ...KIDS.map((kid) => kid.key), ...potsFor().map((pot) => pot.entryKey)]){
     const el = document.getElementById("ed-"+p);
     if(el) e[p] = Number(el.value)||0;
   }
@@ -1742,8 +2050,14 @@ function exportCsv(){
 function reset(){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
   if(!confirm("Terug naar de startwaarden? Dit wist ook lokale wijzigingen.")) return;
-  state.entries = DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:now()}));
-  state.settings = {...DEFAULT_SETTINGS}; state.settingsUpdatedAt = now();
+  const potSettings = {};
+  for(const pot of state.pots || []){
+    potSettings[pot.doelKey] = potDoel(state.settings, pot);
+    potSettings[pot.inlegKey] = potInleg(state.settings, pot);
+  }
+  state.entries = DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:now()}, {...REAL_FAM, pots:state.pots || []}));
+  state.settings = {...DEFAULT_SETTINGS, ...potSettings}; state.settingsUpdatedAt = now();
+  state.pots = setCustomPots((state.pots || []).map(pot => ({...pot, doel:potSettings[pot.doelKey], inleg:potSettings[pot.inlegKey]})));
   saveLocal(state); pushSoon();
   msg = "Terug naar de startwaarden."; render();
 }
@@ -1823,6 +2137,7 @@ window.setTab = setTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx
 window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;
+window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
 window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.plaatsComment = plaatsComment;
