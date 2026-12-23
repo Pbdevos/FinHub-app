@@ -4,7 +4,7 @@ Een offline-friendly PWA voor gezamenlijk financieel overzicht, met synchronisat
 
 Pure Node.js, zonder frameworks of npm-dependencies.
 
-## Features (v1.8)
+## Features (v1.7.1)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
 - **Eigen spaarpotten** — naam, spaardoel, maandelijkse inleg en een automatische of zelfgekozen kleur; de automatische inleg stopt op het doel en ook offline aanmaken synchroniseert later

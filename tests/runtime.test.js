@@ -46,15 +46,16 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
-assert.strictEqual(context.api.getReleaseEvents().length, 1);
-assert.ok(context.elements.get("app").innerHTML.includes("v1.8"));
+assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), false);
+assert.strictEqual(context.api.getReleaseEvents().length, 0);
+assert.ok(context.elements.get("app").innerHTML.includes("v1.7.1"));
 assert.ok(context.elements.get("app").innerHTML.includes("b46"));
 context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
 context.fetchCalls.length = 0;
 context.api.pushNieuweMijlpalen();
-assert.ok(context.fetchCalls.length > 0, "hoofdrelease mag een pushcall doen");
+assert.strictEqual(context.fetchCalls.length, 0, "patchrelease zonder pushcall");
 context.navigator.onLine = false;
 const releaseContext = makeContext(config, {
   "finhub-releases": JSON.stringify([
@@ -62,8 +63,8 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7","v1.8"]');
-assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7","v1.8"]');
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7"]');
+assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7"]');
 assert.ok(!releaseContext.elements.get("app").innerHTML.includes("v1.6.1 uitgebracht"));
 const kerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
