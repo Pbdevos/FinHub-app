@@ -598,7 +598,6 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const COMMENT_DOOR_KEY = "financiele-hub-comment-door";
 const APP_VERSION = "v1.7.2";
 const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
@@ -1188,14 +1187,12 @@ let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
 let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
-function laadCommentDoor(){
-  try{
-    const saved = localStorage.getItem(COMMENT_DOOR_KEY);
-    if(saved && PEOPLE.some(p => p.naam === saved || personNaam(p, state?.settings) === saved)) return saved;
-  }catch(e){/* opslag niet beschikbaar */}
-  return PEOPLE[0] ? personNaam(PEOPLE[0], state?.settings) : "";
+function huidigeGebruikerNaam(settings){
+  const key = settings?.currentPersonKey || PEOPLE[0]?.key;
+  const person = PEOPLE.find(p => p.key === key) || PEOPLE[0];
+  return person ? personNaam(person, settings) : "";
 }
-let commentDoor = laadCommentDoor(), commentTekst = "";
+let commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 function nieuweDemoState(){
   const copy = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
@@ -2453,9 +2450,10 @@ function render(){
           ${demoMode
             ? `<p class="muted">In de demo-modus kun je geen opmerkingen plaatsen.</p>`
             : `<div style="margin-top:.6rem">
-            <div class="flexrow" style="margin-bottom:.4rem">
-              ${FAM.people.map((person) => { const nm = personNaam(person, s); return `<button class="pill ${commentDoor===nm?"active":""}" onclick="setCommentDoor('${esc(nm)}')" style="display:inline-flex;align-items:center;gap:.35rem">
-                <span class="avatar" style="background:${personKleur(person, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`; }).join("")}
+            <div class="flexrow" style="margin-bottom:.4rem;gap:.35rem;align-items:center">
+              <span class="muted" style="font-size:.75rem">Reageren als</span>
+              <span class="avatar" style="background:${avatarKleur(huidigeGebruikerNaam(s))};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(huidigeGebruikerNaam(s)[0] || "?")}</span>
+              <b style="font-size:.8rem">${esc(huidigeGebruikerNaam(s))}</b>
             </div>
             <textarea id="commentbox" placeholder="Schrijf een opmerking bij deze maand…" style="min-height:70px">${commentTekst}</textarea>
             <button class="btn" style="margin-top:.5rem" onclick="plaatsComment()">Plaatsen</button>
@@ -2550,16 +2548,18 @@ function render(){
 
         <div>
           <div style="font-size:.85rem;font-weight:600">Persoonlijke gegevens</div>
-          <p class="muted" style="font-size:.75rem;margin:.25rem 0 .55rem">Naam, profielfkleur en geboortejaar worden overal in de app gebruikt.</p>
+          <p class="muted" style="font-size:.75rem;margin:.25rem 0 .55rem">Naam, profielfkleur en geboortejaar worden overal in de app gebruikt. Met <b>Dit ben ik</b> geef je aan welke persoon jij bent — dat wordt gebruikt bij opmerkingen en wijzigingen.</p>
           ${FAM.people.map((person, idx) => {
             const naam = personNaam(person, s);
             const kleur = personKleur(person, s);
             const gebKey = pensioenGeboortejaarKey(person);
             const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
-            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.7rem;margin-bottom:.5rem">
+            const isCurrentUser = (s.currentPersonKey || PEOPLE[0]?.key) === person.key;
+            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.7rem;margin-bottom:.5rem;${isCurrentUser ? 'border-color:var(--emerald);box-shadow:0 0 0 1px var(--emerald)' : ''}">
               <div class="flexrow" style="gap:.55rem;align-items:center;margin-bottom:.55rem">
                 <span class="avatar" style="background:${kleur};width:1.6rem;height:1.6rem;font-size:.7rem">${esc(naam[0] || "?")}</span>
                 <b style="font-size:.85rem">Persoon ${idx + 1}</b>
+                <button type="button" class="pill ${isCurrentUser ? 'active' : ''}" onclick="setSettings({currentPersonKey:'${esc(cleanKey(person.key))}'})" style="margin-left:auto;font-size:.72rem;padding:.2rem .55rem">${isCurrentUser ? '✓ Dit ben ik' : 'Dit ben ik'}</button>
               </div>
               <div class="grid g2" style="gap:.55rem">
                 <div><label for="pn-${esc(cleanKey(person.key))}">Naam</label>
@@ -2870,15 +2870,10 @@ function saveDetail(){
     const el = document.getElementById("ed-"+p);
     if(el) e[p] = Number(el.value)||0;
   }
-  e.door = commentDoor;
+  e.door = huidigeGebruikerNaam(state.settings);
   touchEntry(e); saveLocal(state);
   detailEdit = false;
   msg = `Wijzigingen in ${MAANDEN[e.maand-1]} ${e.jaar} opgeslagen.`;
-  render();
-}
-function setCommentDoor(nm){
-  commentDoor = nm;
-  try{ localStorage.setItem(COMMENT_DOOR_KEY, nm); }catch(e){/* opslag niet beschikbaar */}
   render();
 }
 function plaatsComment(){
@@ -2890,7 +2885,7 @@ function plaatsComment(){
   if(!e) return;
   if(!e.comments) e.comments = [];
   e.comments.push({
-    id: uid(), door: commentDoor, tekst,
+    id: uid(), door: huidigeGebruikerNaam(state.settings), tekst,
     tijd: now(),
     tijdStr: new Date().toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}) + " · " + new Date().toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}),
   });
@@ -3037,7 +3032,7 @@ window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; wi
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
-window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.plaatsComment = plaatsComment;
+window.saveDetail = saveDetail; window.plaatsComment = plaatsComment;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
