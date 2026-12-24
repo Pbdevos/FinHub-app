@@ -49,7 +49,7 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), false);
 assert.strictEqual(context.api.getReleaseEvents().length, 0);
 assert.ok(context.elements.get("app").innerHTML.includes("v1.7.1"));
-assert.ok(context.elements.get("app").innerHTML.includes("b51"));
+assert.ok(context.elements.get("app").innerHTML.includes("b52"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
 assert.ok(!context.elements.get("app").innerHTML.includes("18e"));
@@ -272,7 +272,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b51");
+    assert.strictEqual(JSON.parse(health.body).build, "b52");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

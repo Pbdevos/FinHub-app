@@ -38,10 +38,15 @@ async function testClientManagement() {
   const html = context.elements.get("app").innerHTML;
   assert.ok(html.includes("Noor &lt;b&gt;"));
   assert.ok(html.includes("Vakantie &lt;i&gt;"));
-  assert.ok(html.includes("Geld-einddoel"));
-  assert.ok(html.includes("Beheer"));
+  assert.ok(html.includes('class="savings-detail-row"><span>Doel</span>'));
+  assert.ok(html.includes('class="savings-detail-row"><span>Einddatum</span><b>jun 2038</b></div>'));
+  assert.ok(html.includes('class="btn outline savings-manage-button"'));
+  assert.ok(html.includes('<span>Beheer</span><span class="collapse-icon" aria-hidden="true">▼</span>'));
   assert.ok(html.includes("toggleSavingsInfo"));
-  assert.ok(html.includes("◀"));
+  assert.ok(html.includes("Bij huidige inleg: doel in jul 2026."));
+  assert.ok(html.includes("boven doel"));
+  assert.ok(!html.includes("Bij de huidige inleg"));
+  assert.ok(!html.includes("Einddatum: "));
   assert.ok(!html.includes('onclick="verwijderPot'));
   assert.ok(!html.includes('onclick="verwijderKid'));
   assert.ok(!html.includes('id="pot-info-'));
@@ -52,17 +57,54 @@ async function testClientManagement() {
   const manageHtml = context.elements.get("app").innerHTML;
   assert.ok(manageHtml.includes("Aanpassen"));
   assert.ok(manageHtml.includes('onclick="verwijderPot'));
-  assert.ok(manageHtml.includes("▼"));
+  assert.ok(manageHtml.includes('<span>Beheer</span><span class="collapse-icon" aria-hidden="true">▲</span>'));
   context.toggleSavingsManage("custom", customPot.id);
   assert.ok(!context.elements.get("app").innerHTML.includes('onclick="verwijderPot'));
 
   context.toggleSavingsInfo("custom", customPot.id);
-  assert.ok(context.elements.get("app").innerHTML.includes('id="pot-info-custom-' + customPot.id + '"'));
-  assert.ok(context.elements.get("app").innerHTML.includes("Bij de huidige inleg"));
+  const customInfoHtml = context.elements.get("app").innerHTML;
+  assert.ok(customInfoHtml.includes('id="pot-info-custom-' + customPot.id + '"'));
+  assert.ok(customInfoHtml.includes("Rente: 0% per jaar."));
+  assert.ok(!customInfoHtml.includes("Bij de huidige inleg"));
   context.toggleSavingsInfo("kid", kid.id);
   const kidInfoHtml = context.elements.get("app").innerHTML;
-  assert.ok(kidInfoHtml.includes("Verwacht saldo op de einddatum"));
-  assert.ok(kidInfoHtml.includes("Benodigde maandinleg"));
+  assert.ok(kidInfoHtml.includes("Nodig voor doel op einddatum"));
+  assert.ok(!kidInfoHtml.includes("Verwacht saldo op de einddatum"));
+  assert.ok(!kidInfoHtml.includes("Benodigde maandinleg"));
+
+  const latePot = {...customPot, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:0};
+  const lateContext = makeContext({...config, kids:[], pots:[latePot]});
+  const lateProjection = lateContext.api.savingsPrognose(lateContext.api.getPots()[0], entries[1], lateContext.api.getState().settings);
+  assert.strictEqual(lateProjection.goalPoint.jaar, 2026);
+  assert.strictEqual(lateProjection.goalPoint.maand, 7);
+  assert.strictEqual(lateProjection.endBalance, 200);
+  assert.strictEqual(lateProjection.benodigd, 340);
+  const lateHtml = lateContext.elements.get("app").innerHTML;
+  assert.ok(lateHtml.includes('class="savings-warning"'));
+  assert.ok(lateHtml.includes("doel pas in jul 2026 (na apr 2025)"));
+  assert.ok(lateHtml.includes("tekort"));
+  assert.ok(lateHtml.includes('class="savings-detail-row"><span>Einddatum</span><b>apr 2025</b></div>'));
+
+  const surplusPot = {...customPot, doel:150, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:0};
+  const surplusSettings = {...settings, [customPot.doelKey]:150, [customPot.inlegKey]:100};
+  const surplusContext = makeContext({...config, kids:[], pots:[surplusPot], settings:surplusSettings});
+  const surplusProjection = surplusContext.api.savingsPrognose(surplusContext.api.getPots()[0], entries[1], surplusContext.api.getState().settings);
+  assert.strictEqual(surplusProjection.goalPoint.jaar, 2025);
+  assert.strictEqual(surplusProjection.goalPoint.maand, 3);
+  assert.strictEqual(surplusProjection.endBalance, 320);
+  assert.strictEqual(surplusContext.api.nextSavingsAmount(120, surplusContext.api.getPots()[0], surplusContext.api.getState().settings, surplusContext.api.monthIndex(2025, 3), true), 150, "de werkelijke pot stopt nog steeds bij het doel");
+  const surplusHtml = surplusContext.elements.get("app").innerHTML;
+  assert.ok(surplusHtml.includes('class="savings-surplus"'));
+  assert.ok(surplusHtml.includes("Bij huidige inleg: doel in mrt 2025."));
+  assert.ok(surplusHtml.includes("boven doel"));
+
+  const onTimePot = {...customPot, doel:200, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:0};
+  const onTimeSettings = {...settings, [customPot.doelKey]:200};
+  const onTimeContext = makeContext({...config, kids:[], pots:[onTimePot], settings:onTimeSettings});
+  const onTimeHtml = onTimeContext.elements.get("app").innerHTML;
+  assert.ok(!onTimeHtml.includes('class="savings-warning"'));
+  assert.ok(onTimeHtml.includes("Bij huidige inleg: doel in apr 2025."));
+  assert.ok(onTimeHtml.includes("(doel gehaald)"));
 
   const optionContext = makeContext(config);
   const optionPotId = optionContext.api.getPots()[0].id;
