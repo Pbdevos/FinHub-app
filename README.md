@@ -18,7 +18,7 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 - **Hypotheek** — annuïteit, aflossingsvoortgang en overwaarde
 - **Kinderpotjes** — prognose en benodigde maandinleg
 - **Push en offline** — versleutelde Web Push met deduplicatie per toestel, retries en prioritaire releases; lokale opslag en synchronisatie bij herstel van de verbinding
-- **Demo en back-ups** — afschermde demo-modus en dagelijkse statesnapshots
+- **Demo en back-ups** — afschermde demo-modus waarin je tijdelijk spaar- en kinderpotjes kunt toevoegen zonder opslag of synchronisatie, plus dagelijkse statesnapshots
 - **Kerstmodus** — optionele sneeuw en decoratie op dit toestel
 - **Privéconfiguratie** — persoons- en financiële gegevens staan buiten Git
 
