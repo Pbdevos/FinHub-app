@@ -11,6 +11,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
+const {MAANDEN} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
 const BUILD = "b55"; // build-nummer, zichtbaar via /api/health
@@ -125,6 +126,44 @@ function mergeDeleted(a, b) {
   return [...new Set([...(a || []), ...(b || [])])];
 }
 
+function commentItems(entries, vooruit) {
+  return [...(entries || []), ...(vooruit ? [vooruit] : [])].flatMap(entry =>
+    (Array.isArray(entry.comments) ? entry.comments : [])
+      .filter(comment => comment && comment.id)
+      .map(comment => ({entry, comment})));
+}
+
+function sendEventPush(payload) {
+  return Promise.resolve()
+    .then(() => push.sendToAll(payload))
+    .then(result => console.log("[push] " + payload.id + ": " + result.verzonden + " verstuurd, " + result.mislukt + " mislukt"))
+    .catch(error => console.log("[push] " + payload.id + " mislukt: " + error.message));
+}
+
+function eventPushForComment(entry, comment) {
+  const maand = MAANDEN[Number(entry.maand) - 1] || String(entry.maand);
+  const tekst = String(comment.tekst || "").trim().slice(0, 500);
+  return {
+    id:`comment:${comment.id}`,
+    titel:`💬 Nieuwe opmerking · ${maand} ${entry.jaar}`,
+    body:`${comment.door || "Iemand"} plaatste een opmerking: ${tekst}`,
+    tag:`comment-${comment.id}`,
+    priority:"high", urgency:"high", ttl:300,
+  };
+}
+
+function eventPushForSavings(item, type) {
+  const isKid = type === "kid";
+  const label = isKid ? "kinderpotje" : "spaarpotje";
+  return {
+    id:`${type}:${item.id}`,
+    titel:`${isKid ? "🧒" : "💰"} Nieuw ${label}`,
+    body:`${item.naam} is aangemaakt.`,
+    tag:`${type}-${item.id}`,
+    priority:"high", urgency:"high", ttl:300,
+  };
+}
+
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(String(version || ""));
 // Alleen grote versies (v1.7, v1.8) geven een push; kleine (v1.7.1) niet.
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
@@ -150,6 +189,11 @@ function mergeReleases(localList, remoteList) {
 
 function merge(incoming) {
   const cur = loadState() || { entries: [], settings: null, settingsUpdatedAt: 0 };
+  const previousRuntime = loadRuntimeConfig();
+  const previousCommentIds = new Set(commentItems([...(previousRuntime.entries || []), ...(cur.entries || [])], cur.vooruit)
+    .map(({comment}) => comment.id));
+  const previousPotIds = new Set((previousRuntime.pots || []).map(pot => pot.id));
+  const previousKidIds = new Set((previousRuntime.kids || []).map(kid => kid.id));
   const ver = cur.verwijderd || {};
   for (const v of incoming.verwijderd || []) ver[v.key] = Math.max(ver[v.key] || 0, v.tijd || 0);
   const map = {};
@@ -200,8 +244,15 @@ function merge(incoming) {
     if (!cur.vooruit || cur.vooruit.jaar !== iv.jaar || cur.vooruit.maand !== iv.maand
         || (iv.updatedAt || 0) >= (cur.vooruit.updatedAt || 0)) cur.vooruit = iv;
   }
+  const newComments = commentItems(cur.entries, cur.vooruit).filter(({entry, comment}) =>
+    !previousCommentIds.has(comment.id) && !(Array.isArray(entry.deletedComments) && entry.deletedComments.includes(comment.id)));
+  const newPots = pots.filter(pot => !previousPotIds.has(pot.id));
+  const newKids = kids.filter(kid => !previousKidIds.has(kid.id));
   saveState(cur);
   dagSnapshot(); // dagelijkse backup van state.json (nieuwste 30 blijven staan)
+  for (const {entry, comment} of newComments) sendEventPush(eventPushForComment(entry, comment));
+  for (const pot of newPots) sendEventPush(eventPushForSavings(pot, "pot"));
+  for (const kid of newKids) sendEventPush(eventPushForSavings(kid, "kid"));
   return cur;
 }
 
@@ -278,6 +329,7 @@ const server = http.createServer(async (req, res) => {
       };
       saveState(next);
       dagSnapshot();
+      sendEventPush(eventPushForSavings(pot, "pot"));
       res.writeHead(201, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ok:true, pot, state:next}));
     } catch (error) {
@@ -343,6 +395,7 @@ const server = http.createServer(async (req, res) => {
       };
       saveState(next);
       dagSnapshot();
+      sendEventPush(eventPushForSavings(kid, "kid"));
       res.writeHead(201, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ok:true, kid, state:next}));
     } catch (error) {

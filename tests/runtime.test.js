@@ -328,6 +328,21 @@ async function testClientVerstuurtGeenPushes() {
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(!releaseContext.fetchCalls.some(args => String(args[0]).includes("/api/push")), "client verstuurt zelf geen pushes meer");
   assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.2"]', "releases blijven vastgelegd voor de feed");
+
+  const commentContext = makeContext(config);
+  commentContext.navigator.onLine = true;
+  commentContext.fetch = async (route, options = {}) => {
+    commentContext.fetchCalls.push([route, options]);
+    return {ok:true, json:async () => route === "/api/state" && !options.method ? commentContext.api.getState() : {}};
+  };
+  commentContext.fetchCalls.length = 0;
+  commentContext.openDetail("two");
+  commentContext.document.getElementById("commentbox").value = "Direct gesynchroniseerd";
+  commentContext.plaatsComment();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(commentContext.fetchCalls.some(([route, options]) => route === "/api/state" && options.method === "POST"), "een comment start onmiddellijk een state-sync");
+  assert.ok(commentContext.api.getState().entries[1].comments.some(comment => comment.tekst === "Direct gesynchroniseerd"));
+  assert.ok(!commentContext.fetchCalls.some(([route]) => route === "/api/push"), "de client verstuurt de event-push nog steeds niet zelf");
 }
 
 function request(port, route) {

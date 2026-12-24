@@ -118,6 +118,12 @@ async function testClient() {
   const noGoalProjection = context.api.potVooruit(entries[1], {...settings, [doelKey]:0});
   assert.strictEqual(noGoalProjection[1][forecastKey], 200, "zonder geld-doel blijft de inleg doorlopen");
   assert.strictEqual(noGoalProjection[2][forecastKey], 300);
+  const datedNoGoalContext = makeContext({...config, pots:[{...customPot, doelActief:false, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:0}]});
+  const datedNoGoalProjection = datedNoGoalContext.api.potVooruit(entries[1], datedNoGoalContext.api.getState().settings);
+  assert.strictEqual(datedNoGoalProjection[1][forecastKey], 200, "voor de einddatum loopt een pot zonder doel nog op");
+  assert.strictEqual(datedNoGoalProjection[2][forecastKey], 0, "op de einddatum wordt een pot zonder doel opgenomen");
+  assert.strictEqual(datedNoGoalProjection[3][forecastKey], 0, "na de einddatum blijft de pot leeg");
+  assert.strictEqual(datedNoGoalProjection[2].potsFc, 0);
   const csv = context.api.toCsv(entries);
   assert.ok(csv.startsWith(`jaar;maand;bufferA;bufferB;spaar;bux;ing;${key}`));
   const parsed = context.api.parseCsv(csv);
@@ -157,7 +163,10 @@ async function testClient() {
   assert.ok(context.elements.get("app").innerHTML.includes("Vakantie &lt;b&gt;"));
   assert.ok(context.elements.get("app").innerHTML.includes("background:#8B5CF6"));
   context.setTab("projectie");
-  assert.ok(context.elements.get("app").innerHTML.includes("Vakantie &lt;b&gt;"));
+  const projectionHtml = context.elements.get("app").innerHTML;
+  assert.ok(projectionHtml.includes("Vakantie &lt;b&gt;"));
+  const projectionSvg = projectionHtml.match(/<svg[^>]*data-chart="proj"[\s\S]*?<\/svg>/)?.[0] || "";
+  assert.strictEqual((projectionSvg.match(/fill-opacity="0.25"/g) || []).length, 5, "de projectie stapelt alle vermogenscomponenten zoals de historie");
   const freeColor = context.api.kiesVrijePotKleur(context.api.getPots());
   assert.ok(![...FIXED_POT_COLORS, customPot.kleur].map(value => value.toLowerCase()).includes(freeColor.toLowerCase()));
 
