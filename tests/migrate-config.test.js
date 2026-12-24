@@ -61,6 +61,9 @@ try {
   assert.strictEqual(config.kids[0].inlegKey, "inlegKidA");
   assert.strictEqual(config.kids[0].doelKey, "kindDoelKidA");
   assert.strictEqual(config.kids[0].csvKey, "kidA");
+  assert.strictEqual(config.kids[0].eindJaar, 2038);
+  assert.strictEqual(config.kids[0].eindMaand, 1);
+  assert.strictEqual(config.kids[0].volwassen, undefined);
   assert.strictEqual(config.settings.inlegA, 11);
   assert.strictEqual(config.entries[0].id, "state");
   assert.deepStrictEqual(config.presentation.milestoneAmounts, [1000, 5000]);
@@ -95,6 +98,7 @@ try {
   assert.strictEqual(context.api.csvHeader(), "jaar;maand;bufferA;bufferB;spaar;bux;ing;kidA");
   assert.ok(context.elements.get("app").innerHTML.includes("Alex"));
   assert.ok(context.elements.get("app").innerHTML.includes("Sam"));
+  assert.ok(!context.elements.get("app").innerHTML.includes("18e"));
   assert.ok(!/NaN|Infinity|undefined/.test(context.elements.get("app").innerHTML));
   context.toggleDemo();
   assert.ok(context.elements.get("app").innerHTML.includes("Demo-modus"));

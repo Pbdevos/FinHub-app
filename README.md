@@ -7,9 +7,9 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 ## Features (v1.7.1)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
-- **Eigen spaarpotten** — naam, spaardoel, maandelijkse inleg en een automatische of zelfgekozen kleur; de automatische inleg stopt op het doel en ook offline aanmaken synchroniseert later
-- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met zichtbaar en aanpasbaar spaardoel, toevoegen en verwijderen na bevestiging; beheer staat standaard ingeklapt
-- **Potinformaties** — per pot een uitklapbare doeldatum; kinderpotjes tonen ook de prognose op 18 jaar en de benodigde maandinleg
+- **Eigen spaarpotten** — naam, maandelijkse inleg, per-pot rente en een automatische of zelfgekozen kleur; een vast geld-einddoel en een einddatum zijn onafhankelijke toggles en kunnen ook worden gecombineerd
+- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met aanpasbare doelen, einddatums en rente; toevoegen en verwijderen na bevestiging, met beheer standaard ingeklapt
+- **Potinformaties** — per individuele pot een infoknop met doeldatum, einddatum, verwachte eindsaldo en benodigde maandinleg
 - **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag

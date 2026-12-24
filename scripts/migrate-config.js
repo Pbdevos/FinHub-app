@@ -126,7 +126,21 @@ if (people.some((person) => !person.entryKey || !person.inlegKey)) {
   throw new Error("Kon de legacy-persoonsvelden niet eenduidig afleiden");
 }
 
-const kids = legacy.KIDS.map((kid, index) => ({
+function migrateKid(kid) {
+  const {geboortejaar, volwassen, volwassenMaand, ...rest} = kid;
+  const eindJaar = kid.eindJaar ?? volwassen ?? (geboortejaar ? Number(geboortejaar) + 18 : null);
+  const eindMaand = kid.eindMaand ?? volwassenMaand ?? (geboortejaar || volwassen ? 12 : null);
+  return {
+    ...rest,
+    eindJaar,
+    eindMaand,
+    einddatumActief: kid.einddatumActief ?? Boolean(eindJaar && eindMaand),
+    doelActief: kid.doelActief ?? true,
+    rente: kid.rente ?? legacy.DEFAULT_SETTINGS.kindRente ?? 0,
+  };
+}
+
+const kids = legacy.KIDS.map((kid, index) => migrateKid({
   ...kid,
   inlegKey: `inleg${cap(kid.key)}`,
   doelKey: `kindDoel${cap(kid.key)}`,
@@ -170,13 +184,13 @@ const demoPeople = people.map((person, index) => ({
 }));
 const demoKids = demoFamily.kids.map((kid, index) => {
   const base = kids[index] || kids.find((candidate) => candidate.key === kid.key) || {};
-  return {
+  return migrateKid({
     ...base,
     ...kid,
     inlegKey: base.inlegKey,
     doelKey: base.doelKey,
     csvKey: base.csvKey,
-  };
+  });
 });
 const demo = {
   family: {
