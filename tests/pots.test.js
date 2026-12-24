@@ -45,10 +45,16 @@ function testValidation() {
   assert.strictEqual(pot.eindJaar, 2030);
   assert.strictEqual(pot.eindMaand, 2);
   assert.strictEqual(pot.rente, 1.5);
+  assert.strictEqual(pot.liquide, true, "spaarpot is standaard liquide");
   const kid = validateNewKid({id:"kidoptie1", naam:"Kind", doel:1000, inleg:10, doelActief:true, einddatumActief:true, eindJaar:2040, eindMaand:3, rente:2}, []);
   assert.strictEqual(kid.eindJaar, 2040);
   assert.strictEqual(kid.eindMaand, 3);
   assert.strictEqual(kid.rente, 2);
+  assert.strictEqual(kid.liquide, false, "kinderpot is standaard niet liquide");
+  const liquideKid = validateNewKid({id:"kidliq1", naam:"KindLiquide", doel:1000, inleg:10, liquide:true}, []);
+  assert.strictEqual(liquideKid.liquide, true, "kinderpot kan op liquide gezet worden");
+  const nietLiquidePot = validateNewPot({id:"potliq1", naam:"PotNietLiquide", doel:0, inleg:10, doelActief:false, liquide:false}, []);
+  assert.strictEqual(nietLiquidePot.liquide, false, "spaarpot kan op niet-liquide gezet worden");
   assert.throws(() => validateNewPot({id:"badgoal2", naam:"Fout", doel:0, inleg:10, doelActief:true}, []), /positief/);
   assert.throws(() => validateNewKid({id:"baddate2", naam:"Fout", doel:1000, inleg:10, einddatumActief:true, eindJaar:2030, eindMaand:13}, []), /eindmaand/);
 }
@@ -59,6 +65,12 @@ async function testClient() {
   assert.strictEqual(context.api.customPotTotal(entries[1]), 100);
   assert.strictEqual(context.api.entryTotal(entries[1]), 1600);
   assert.strictEqual(context.api.totalInleg(settings), 300);
+  assert.strictEqual(context.api.getPots()[0].liquide, true, "bestaande pot is standaard liquide");
+  assert.strictEqual(context.api.liquideSavingsTotal(entries[1]), 100, "liquide pot telt mee");
+  assert.strictEqual(context.api.nietLiquideKidsTotal(entries[1]), 0, "geen kinderpotjes in deze config");
+  const nietLiquideContext = makeContext({...config, pots:[{...customPot, liquide:false}]});
+  assert.strictEqual(nietLiquideContext.api.liquideSavingsTotal(entries[1]), 0, "niet-liquide pot telt niet mee");
+  assert.strictEqual(nietLiquideContext.api.customPotTotal(entries[1]), 100, "customPotTotal telt nog steeds alle potten");
   const next = context.api.expectedNext(entries[1], settings, 2025, 3);
   assert.strictEqual(next[key], 150, "inleg stopt op het spaardoel");
   assert.strictEqual(context.api.expectedNext(next, settings, 2025, 4)[key], 150);

@@ -43,15 +43,24 @@ const config = {
 const context = makeContext(config);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
-assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), false);
-assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), false);
-assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
-assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), false);
-assert.strictEqual(context.api.getReleaseEvents().length, 0);
-assert.ok(context.elements.get("app").innerHTML.includes("v1.7.1"));
-assert.ok(context.elements.get("app").innerHTML.includes("b52"));
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1"), false);
+assert.strictEqual(context.api.isReleaseMilestone("1.7"), false);
+assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.8"]');
+assert.ok(context.elements.get("app").innerHTML.includes("v1.8"));
+assert.ok(context.elements.get("app").innerHTML.includes("b53"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
+assert.strictEqual(context.api.getKids()[0].liquide, false, "kinderpot is standaard niet liquide");
+assert.strictEqual(context.api.nietLiquideKidsTotal(context.api.getState().entries[1]), 50, "niet-liquide kid telt in nietLiquideKidsTotal");
+assert.strictEqual(context.api.liquideSavingsTotal(context.api.getState().entries[1]), 0, "niet-liquide kid telt niet in liquideSavingsTotal");
+const liquideKidContext = makeContext({...config, kids:[{...config.kids[0], liquide:true}]});
+assert.strictEqual(liquideKidContext.api.getKids()[0].liquide, true);
+assert.strictEqual(liquideKidContext.api.liquideSavingsTotal(liquideKidContext.api.getState().entries[1]), 50, "liquide kid telt mee in liquideSavingsTotal");
+assert.strictEqual(liquideKidContext.api.nietLiquideKidsTotal(liquideKidContext.api.getState().entries[1]), 0, "liquide kid telt niet in nietLiquideKidsTotal");
 assert.ok(!context.elements.get("app").innerHTML.includes("18e"));
 assert.ok(!context.elements.get("app").innerHTML.includes("Spaarrente kinderpotjes"));
 assert.ok(!context.elements.get("app").innerHTML.includes("toggleInfo('kids')"));
@@ -61,7 +70,7 @@ context.navigator.onLine = true;
 context.api.setPushStatus("aan");
 context.fetchCalls.length = 0;
 context.api.pushNieuweMijlpalen();
-assert.strictEqual(context.fetchCalls.length, 0, "patchrelease zonder pushcall");
+assert.strictEqual(context.fetchCalls.length, 1, "v1.8 release geeft een pushcall");
 context.navigator.onLine = false;
 const releaseContext = makeContext(config, {
   "finhub-releases": JSON.stringify([
@@ -69,9 +78,8 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleaseEvents().map(r => r.versie)), '["v1.7"]');
-assert.strictEqual(JSON.stringify(JSON.parse(releaseContext.storage.get("finhub-releases")).map(r => r.versie)), '["v1.7"]');
-assert.ok(!releaseContext.elements.get("app").innerHTML.includes("v1.6.1 uitgebracht"));
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.8"]');
+assert.ok(releaseContext.elements.get("app").innerHTML.includes("v1.8 uitgebracht"));
 const kerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 24);
@@ -228,17 +236,18 @@ async function testReleasePush() {
   };
   releasePushContext.api.setPushStatus("aan");
   await releasePushContext.api.pushNieuweMijlpalen();
-  assert.strictEqual(attempts, 1);
+  assert.strictEqual(attempts, 1, "eerste push (v1.7) mislukt en stopt de batch");
   assert.strictEqual(releasePushContext.storage.get("finhub-pushed"), undefined);
   releasePushContext.api.setPushStatus("aan");
   await releasePushContext.api.pushNieuweMijlpalen();
-  assert.strictEqual(attempts, 2);
+  assert.strictEqual(attempts, 3, "retry verstuurt v1.7 en v1.8");
   const payload = JSON.parse(requests[0].options.body);
   assert.strictEqual(payload.id, "release:v1.7");
   assert.strictEqual(payload.priority, "high");
   assert.strictEqual(payload.urgency, "high");
   assert.strictEqual(payload.ttl, 300);
   assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7"));
+  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.8"));
 }
 
 function request(port, route) {
@@ -272,7 +281,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b52");
+    assert.strictEqual(JSON.parse(health.body).build, "b53");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));
