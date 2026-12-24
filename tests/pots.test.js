@@ -88,10 +88,10 @@ async function testClient() {
   formContext.setPotFormOptie("doelActief", false);
   assert.ok(!formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
   formContext.setPotFormOptie("einddatumActief", true);
-  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-eindjaar"'));
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-einddatum"'));
   formContext.setPotFormOptie("doelActief", true);
   assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
-  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-eindjaar"'));
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-einddatum"'));
 
   const rentedContext = makeContext({...config, pots:[{...customPot, doelActief:false, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:12}]});
   const rentedPot = rentedContext.api.getPots()[0];
