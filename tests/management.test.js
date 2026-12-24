@@ -45,7 +45,8 @@ async function testClientManagement() {
   assert.ok(!html.includes('onclick="verwijderPot'));
   assert.ok(!html.includes('onclick="verwijderKid'));
   assert.ok(!html.includes('id="pot-info-'));
-  assert.ok(html.includes("+ voeg kinderpotje toe"));
+  assert.ok(html.includes("+ voeg spaarpotje toe"));
+  assert.ok(!html.includes("+ voeg kinderpotje toe"));
 
   context.toggleSavingsManage("custom", customPot.id);
   const manageHtml = context.elements.get("app").innerHTML;
@@ -117,7 +118,7 @@ async function testClientManagement() {
 
   context.setSavingsEdit("kid", kid.id, true);
   assert.ok(context.elements.get("app").innerHTML.includes(`id="doel-kid-${kid.id}"`));
-  context.setSettings({[kid.doelKey]:1500});
+  context.setSavingsAmount("kid", kid.id, "doel", 1500);
   assert.strictEqual(context.api.getState().settings[kid.doelKey], 1500);
   assert.strictEqual(context.api.getKids()[0].doel, 1500);
   assert.ok(context.api.getState().kidsUpdatedAt > 0);
@@ -128,7 +129,7 @@ async function testClientManagement() {
   context.setSavingsOption("custom", customPot.id, "einddatumActief", true);
   const editHtmlEnd = context.elements.get("app").innerHTML;
   assert.ok(editHtmlEnd.includes(`id="einddatum-custom-${customPot.id}"`), "maandkiezer staat in bewerkmodus");
-  context.setSettings({[customPot.doelKey]:900});
+  context.setSavingsAmount("custom", customPot.id, "doel", 900);
   assert.strictEqual(context.api.getState().settings[customPot.doelKey], 900);
   assert.strictEqual(context.api.getPots()[0].doel, 900);
   assert.ok(context.api.getState().potsUpdatedAt > 0);
@@ -196,18 +197,20 @@ async function testClientManagement() {
   demoContext.navigator.onLine = true;
   const realStateBefore = JSON.stringify(demoContext.api.getState());
   const localStorageBefore = demoContext.storage.get("financiele-hub-v7");
+  const demoDataRequests = () => demoContext.fetchCalls.filter(([route]) => route === "/api/state" || route.startsWith("/api/pots") || route.startsWith("/api/kids"));
   demoContext.toggleDemo();
   const demoHtml = demoContext.elements.get("app").innerHTML;
-  assert.ok(demoHtml.includes("+ voeg spaarpot toe"));
-  assert.ok(demoHtml.includes("+ voeg kinderpotje toe"));
+  assert.ok(demoHtml.includes("+ voeg spaarpotje toe"));
+  assert.ok(!demoHtml.includes("+ voeg kinderpotje toe"));
   assert.ok(demoHtml.includes("worden niet opgeslagen of gesynchroniseerd"));
-  assert.ok(!demoHtml.includes("toggleSavingsManage"), "bestaande demopotjes blijven alleen-lezen");
+  assert.ok(demoHtml.includes("toggleSavingsManage"), "demopotjes hebben beheer");
   demoContext.toggleSettings();
-  assert.ok(demoContext.elements.get("app").innerHTML.includes("tijdelijk potjes toevoegen"));
+  assert.ok(demoContext.elements.get("app").innerHTML.includes("potjes toevoegen, aanpassen en verwijderen"));
   demoContext.toggleSettings();
 
   demoContext.togglePotForm("custom");
   assert.ok(demoContext.elements.get("app").innerHTML.includes('id="nieuw-pot-naam"'));
+  assert.ok(demoContext.elements.get("app").innerHTML.includes('id="nieuw-pot-type"'));
   demoContext.setPotFormVeld("naam", "Demo <b>vakantie</b>");
   demoContext.setPotFormVeld("doel", "1200");
   demoContext.setPotFormVeld("inleg", "75");
@@ -228,7 +231,11 @@ async function testClientManagement() {
   assert.strictEqual(currentDemo.settings[demoPot.inlegKey], 75);
   assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo &lt;b&gt;vakantie&lt;/b&gt;"));
 
-  demoContext.togglePotForm("kid");
+  demoContext.togglePotForm("custom");
+  demoContext.setPotFormType("kid");
+  const kidFormHtml = demoContext.elements.get("app").innerHTML;
+  assert.ok(kidFormHtml.includes("Nieuw kinderpotje"));
+  assert.ok(kidFormHtml.includes('<option value="kid" selected>'));
   demoContext.setPotFormVeld("naam", "Demo kind erin");
   demoContext.setPotFormVeld("doel", "2000");
   demoContext.setPotFormVeld("inleg", "40");
@@ -244,18 +251,84 @@ async function testClientManagement() {
   assert.strictEqual(currentDemo.settings[demoKid.inlegKey], 40);
   assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo kind erin"));
 
+  demoContext.setSavingsEdit("custom", demoPot.id, true);
+  const demoEditHtml = demoContext.elements.get("app").innerHTML;
+  assert.ok(demoEditHtml.includes(`id="naam-custom-${demoPot.id}"`));
+  assert.ok(demoEditHtml.includes(`id="einddatum-custom-${demoPot.id}"`));
+  assert.ok(demoEditHtml.includes(`onclick="verwijderPot('${demoPot.id}')"`));
+  demoContext.setSavingsOption("custom", demoPot.id, "naam", "Demo vakantie aangepast");
+  demoContext.setSavingsOption("custom", demoPot.id, "kleur", "#FF5500");
+  demoContext.setSavingsOption("custom", demoPot.id, "rente", 2.5);
+  demoContext.setSavingsEndDate("custom", demoPot.id, "2032-09");
+  demoContext.setSavingsAmount("custom", demoPot.id, "doel", 1500);
+  demoContext.setSavingsAmount("custom", demoPot.id, "inleg", 80);
+  currentDemo = demoContext.api.getDemoState();
+  const editedDemoPot = currentDemo.family.pots.find(item => item.id === demoPot.id);
+  assert.strictEqual(editedDemoPot.naam, "Demo vakantie aangepast");
+  assert.strictEqual(editedDemoPot.kleur, "#FF5500");
+  assert.strictEqual(editedDemoPot.rente, 2.5);
+  assert.strictEqual(editedDemoPot.eindJaar, 2032);
+  assert.strictEqual(editedDemoPot.eindMaand, 9);
+  assert.strictEqual(editedDemoPot.doel, 1500);
+  assert.strictEqual(editedDemoPot.inleg, 80);
+  assert.strictEqual(currentDemo.settings[editedDemoPot.doelKey], 1500);
+  assert.strictEqual(currentDemo.settings[editedDemoPot.inlegKey], 80);
+  assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo vakantie aangepast"));
+
+  const originalKidId = demoContext.api.getKids()[0].id;
+  demoContext.setSavingsOption("kid", originalKidId, "naam", "Demo kind aangepast");
+  currentDemo = demoContext.api.getDemoState();
+  assert.strictEqual(currentDemo.family.kids.find(item => item.id === originalKidId).naam, "Demo kind aangepast");
+  let demoConfirmation = "";
+  demoContext.confirm = message => { demoConfirmation = message; return true; };
+  await demoContext.verwijderKid(originalKidId);
+  assert.ok(demoConfirmation.includes("tijdelijke demo"));
+  currentDemo = demoContext.api.getDemoState();
+  assert.ok(!currentDemo.family.kids.some(item => item.id === originalKidId), "demo-kinderpotje is verwijderd");
+  assert.ok(currentDemo.family.kids.some(item => item.id === demoKid.id), "andere demopotjes blijven behouden");
+
   assert.strictEqual(JSON.stringify(demoContext.api.getState()), realStateBefore, "echte state blijft ongewijzigd");
   assert.strictEqual(demoContext.storage.get("financiele-hub-v7"), localStorageBefore, "demo-wijzigingen worden niet lokaal opgeslagen");
-  assert.strictEqual(demoContext.fetchCalls.filter(([route]) => ["/api/state", "/api/pots", "/api/kids"].includes(route)).length, 0, "demo-wijzigingen worden niet naar de state- of pot-API gestuurd");
+  assert.strictEqual(demoDataRequests().length, 0, "demo-wijzigingen worden niet naar de state- of pot-API gestuurd");
   assert.strictEqual(demoConfig.demo.family.pots.length, 1, "geconfigureerde demo-data blijft ongewijzigd");
   assert.strictEqual(demoConfig.demo.family.kids.length, 1);
+  assert.strictEqual(demoConfig.demo.family.kids[0].naam, legacyKid.naam);
 
   demoContext.toggleDemo();
   demoContext.toggleDemo();
   currentDemo = demoContext.api.getDemoState();
   assert.ok(!currentDemo.family.pots.some(item => item.id === demoPot.id), "opnieuw demo starten reset tijdelijke potjes");
   assert.ok(!currentDemo.family.kids.some(item => item.id === demoKid.id), "opnieuw demo starten reset tijdelijke kinderpotjes");
-  assert.strictEqual(demoContext.fetchCalls.filter(([route]) => ["/api/state", "/api/pots", "/api/kids"].includes(route)).length, 0);
+  assert.strictEqual(currentDemo.family.kids.find(item => item.id === originalKidId).naam, legacyKid.naam, "opnieuw demo starten herstelt verwijderde demo-potjes");
+  assert.strictEqual(demoDataRequests().length, 0);
+
+  const secondKid = {key:"k2", naam:"Tweede kind", geboortejaar:2021, volwassen:2039, volwassenMaand:12, inlegKey:"inlegK2", doelKey:"doelK2", csvKey:"k2"};
+  const groupedEntries = entries.map((entry, index) => ({...entry, k2:index === 0 ? 25 : 50}));
+  const groupedContext = makeContext({...config,
+    kids:[legacyKid, secondKid],
+    settings:{...settings, doelK2:900, inlegK2:30},
+    entries:groupedEntries,
+  });
+  const groupedLatest = groupedContext.api.getState().entries[1];
+  const groupedSettings = groupedContext.api.getState().settings;
+  const groupedKids = groupedContext.api.getKids();
+  assert.strictEqual(groupedKids.length, 2);
+  assert.strictEqual(groupedContext.api.kidsTotal(groupedLatest), Number(groupedLatest.k1) + Number(groupedLatest.k2));
+  const groupedProjection = groupedContext.api.potVooruit(groupedLatest, groupedSettings);
+  assert.strictEqual(groupedProjection[0].kids, Number(groupedLatest.k1) + Number(groupedLatest.k2));
+  const expectedNextKids = groupedKids.reduce((sum, kid) => sum + groupedContext.api.nextSavingsAmount(
+    Number(groupedLatest[kid.key]) || 0, kid, groupedSettings, groupedContext.api.monthIndex(2025, 3), true,
+  ), 0);
+  assert.strictEqual(groupedProjection[1].kids, expectedNextKids, "projectie telt meerdere kinderpotjes bij elkaar op");
+  groupedContext.setTab("projectie");
+  const groupedProjectionHtml = groupedContext.elements.get("app").innerHTML;
+  assert.ok(groupedProjectionHtml.includes("Kinderpotjes"));
+  assert.ok(!groupedProjectionHtml.includes("Tweede kind"), "projectie toont geen afzonderlijke kinderpotjesreeks");
+  groupedContext.setTab("historie");
+  const groupedHistoryHtml = groupedContext.elements.get("app").innerHTML;
+  assert.ok(groupedHistoryHtml.includes("Kinderpotjes"));
+  assert.ok(!groupedHistoryHtml.includes("Tweede kind"), "historie toont geen afzonderlijke kinderpotjesreeks");
+  assert.ok(!groupedHistoryHtml.includes("Noor &lt;b&gt;"), "historie groepeert ook legacy-kinderpotjes");
 }
 
 function request(port, route, method = "GET", payload) {

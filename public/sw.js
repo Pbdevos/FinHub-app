@@ -1,5 +1,5 @@
 // Service worker: de app werkt volledig offline + toont push-notificaties.
-const CACHE = "finhub-v50";
+const CACHE = "finhub-v51";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./runtime-config.js"];
 
 self.addEventListener("install", (e) => {

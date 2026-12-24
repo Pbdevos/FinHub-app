@@ -79,9 +79,11 @@ async function testClient() {
   const overview = context.elements.get("app").innerHTML;
   assert.ok(overview.includes("Vakantie &lt;b&gt;"));
   assert.ok(!overview.includes("Vakantie <b>"));
-  assert.ok(overview.includes("+ voeg spaarpot toe"));
+  assert.ok(overview.includes("+ voeg spaarpotje toe"));
+  assert.ok(!overview.includes("+ voeg kinderpotje toe"));
   const formContext = makeContext(config);
   formContext.togglePotForm();
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-type"'));
   assert.ok(formContext.elements.get("app").innerHTML.includes("Vast geld-einddoel"));
   assert.ok(formContext.elements.get("app").innerHTML.includes("Einddatum"));
   assert.ok(formContext.elements.get("app").innerHTML.includes("Jaarrente (%) — per potje"));
