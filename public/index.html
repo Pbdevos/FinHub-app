@@ -311,6 +311,7 @@ const PEOPLE = CONFIG.people || [];
 const DEMO = CONFIG.demo || null;
 const UI = { ...(CONFIG.presentation || {}) };
 const DEFAULT_SETTINGS = {
+  pensioenJaarkosten: 40000,
   inzichtLeeftijd: 0,
   inzichtMediaanVermogen: 0,
   inzichtMediaanLiquide: 0,
@@ -514,6 +515,11 @@ const peopleEntryKeys = (family = REAL_FAM) => family.people.map((person) => per
 const kidKeys = (family = REAL_FAM) => kidsFor(family).map((kid) => kid.key);
 const potKeys = (family = REAL_FAM) => potsFor(family).map((pot) => pot.entryKey);
 const potForecastKey = pot => `${pot.key}Fc`;
+const pensioenGeboortejaarKey = person => `pensioenGeboortejaar_${cleanKey(person.key)}`;
+for(const person of PEOPLE){
+  const key = pensioenGeboortejaarKey(person);
+  if(!Number(DEFAULT_SETTINGS[key])) DEFAULT_SETTINGS[key] = new Date().getFullYear() - 40;
+}
 function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = true){
   const current = Math.max(0, Number(balance) || 0);
   const end = savingsEndIndex(item);
@@ -968,6 +974,24 @@ function potVooruit(start, settings, family = REAL_FAM){
   return out;
 }
 
+function pensioenLeeftijden(projection, settings, family = REAL_FAM){
+  const kapitaalDoel = amount(settings.pensioenJaarkosten) * 25;
+  const match = projection.find(row => num(row, "forecast") >= kapitaalDoel);
+  const laatste = projection[projection.length - 1];
+  const personen = (family.people || PEOPLE).map(person => {
+    const huidigJaar = new Date().getFullYear();
+    const geboortejaar = Math.min(huidigJaar, Math.max(1900, Math.round(Number(settings[pensioenGeboortejaarKey(person)]) || huidigJaar - 40)));
+    return {
+      person, geboortejaar,
+      leeftijd:match ? Math.max(0, match.jaar - geboortejaar) : null,
+      jaar:match?.jaar ?? null,
+      maand:match?.maand ?? null,
+      laterThan:!match && laatste ? Math.max(0, laatste.jaar - geboortejaar) : null,
+    };
+  });
+  return {kapitaalDoel, personen, horizon:laatste?.label || ""};
+}
+
 function csvHeader(family = REAL_FAM){
   return ["jaar", "maand", ...(family.people || PEOPLE).map((person) => person.csvKey), "spaar", "bux", "ing",
     ...kidsFor(family).map((kid) => kid.csvKey), ...potsFor(family).map((pot) => pot.csvKey)].join(";");
@@ -1146,6 +1170,7 @@ function nieuweDemoState(){
 let dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
+let pensioenEdit = false;
 let savingsEdit = {};
 let savingsManage = {};
 let savingsInfo = {};
@@ -1595,6 +1620,7 @@ function render(){
   const bufferNu = latest ? bufferTotal(latest, FAM) : 0;
   const bufferPct = ratio(bufferNu, bufferDoel);
   const laatstePunt = projection[projection.length-1] || null;
+  const pensioen = pensioenLeeftijden(projection, s, FAM);
   const verwacht65 = laatstePunt ? laatstePunt.forecast : 0;
   const bufferVol = bufferDoel > 0 && latest && projection.length
     ? projection.find(p=>p.bufferFc>=bufferDoel && p.jaar*12+p.maand>latest.jaar*12+latest.maand) : null;
@@ -2094,6 +2120,37 @@ function render(){
   ];
   const stortingSummary = s.stortingSim === true && num(s, "stortingSpaarKeren") * num(s, "stortingSpaarBedrag") > 0
     ? ` · incl. gesimuleerde spaarinleg (${num(s, "stortingSpaarKeren")}× ${eur(num(s, "stortingSpaarBedrag"))} per jaar)` : "";
+  const pensioenKaarten = pensioen.personen.map(result => {
+    const {person} = result;
+    const waarde = result.leeftijd !== null ? `${result.leeftijd} jaar`
+      : result.laterThan !== null ? `&gt; ${result.laterThan} jaar` : "—";
+    const details = result.leeftijd !== null
+      ? latest && result.jaar === latest.jaar && result.maand === latest.maand
+        ? "Nu al haalbaar volgens deze aanname."
+        : `Verwacht in ${MAANDEN[result.maand - 1]} ${result.jaar}.`
+      : result.laterThan !== null ? `Niet bereikt t/m ${pensioen.horizon}.` : "Leg een maand vast voor een prognose.";
+    return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.8rem;background:var(--slate-50)">
+      <div class="muted">${esc(person.naam)}</div>
+      <div data-pensioen-leeftijd="${esc(cleanKey(person.key))}" style="font-size:2.75rem;font-weight:750;line-height:1.15;margin:.35rem 0;color:var(--emerald)">${waarde}</div>
+      <div class="muted" style="font-size:.75rem">${esc(details)}</div>
+    </div>`;
+  }).join("");
+  const vervroegdPensioen = `
+    <div class="card" style="margin:.5rem 0">
+      <div class="flexrow" style="justify-content:space-between;align-items:flex-start;gap:.75rem;flex-wrap:wrap">
+        <div><h3 style="margin:0">Vervroegd pensioen</h3><div class="muted" style="font-size:.75rem">Een indicatie voor jullie allebei</div></div>
+        <button class="btn outline" onclick="setPensioenEdit(${!pensioenEdit})" aria-expanded="${pensioenEdit}" aria-label="Pensioenaannames aanpassen">${pensioenEdit?"Gereed":"Aanpassen"}</button>
+      </div>
+      <div class="grid g2" style="margin-top:.8rem">${pensioenKaarten}</div>
+      <p class="muted" style="margin:.8rem 0 0">Gezamenlijke jaarkosten: <b>${eur(amount(s.pensioenJaarkosten))}</b> · benodigd vermogen: <b>${eur(pensioen.kapitaalDoel)}</b> · 25× jaarkosten volgens de 4%-regel.</p>
+      ${pensioenEdit ? `<div class="grid g2" style="margin-top:.8rem;border-top:1px solid var(--slate-200);padding-top:.8rem">
+        <div><label for="pensioen-jaarkosten">Gezamenlijke jaarkosten</label>
+          <input id="pensioen-jaarkosten" type="number" min="0" step="500" value="${amount(s.pensioenJaarkosten)}" onchange="setSettings({pensioenJaarkosten:Math.max(0,Number(this.value)||0)})"></div>
+        ${pensioen.personen.map(({person, geboortejaar}) => `<div><label for="pensioen-geboortejaar-${esc(cleanKey(person.key))}">Geboortejaar ${esc(person.naam)}</label>
+          <input id="pensioen-geboortejaar-${esc(cleanKey(person.key))}" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" onchange="setPensioenGeboortejaar('${pensioenGeboortejaarKey(person)}',Number(this.value))"></div>`).join("")}
+      </div>` : ""}
+      <p class="muted" style="font-size:.72rem;margin:.8rem 0 0">De 4%-regel is een richtwaarde, geen garantie. Belasting, AOW en latere pensioeninkomsten zijn niet meegerekend.</p>
+    </div>`;
 
   const projectie = `
     <div class="card" style="margin-bottom:.5rem">
@@ -2107,6 +2164,8 @@ function render(){
       ${chart(projFiltered, projSeries.filter(x => series[x.seriesKey]), { height:520, id:"proj" })}
       <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>
     </div>
+
+    ${vervroegdPensioen}
 
     <div class="card stat"><div class="muted">Verwacht tijdens pensioen (${s.pensioenJaar})</div><div class="big" style="color:var(--emerald)">${eur(verwacht65)}</div><div class="muted">bij ${s.rendement}% reëel rendement${s.opnameSim!==false&&((s.opnameSpaarKeren*s.opnameSpaarBedrag)+(s.opnameBufferKeren*s.opnameBufferBedrag))>0?` · incl. gesimuleerde opnames (${[s.opnameBufferKeren?`${s.opnameBufferKeren}× ${eur(s.opnameBufferBedrag)} uit de buffer`:"",s.opnameSpaarKeren?`${s.opnameSpaarKeren}× ${eur(s.opnameSpaarBedrag)} uit spaar`:""].filter(Boolean).join(" + ")})`:""}${stortingSummary}</div></div>
 
@@ -2560,6 +2619,12 @@ function setOpnameOpen(v){ opnameOpen = v; if(!v) opnameEdit = false; render(); 
 function setOpnameEdit(v){ opnameEdit = v; render(); }
 function setStortingOpen(v){ stortingOpen = v; if(!v) stortingEdit = false; render(); }
 function setStortingEdit(v){ stortingEdit = v; render(); }
+function setPensioenEdit(v){ pensioenEdit = v; render(); }
+function setPensioenGeboortejaar(key, value){
+  const huidigJaar = new Date().getFullYear();
+  const geboortejaar = Math.min(huidigJaar, Math.max(1900, Math.round(Number(value) || huidigJaar - 40)));
+  setSettings({[key]:geboortejaar});
+}
 
 /* ==================== Push-notificaties ==================== */
 const PUSH = { status: "laden", publicKey: null, abonnees: null };
