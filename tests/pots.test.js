@@ -124,6 +124,16 @@ async function testClient() {
   assert.strictEqual(datedNoGoalProjection[2][forecastKey], 0, "op de einddatum wordt een pot zonder doel opgenomen");
   assert.strictEqual(datedNoGoalProjection[3][forecastKey], 0, "na de einddatum blijft de pot leeg");
   assert.strictEqual(datedNoGoalProjection[2].potsFc, 0);
+  const datedGoalContext = makeContext({...config,
+    pots:[{...customPot, doel:1000, inleg:25, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:0}],
+    settings:{...settings, [doelKey]:1000, [inlegKey]:25},
+  });
+  const datedGoalProjection = datedGoalContext.api.potVooruit(entries[1], datedGoalContext.api.getState().settings);
+  assert.strictEqual(datedGoalProjection[1][forecastKey], 125, "voor de einddatum loopt een pot met doel nog op");
+  assert.strictEqual(datedGoalProjection[2][forecastKey], 0, "op de einddatum wordt ook een pot met een niet gehaald doel opgenomen");
+  assert.strictEqual(datedGoalProjection[3][forecastKey], 0, "na opname op de einddatum volgt geen nieuwe inleg");
+  assert.strictEqual(datedGoalProjection[4][forecastKey], 0, "het potje blijft ook later leeg");
+  assert.strictEqual(datedGoalProjection[2].potsFc, 0);
   const csv = context.api.toCsv(entries);
   assert.ok(csv.startsWith(`jaar;maand;bufferA;bufferB;spaar;bux;ing;${key}`));
   const parsed = context.api.parseCsv(csv);
