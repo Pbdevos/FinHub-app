@@ -915,6 +915,7 @@ function potVooruit(start, settings, family = REAL_FAM){
   let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
       belegd = num(start, "bux") + num(start, "ing");
   const kidAmounts = kidsFor(family).map((kid) => num(start, kid.key));
+  const kidOpgenomen = kidAmounts.map(() => false);
   const customPots = potsFor(family);
   const potAmounts = customPots.map((pot) => num(start, pot.entryKey));
   const potOpgenomen = customPots.map(() => false);
@@ -935,6 +936,12 @@ function potVooruit(start, settings, family = REAL_FAM){
       if(buffer < bufferDoel){ buffer = Math.min(bufferDoel, buffer + inlegTotaal); }
       else{ spaar = spaar + inlegTotaal; }
       kidsFor(family).forEach((kid, index) => {
+        const end = savingsEndIndex(kid);
+        if(kidOpgenomen[index] || (end !== null && t >= end)){
+          kidAmounts[index] = 0;
+          kidOpgenomen[index] = true;
+          return;
+        }
         kidAmounts[index] = nextSavingsAmount(kidAmounts[index], kid, settings, t, true);
       });
       customPots.forEach((pot, index) => {
@@ -1949,7 +1956,7 @@ function render(){
           <button class="toggle ${potForm.liquide?"on":""}" onclick="setPotFormOptie('liquide',${!potForm.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${potForm.liquide}"><span></span></button>
         </div>
       </div>
-      <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel of op zijn einddatum eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en blijven doorlopen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
+      <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel of op zijn einddatum eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en worden op hun einddatum eenmalig opgenomen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
         <span class="muted" style="font-size:.8rem;font-weight:600">Kleur</span>
         <div class="pillrow" style="margin-top:.35rem;align-items:center">
@@ -2270,7 +2277,7 @@ function render(){
           </div>` : ""}
         </div>
       </div>
-      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Zodra een algemeen spaarpotje zijn geld-doel of einddatum bereikt, wordt het saldo in die maand opgenomen en stopt de inleg. Kinderpotjes blijven doorlopen. Pensioen en AOW zitten hier niet in.</p>
+      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Zodra een algemeen spaarpotje zijn geld-doel of einddatum bereikt, wordt het saldo in die maand opgenomen en stopt de inleg. Kinderpotjes worden op hun einddatum opgenomen en blijven daarna leeg. Pensioen en AOW zitten hier niet in.</p>
     </div>`;
 
   const POTJES = [
