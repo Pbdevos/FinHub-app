@@ -598,7 +598,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.7.2";
+const IDENTITY_KEY = "financiele-hub-identity";
+const APP_VERSION = "v1.7.3";
 const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 function normRelease(r){
@@ -1187,11 +1188,23 @@ let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
 let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
+function huidigeGebruikerKey(){
+  if(PEOPLE.length <= 1) return PEOPLE[0]?.key || "";
+  try{
+    const saved = localStorage.getItem(IDENTITY_KEY);
+    if(saved && PEOPLE.some(p => p.key === saved)) return saved;
+  }catch(e){/* opslag niet beschikbaar */}
+  return PEOPLE[0]?.key || "";
+}
 function huidigeGebruikerNaam(settings){
-  const key = settings?.currentPersonKey || PEOPLE[0]?.key;
-  const person = PEOPLE.find(p => p.key === key) || PEOPLE[0];
+  const person = PEOPLE.find(p => p.key === huidigeGebruikerKey()) || PEOPLE[0];
   return person ? personNaam(person, settings) : "";
 }
+function setIdentity(key){
+  try{ localStorage.setItem(IDENTITY_KEY, key); }catch(e){/* opslag niet beschikbaar */}
+  render();
+}
+function toggleKleurPicker(key){ kleurPickerOpen = kleurPickerOpen === key ? null : key; render(); }
 let commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 function nieuweDemoState(){
@@ -1215,7 +1228,8 @@ function nieuwPotForm(type = "custom"){
   return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid};
 }
 let potForm = nieuwPotForm();
-let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
+let updateMeer = 3; // aantal zichtbare update-rijen (start 3, +10 per klik)
+let kleurPickerOpen = null; // person.key waarvan de kleurkiezer open is
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
 
@@ -2537,48 +2551,49 @@ function render(){
         ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
           `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
       </div>
-      <button type="button" class="settings-gear ${settingsOpen?"active":""}" onclick="toggleSettings()" aria-expanded="${settingsOpen}" aria-label="Instellingen" title="Instellingen">⚙</button>
+      <button type="button" class="settings-gear ${tab==="instellingen"?"active":""}" onclick="setTab(tab==="instellingen"?"overzicht":"instellingen")" aria-label="Instellingen" title="Instellingen">⚙</button>
     </div>
-    ${settingsOpen?`
+    ${tab==="instellingen"?`
     <div class="card settings-panel">
-      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h3>Instellingen</h3>
-      </div>
-      <div class="space" style="margin-top:.7rem">
+      <div class="space">
+
+        ${PEOPLE.length > 1 ? `<div>
+          <div style="font-size:.85rem;font-weight:600;margin-bottom:.4rem">Dit apparaat</div>
+          <div class="flexrow" style="gap:.35rem;flex-wrap:wrap">
+            ${FAM.people.map(person => {
+              const nm = personNaam(person, s);
+              const active = huidigeGebruikerKey() === person.key;
+              return `<button type="button" class="pill ${active?"active":""}" onclick="setIdentity('${esc(cleanKey(person.key))}')" style="display:inline-flex;align-items:center;gap:.35rem">
+                <span class="avatar" style="background:${personKleur(person, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`;
+            }).join("")}
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">` : ""}
 
         <div>
-          <div style="font-size:.85rem;font-weight:600">Persoonlijke gegevens</div>
-          <p class="muted" style="font-size:.75rem;margin:.25rem 0 .55rem">Naam, profielfkleur en geboortejaar worden overal in de app gebruikt. Met <b>Dit ben ik</b> geef je aan welke persoon jij bent — dat wordt gebruikt bij opmerkingen en wijzigingen.</p>
-          ${FAM.people.map((person, idx) => {
+          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Personen</div>
+          ${FAM.people.map((person) => {
             const naam = personNaam(person, s);
             const kleur = personKleur(person, s);
             const gebKey = pensioenGeboortejaarKey(person);
             const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
-            const isCurrentUser = (s.currentPersonKey || PEOPLE[0]?.key) === person.key;
-            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.7rem;margin-bottom:.5rem;${isCurrentUser ? 'border-color:var(--emerald);box-shadow:0 0 0 1px var(--emerald)' : ''}">
-              <div class="flexrow" style="gap:.55rem;align-items:center;margin-bottom:.55rem">
-                <span class="avatar" style="background:${kleur};width:1.6rem;height:1.6rem;font-size:.7rem">${esc(naam[0] || "?")}</span>
-                <b style="font-size:.85rem">Persoon ${idx + 1}</b>
-                <button type="button" class="pill ${isCurrentUser ? 'active' : ''}" onclick="setSettings({currentPersonKey:'${esc(cleanKey(person.key))}'})" style="margin-left:auto;font-size:.72rem;padding:.2rem .55rem">${isCurrentUser ? '✓ Dit ben ik' : 'Dit ben ik'}</button>
+            const pickerOpen = kleurPickerOpen === person.key;
+            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem;margin-bottom:.45rem">
+              <div class="flexrow" style="gap:.55rem;align-items:center">
+                <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen voor ${esc(naam)}" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex">
+                  <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem">${esc(naam[0] || "?")}</span>
+                </button>
+                <input type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="flex:1;min-width:0;font-weight:600">
+                <input type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:5.5rem;flex:none;text-align:center">
               </div>
-              <div class="grid g2" style="gap:.55rem">
-                <div><label for="pn-${esc(cleanKey(person.key))}">Naam</label>
-                  <input id="pn-${esc(cleanKey(person.key))}" type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})"></div>
-                <div><label for="pg-${esc(cleanKey(person.key))}">Geboortejaar</label>
-                  <input id="pg-${esc(cleanKey(person.key))}" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})"></div>
-              </div>
-              <div style="margin-top:.55rem">
-                <label>Profielkleur</label>
-                <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.3rem">
-                  ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'})" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
-                </div>
-              </div>
+              ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
+                ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+              </div>` : ""}
             </div>`;
           }).join("")}
         </div>
 
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Weergave</div>
           <div class="flexrow" style="justify-content:space-between">
             <span style="font-size:.85rem">Donkere modus</span>
             <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
@@ -2587,26 +2602,34 @@ function render(){
             <span style="font-size:.85rem">Kerstmodus</span>
             <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
           </div>
-          <div class="muted" style="font-size:.75rem;margin-top:.2rem">Sterren, gekleurde sneeuw en een feestelijk thema op dit toestel.</div>
-        </div>
-
-        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Data</div>
-          <div class="flexrow" style="justify-content:space-between">
+          <div class="flexrow" style="justify-content:space-between;margin-top:.4rem">
             <span style="font-size:.85rem">Demo-modus</span>
             <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
           </div>
           ${demoMode?`<div class="demo" style="margin-top:.4rem">⚠ Demo-modus is actief: alle bedragen zijn verzonnen en wijzigingen worden niet opgeslagen.</div>`:""}
-          <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.55rem">
-            <span style="font-size:.85rem">CSV import/export</span>
-            <div class="flexrow" style="gap:.4rem;flex-wrap:wrap">
-              <button class="btn outline" onclick="exportCsv()">Exporteren</button>
-              <button class="btn outline" onclick="toggleCsv()">${csvOpen?"Sluiten":"Importeren"}</button>
+        </div>
+
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;align-items:center">
+            <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
+            <button class="toggle ${PUSH.status==="aan"?"on":""}" onclick="togglePush()" aria-label="Push-notificaties aan/uit"><span></span></button>
+          </div>
+          ${PUSH.status==="aan"?`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
+            <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="verstuurTestPush()">🔔 Testmelding</button>
+          </div>`:""}
+          ${pushMsg?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${pushMsg}</div>`:""}
+        </div>
+
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;align-items:center">
+            <span style="font-size:.85rem;font-weight:600">CSV</span>
+            <div class="flexrow" style="gap:.4rem">
+              <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="exportCsv()">Export</button>
+              <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="toggleCsv()">${csvOpen?"Sluit":"Import"}</button>
             </div>
           </div>
           ${csvOpen ? `
           <div style="margin-top:.6rem">
-            <p class="muted" style="margin:.2rem 0 .4rem">Plak Excel-rijen: <code>${csvHeader()}</code></p>
             <textarea id="csvbox" placeholder="${csvHeader()}">${csvText}</textarea>
             <div class="flexrow" style="margin-top:.5rem">
               <button class="btn green" onclick="importCsv()">Importeren</button>
@@ -2615,43 +2638,14 @@ function render(){
           </div>` : ""}
         </div>
 
-        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div class="flexrow" style="justify-content:space-between">
-            <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
-            <button class="toggle ${PUSH.status==="aan"?"on":""}" onclick="togglePush()" aria-label="Push-notificaties aan/uit"><span></span></button>
-          </div>
-          <div class="muted" style="font-size:.75rem;margin-top:.2rem">${pushInfoTekst()}</div>
-          ${PUSH.status==="aan"?`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
-            <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="verstuurTestPush()">🔔 Testmelding</button>
-          </div>`:""}
-          ${pushMsg?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${pushMsg}</div>`:""}
-        </div>
-
-        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div style="font-size:.85rem;font-weight:600">Inzichten en vergelijking</div>
-          <p class="muted" style="font-size:.75rem;margin-top:.25rem">0 bij totaalvermogen en liquide tegoeden betekent de automatische CBS-richtlijn; bij beleggingen betekent 0 geen vergelijking.</p>
-          <div class="grid g2" style="margin-top:.55rem">
-            <div><label for="inzicht-leeftijd">Leeftijd hoofdkostwinner</label>
-              <input id="inzicht-leeftijd" type="number" min="0" max="120" step="1" value="${num(s,"inzichtLeeftijd")}" onchange="setSettings({inzichtLeeftijd:Math.max(0,Math.min(120,Number(this.value)||0))})"></div>
-            <div><label for="inzicht-label">Label vergelijking (optioneel)</label>
-              <input id="inzicht-label" type="text" maxlength="80" value="${esc(s.inzichtBenchmarkLabel || "")}" onchange="setSettings({inzichtBenchmarkLabel:this.value})" placeholder="Mediaan Nederland"></div>
-            <div><label for="inzicht-mediaan-vermogen">Mediaan totaalvermogen (0 = automatisch)</label>
-              <input id="inzicht-mediaan-vermogen" type="number" min="0" step="100" value="${num(s,"inzichtMediaanVermogen")}" onchange="setSettings({inzichtMediaanVermogen:Math.max(0,Number(this.value)||0)})"></div>
-            <div><label for="inzicht-mediaan-liquide">Mediaan liquide tegoeden (0 = automatisch)</label>
-              <input id="inzicht-mediaan-liquide" type="number" min="0" step="100" value="${num(s,"inzichtMediaanLiquide")}" onchange="setSettings({inzichtMediaanLiquide:Math.max(0,Number(this.value)||0)})"></div>
-            <div><label for="inzicht-mediaan-beleggingen">Mediaan beleggingen (optioneel)</label>
-              <input id="inzicht-mediaan-beleggingen" type="number" min="0" step="100" value="${num(s,"inzichtMediaanBeleggingen")}" onchange="setSettings({inzichtMediaanBeleggingen:Math.max(0,Number(this.value)||0)})"></div>
-          </div>
-        </div>
-
         <div class="flexrow" style="justify-content:space-between;border-top:1px solid var(--slate-200);padding-top:.7rem">
           <span class="muted" style="font-size:.75rem">Versie</span>
-          <span class="muted" style="font-size:.75rem" title="App-versie">${APP_VERSION} · ${BUILD}</span>
+          <span class="muted" style="font-size:.75rem">${APP_VERSION} · ${BUILD}</span>
         </div>
       </div>
     </div>`:""}
 
-    <div id="tab-${tab}">${tab==="overzicht"?overzicht:tab==="projectie"?projectie:tab==="historie"?historie:inleg}</div>
+    ${tab!=="instellingen"?`<div id="tab-${tab}">${tab==="overzicht"?overzicht:tab==="projectie"?projectie:tab==="historie"?historie:inleg}</div>`:""}
     ${tab==="overzicht"&&msg?`<div class="msg">${msg}</div>`:""}
     <div class="footer-version">Financiële Hub ${APP_VERSION} · ${BUILD}</div>
   `;
@@ -2665,7 +2659,7 @@ function render(){
 }
 
 /* ==================== Acties ==================== */
-function setTab(t){ tab = t; msg = ""; settingsOpen = false; render(); }
+function setTab(t){ tab = t; msg = ""; render(); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
 function toggleSeries(k){ series[k] = !series[k]; render(); }
@@ -2687,7 +2681,6 @@ function handleUpdatePaneelKeydown(event){
   }
 }
 function meerUpdates(){ updateMeer += 10; render(); }
-function toggleSettings(){ settingsOpen = !settingsOpen; render(); }
 function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
 function setOpnameOpen(v){ opnameOpen = v; if(!v) opnameEdit = false; render(); }
@@ -3032,11 +3025,11 @@ window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; wi
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
-window.saveDetail = saveDetail; window.plaatsComment = plaatsComment;
+window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.toggleKleurPicker = toggleKleurPicker;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
-window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleSettings = toggleSettings; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
+window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 </script>
 </body>
 </html>
