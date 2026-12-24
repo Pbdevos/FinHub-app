@@ -39,9 +39,29 @@ async function testClientManagement() {
   assert.ok(html.includes("Noor &lt;b&gt;"));
   assert.ok(html.includes("Vakantie &lt;i&gt;"));
   assert.ok(html.includes("Spaardoel"));
-  assert.ok(html.includes("Doel aanpassen"));
-  assert.ok(html.includes("Verwijderen"));
+  assert.ok(html.includes("Beheer"));
+  assert.ok(html.includes("toggleSavingsInfo"));
+  assert.ok(html.includes("◀"));
+  assert.ok(!html.includes('onclick="verwijderPot'));
+  assert.ok(!html.includes('onclick="verwijderKid'));
+  assert.ok(!html.includes('id="pot-info-'));
   assert.ok(html.includes("+ voeg kinderpotje toe"));
+
+  context.toggleSavingsManage("custom", customPot.id);
+  const manageHtml = context.elements.get("app").innerHTML;
+  assert.ok(manageHtml.includes("Doel aanpassen"));
+  assert.ok(manageHtml.includes('onclick="verwijderPot'));
+  assert.ok(manageHtml.includes("▼"));
+  context.toggleSavingsManage("custom", customPot.id);
+  assert.ok(!context.elements.get("app").innerHTML.includes('onclick="verwijderPot'));
+
+  context.toggleSavingsInfo("custom", customPot.id);
+  assert.ok(context.elements.get("app").innerHTML.includes('id="pot-info-custom-' + customPot.id + '"'));
+  assert.ok(context.elements.get("app").innerHTML.includes("Bij de huidige inleg"));
+  context.toggleSavingsInfo("kid", kid.id);
+  const kidInfoHtml = context.elements.get("app").innerHTML;
+  assert.ok(kidInfoHtml.includes("Verwacht saldo op 18 jaar"));
+  assert.ok(kidInfoHtml.includes("Benodigde maandinleg"));
 
   context.setSavingsEdit("kid", kid.id, true);
   assert.ok(context.elements.get("app").innerHTML.includes(`id="doel-kid-${kid.id}"`));

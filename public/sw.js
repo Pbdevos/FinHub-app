@@ -1,5 +1,5 @@
 // Service worker: de app werkt volledig offline + toont push-notificaties.
-const CACHE = "finhub-v46";
+const CACHE = "finhub-v47";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./runtime-config.js"];
 
 self.addEventListener("install", (e) => {
@@ -69,27 +69,21 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-// Push-notificaties (Web Push, VAPID)
-// Push zonder versleutelde inhoud: de meldingstekst wordt door de service
-// worker van de thuisserver opgehaald (werkt bewezen; omzeilt de verplichte
-// versleuteling van push-inhoud volledig).
 self.addEventListener("push", (e) => {
   e.waitUntil((async () => {
     let d = {};
     if (e.data) {
-      try { d = e.data.json(); } catch (err) { d = {}; }
-    } else {
-      try {
-        const res = await fetch("/api/laatste-melding", { headers: { "Cache-Control": "no-store" } });
-        if (res.ok) d = await res.json();
-      } catch (err) { d = {}; }
+      try { d = e.data.json(); } catch (err) {
+        try { d = { body: e.data.text() }; } catch (error) { d = {}; }
+      }
     }
+    if (!d || typeof d !== "object") d = {};
     await self.registration.showNotification(d.titel || "Financiële Hub", {
       body: d.body || "Tik om de Financiële Hub te openen.",
       icon: "./icon-192.png",
       badge: "./icon-192.png",
-      tag: d.tag || "finhub",
-      data: { url: d.url || "./" },
+      tag: d.tag || d.id || "finhub",
+      data: { url: d.url || "./", id: d.id || null },
     });
   })());
 });
