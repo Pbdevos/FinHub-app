@@ -49,7 +49,7 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), false);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), false);
 assert.strictEqual(context.api.getReleaseEvents().length, 0);
 assert.ok(context.elements.get("app").innerHTML.includes("v1.7.1"));
-assert.ok(context.elements.get("app").innerHTML.includes("b46"));
+assert.ok(context.elements.get("app").innerHTML.includes("b47"));
 context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
@@ -111,8 +111,8 @@ assert.ok(inlegHtml.includes("rgba(42,154,240,0.07)"));
 assert.ok(inlegHtml.includes("background:#EC4899"));
 assert.ok(inlegHtml.includes("ING (belegd)"));
 assert.ok(!inlegHtml.includes("#9734B5"));
-assert.ok(context.api.collapseIcon(false).includes("▸"));
-assert.ok(context.api.collapseIcon(true).includes("▾"));
+assert.ok(context.api.collapseIcon(false).includes("◀"));
+assert.ok(context.api.collapseIcon(true).includes("▼"));
 context.setTab("historie");
 const historyHtml = context.elements.get("app").innerHTML;
 assert.ok(historyHtml.includes("history-month"));
@@ -206,6 +206,35 @@ assert.strictEqual(restoredEmpty.api.getState().entries.length, 0);
 assert.strictEqual(restoredEmpty.api.getState().settings.bufferDoel, 123);
 assert.strictEqual(restoredEmpty.api.getState().settingsUpdatedAt, 7);
 
+async function testReleasePush() {
+  const releasePushContext = makeContext(config, {
+    "finhub-releases": JSON.stringify([{versie:"v1.7", tijd:2, tekst:"🚀 Financiële Hub v1.7 uitgebracht"}]),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  releasePushContext.navigator.onLine = true;
+  releasePushContext.window.__mijlpalenLaatsteMaand = null;
+  let attempts = 0;
+  const requests = [];
+  releasePushContext.fetch = async (route, options = {}) => {
+    attempts++;
+    requests.push({route, options});
+    return {ok:attempts > 1, json:async () => ({})};
+  };
+  releasePushContext.api.setPushStatus("aan");
+  await releasePushContext.api.pushNieuweMijlpalen();
+  assert.strictEqual(attempts, 1);
+  assert.strictEqual(releasePushContext.storage.get("finhub-pushed"), undefined);
+  releasePushContext.api.setPushStatus("aan");
+  await releasePushContext.api.pushNieuweMijlpalen();
+  assert.strictEqual(attempts, 2);
+  const payload = JSON.parse(requests[0].options.body);
+  assert.strictEqual(payload.id, "release:v1.7");
+  assert.strictEqual(payload.priority, "high");
+  assert.strictEqual(payload.urgency, "high");
+  assert.strictEqual(payload.ttl, 300);
+  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7"));
+}
+
 function request(port, route) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: "127.0.0.1", port, path: route, method: "GET" }, (res) => {
@@ -237,7 +266,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b46");
+    assert.strictEqual(JSON.parse(health.body).build, "b47");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));
@@ -262,7 +291,7 @@ async function testServer() {
   }
 }
 
-testServer().then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
+testReleasePush().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

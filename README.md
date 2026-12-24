@@ -8,14 +8,15 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
 - **Eigen spaarpotten** — naam, spaardoel, maandelijkse inleg en een automatische of zelfgekozen kleur; de automatische inleg stopt op het doel en ook offline aanmaken synchroniseert later
-- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met zichtbaar en aanpasbaar spaardoel, toevoegen en verwijderen na bevestiging
+- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met zichtbaar en aanpasbaar spaardoel, toevoegen en verwijderen na bevestiging; beheer staat standaard ingeklapt
+- **Potinformaties** — per pot een uitklapbare doeldatum; kinderpotjes tonen ook de prognose op 18 jaar en de benodigde maandinleg
 - **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag
 - **Mijlpalen** — doelen, records en groeireeksen; release-mijlpalen alleen voor versies zoals 1.7 en 1.8
 - **Hypotheek** — annuïteit, aflossingsvoortgang en overwaarde
 - **Kinderpotjes** — prognose en benodigde maandinleg
-- **Push en offline** — Web Push, lokale opslag en synchronisatie bij herstel van de verbinding
+- **Push en offline** — versleutelde Web Push met deduplicatie per toestel, retries en prioritaire releases; lokale opslag en synchronisatie bij herstel van de verbinding
 - **Demo en back-ups** — afschermde demo-modus en dagelijkse statesnapshots
 - **Kerstmodus** — optionele sneeuw en decoratie op dit toestel
 - **Privéconfiguratie** — persoons- en financiële gegevens staan buiten Git
@@ -100,6 +101,7 @@ node tests/migrate-config.test.js
 node tests/updater.test.js
 node tests/pots.test.js
 node tests/management.test.js
+node tests/push.test.js
 ```
 
 De tests gebruiken fictieve gegevens, tijdelijke mappen, loopback en een nep-Dockercommando.

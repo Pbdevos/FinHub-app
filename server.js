@@ -13,7 +13,7 @@ const path = require("path");
 const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b46"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b47"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -416,7 +416,18 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       if (!body.titel) { res.writeHead(400); return res.end("titel verplicht"); }
-      const result = await push.sendToAll({ titel: body.titel, body: body.body || "", tag: body.tag || "finhub" }, body.force === true);
+      const result = await push.sendToAll({
+        id: body.id,
+        titel: body.titel,
+        body: body.body || "",
+        tag: body.tag || "finhub",
+        url: body.url || "./",
+        priority: body.priority,
+        urgency: body.urgency,
+        release: body.release,
+        type: body.type,
+        ttl: body.ttl,
+      }, body.force === true);
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(result));
     } catch (e) {
@@ -431,7 +442,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/api/push-status" && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ abonnees: push.aantalAbonnees() }));
+    return res.end(JSON.stringify({ abonnees: push.aantalAbonnees(), openstaandeRetries: push.openstaandeRetries() }));
   }
 
   if (url.pathname === "/api/health") {
