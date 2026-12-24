@@ -246,9 +246,9 @@ async function testClientManagement() {
   assert.ok(!demoHtml.includes("+ voeg kinderpotje toe"));
   assert.ok(demoHtml.includes("worden niet opgeslagen of gesynchroniseerd"));
   assert.ok(demoHtml.includes("toggleSavingsManage"), "demopotjes hebben beheer");
-  demoContext.toggleSettings();
+  demoContext.setTab("instellingen");
   assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo-modus is actief"));
-  demoContext.toggleSettings();
+  demoContext.setTab("overzicht");
 
   demoContext.togglePotForm("custom");
   assert.ok(demoContext.elements.get("app").innerHTML.includes('id="nieuw-pot-naam"'));
