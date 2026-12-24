@@ -598,6 +598,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
+const COMMENT_DOOR_KEY = "financiele-hub-comment-door";
 const APP_VERSION = "v1.7.2";
 const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
@@ -1187,7 +1188,14 @@ let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
 let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
-let commentDoor = PEOPLE[0] ? personNaam(PEOPLE[0], state?.settings) : "", commentTekst = "";
+function laadCommentDoor(){
+  try{
+    const saved = localStorage.getItem(COMMENT_DOOR_KEY);
+    if(saved && PEOPLE.some(p => p.naam === saved || personNaam(p, state?.settings) === saved)) return saved;
+  }catch(e){/* opslag niet beschikbaar */}
+  return PEOPLE[0] ? personNaam(PEOPLE[0], state?.settings) : "";
+}
+let commentDoor = laadCommentDoor(), commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 function nieuweDemoState(){
   const copy = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
@@ -2868,7 +2876,11 @@ function saveDetail(){
   msg = `Wijzigingen in ${MAANDEN[e.maand-1]} ${e.jaar} opgeslagen.`;
   render();
 }
-function setCommentDoor(nm){ commentDoor = nm; render(); }
+function setCommentDoor(nm){
+  commentDoor = nm;
+  try{ localStorage.setItem(COMMENT_DOOR_KEY, nm); }catch(e){/* opslag niet beschikbaar */}
+  render();
+}
 function plaatsComment(){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
   const box = document.getElementById("commentbox");
