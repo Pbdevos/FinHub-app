@@ -517,6 +517,18 @@ const kidKeys = (family = REAL_FAM) => kidsFor(family).map((kid) => kid.key);
 const potKeys = (family = REAL_FAM) => potsFor(family).map((pot) => pot.entryKey);
 const potForecastKey = pot => `${pot.key}Fc`;
 const pensioenGeboortejaarKey = person => `pensioenGeboortejaar_${cleanKey(person.key)}`;
+const personNaamKey = person => `personNaam_${cleanKey(person.key)}`;
+const personKleurKey = person => `personKleur_${cleanKey(person.key)}`;
+const PERSON_KLEUREN = ["#2A9AF0", "#EC4899", "#3AA475", "#FA500F", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16"];
+const defaultPersonKleur = person => person.avatarClass === "person-a" ? "#2A9AF0" : person.avatarClass === "person-b" ? "#EC4899" : "#64748b";
+function personNaam(person, settings){
+  const custom = String(settings?.[personNaamKey(person)] || "").trim().slice(0, 60);
+  return custom || person.naam || "Persoon";
+}
+function personKleur(person, settings){
+  const custom = settings?.[personKleurKey(person)];
+  return isHexColor(custom) ? custom : defaultPersonKleur(person);
+}
 for(const person of PEOPLE){
   const key = pensioenGeboortejaarKey(person);
   if(!Number(DEFAULT_SETTINGS[key])) DEFAULT_SETTINGS[key] = 1990;
@@ -1175,7 +1187,7 @@ let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
 let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
-let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
+let commentDoor = PEOPLE[0] ? personNaam(PEOPLE[0], state?.settings) : "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 function nieuweDemoState(){
   const copy = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
@@ -1727,9 +1739,9 @@ function render(){
     return d.toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}) + " · " +
       d.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"});
   };
-  const avatarCls = naam => {
-    const person = FAM.people.find((candidate) => candidate.naam === naam);
-    return person ? person.avatarClass : "systeem";
+  const avatarKleur = naam => {
+    const person = FAM.people.find(p => p.naam === naam || personNaam(p, s) === naam);
+    return person ? personKleur(person, s) : "#64748b";
   };
   const avatarIni = naam => naam ? naam[0] : "A";
   const events = [];
@@ -1764,7 +1776,7 @@ function render(){
     const dag = new Date(feed[0].tijd).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"});
     const rijUpdate = f => `
       <div class="upd-rij">
-        <span class="avatar ${avatarCls(f.ev.door)}" style="width:1.1rem;height:1.1rem;font-size:.55rem">${avatarIni(f.ev.door)}</span>
+        <span class="avatar" style="background:${avatarKleur(f.ev.door)};width:1.1rem;height:1.1rem;font-size:.55rem">${avatarIni(f.ev.door)}</span>
         <span style="min-width:0"><b>${f.ev.door||"Auto-pilot"}</b> ${f.ev.soort==="opmerking"?"plaatste een opmerking bij":"paste de bedragen aan van"} <b>${f.ev.label}</b></span>
         <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${f.ev.datumStr}</span>
       </div>`;
@@ -2052,7 +2064,7 @@ function render(){
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
         </div>
         <div style="margin-top:.5rem">
-          ${FAM.people.map((person) => [person.naam, latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
+          ${FAM.people.map((person) => [personNaam(person, s), latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${p[0]}</b></span>
             <span>+${eur(p[2])}/m <b>${eur(p[1])}</b></span></div>`).join("")}
         </div>
@@ -2161,11 +2173,10 @@ function render(){
         <div class="muted" style="font-size:.75rem;margin-top:.35rem">${esc(pensioenDetails)}</div>
       </div>
       <p class="muted" style="margin:.8rem 0 0">Beleggingen in <b>${pensioen.pensioenJaar}</b>: <b>${pensioen.belegd !== null ? eur(pensioen.belegd) : "—"}</b> ÷ gezamenlijke jaarkosten <b>${eur(pensioen.jaarkosten)}</b>${pensioen.keerJaarkosten !== null ? ` = <b>${aantal(pensioen.keerJaarkosten)} jaar eerder</b>` : ""}.</p>
-      ${pensioenEdit ? `<div class="grid g2" style="margin-top:.8rem;border-top:1px solid var(--slate-200);padding-top:.8rem">
+      ${pensioenEdit ? `<div style="margin-top:.8rem;border-top:1px solid var(--slate-200);padding-top:.8rem">
         <div><label for="pensioen-jaarkosten">Gezamenlijke jaarkosten</label>
           <input id="pensioen-jaarkosten" type="number" min="0" step="500" value="${amount(s.pensioenJaarkosten)}" onchange="setSettings({pensioenJaarkosten:Math.max(0,Number(this.value)||0)})"></div>
-        ${pensioen.personen.map(({person, geboortejaar}) => `<div><label for="pensioen-geboortejaar-${esc(cleanKey(person.key))}">Geboortejaar ${esc(person.naam)}</label>
-          <input id="pensioen-geboortejaar-${esc(cleanKey(person.key))}" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" onchange="setPensioenGeboortejaar('${pensioenGeboortejaarKey(person)}',Number(this.value))"></div>`).join("")}
+        <p class="muted" style="font-size:.75rem;margin:.5rem 0 0">Geboortejaren aan te passen via Instellingen → Persoonlijke gegevens.</p>
       </div>` : ""}
       <p class="muted" style="font-size:.72rem;margin:.8rem 0 0">Eenvoudige indicatie: de beleggingstand in het pensioenjaar gedeeld door jaarkosten. Opbouw na eerder stoppen, rendement tijdens opname, belasting, AOW en pensioeninkomsten zijn niet meegerekend.</p>
     </div>`;
@@ -2282,8 +2293,8 @@ function render(){
 
   const POTJES = [
     ...FAM.people.map((person, index) => ({
-      key: person.entryKey, label: `Buffer ${person.naam}`,
-      kleur: index === 0 ? "#2A9AF0" : "#38BDF8", inlegKey: person.inlegKey,
+      key: person.entryKey, label: `Buffer ${personNaam(person, s)}`,
+      kleur: personKleur(person, s), inlegKey: person.inlegKey,
     })),
     { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
     { key:"bux",     label:"BUX (belegd)",     kleur:"#FA500F", inlegKey:"inlegBux" },
@@ -2416,8 +2427,8 @@ function render(){
             <div style="border:1px solid var(--slate-200);border-radius:.5rem;padding:.6rem .8rem;margin:.35rem 0">
               <div class="flexrow" style="justify-content:space-between">
                 <span class="flexrow" style="gap:.4rem">
-                  <span class="avatar ${avatarCls(c.door)}">${c.door?c.door[0]:"?"}</span>
-                  <b style="font-size:.8rem;color:${c.door===FAM.vrouw?"#0e7490":"var(--slate-700)"}">${c.door}</b>
+                  <span class="avatar" style="background:${avatarKleur(c.door)}">${c.door?c.door[0]:"?"}</span>
+                  <b style="font-size:.8rem;color:${FAM.people[1] && (c.door===FAM.people[1].naam || c.door===personNaam(FAM.people[1], s)) ?"#0e7490":"var(--slate-700)"}">${esc(c.door)}</b>
                 </span>
                 <span class="flexrow" style="gap:.6rem">
                   <span class="muted" style="font-size:.65rem">${c.tijdStr||""}</span>
@@ -2435,8 +2446,8 @@ function render(){
             ? `<p class="muted">In de demo-modus kun je geen opmerkingen plaatsen.</p>`
             : `<div style="margin-top:.6rem">
             <div class="flexrow" style="margin-bottom:.4rem">
-              ${FAM.people.map((person) => person.naam).map(nm=>`<button class="pill ${commentDoor===nm?"active":""}" onclick="setCommentDoor('${nm}')" style="display:inline-flex;align-items:center;gap:.35rem">
-                <span class="avatar ${avatarCls(nm)}" style="width:1.1rem;height:1.1rem;font-size:.55rem">${nm[0]}</span>${nm}</button>`).join("")}
+              ${FAM.people.map((person) => { const nm = personNaam(person, s); return `<button class="pill ${commentDoor===nm?"active":""}" onclick="setCommentDoor('${esc(nm)}')" style="display:inline-flex;align-items:center;gap:.35rem">
+                <span class="avatar" style="background:${personKleur(person, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`; }).join("")}
             </div>
             <textarea id="commentbox" placeholder="Schrijf een opmerking bij deze maand…" style="min-height:70px">${commentTekst}</textarea>
             <button class="btn" style="margin-top:.5rem" onclick="plaatsComment()">Plaatsen</button>
@@ -2528,26 +2539,58 @@ function render(){
         <h3>Instellingen</h3>
       </div>
       <div class="space" style="margin-top:.7rem">
-        <div class="flexrow" style="justify-content:space-between">
-          <span style="font-size:.85rem;font-weight:600">Versie</span>
-          <span class="muted" title="App-versie">${APP_VERSION} · ${BUILD}</span>
+
+        <div>
+          <div style="font-size:.85rem;font-weight:600">Persoonlijke gegevens</div>
+          <p class="muted" style="font-size:.75rem;margin:.25rem 0 .55rem">Naam, profielfkleur en geboortejaar worden overal in de app gebruikt.</p>
+          ${FAM.people.map((person, idx) => {
+            const naam = personNaam(person, s);
+            const kleur = personKleur(person, s);
+            const gebKey = pensioenGeboortejaarKey(person);
+            const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
+            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.7rem;margin-bottom:.5rem">
+              <div class="flexrow" style="gap:.55rem;align-items:center;margin-bottom:.55rem">
+                <span class="avatar" style="background:${kleur};width:1.6rem;height:1.6rem;font-size:.7rem">${esc(naam[0] || "?")}</span>
+                <b style="font-size:.85rem">Persoon ${idx + 1}</b>
+              </div>
+              <div class="grid g2" style="gap:.55rem">
+                <div><label for="pn-${esc(cleanKey(person.key))}">Naam</label>
+                  <input id="pn-${esc(cleanKey(person.key))}" type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})"></div>
+                <div><label for="pg-${esc(cleanKey(person.key))}">Geboortejaar</label>
+                  <input id="pg-${esc(cleanKey(person.key))}" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})"></div>
+              </div>
+              <div style="margin-top:.55rem">
+                <label>Profielkleur</label>
+                <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.3rem">
+                  ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'})" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+                </div>
+              </div>
+            </div>`;
+          }).join("")}
         </div>
-        <div class="flexrow" style="justify-content:space-between">
-          <span style="font-size:.85rem;font-weight:600">Donkere modus</span>
-          <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
-        </div>
-        <div class="flexrow" style="justify-content:space-between">
-          <span style="font-size:.85rem;font-weight:600">Demo-modus</span>
-          <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
-        </div>
-        <div class="flexrow" style="justify-content:space-between">
-          <span style="font-size:.85rem;font-weight:600">Kerstmodus</span>
-          <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
-        </div>
-        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sterren, gekleurde sneeuw en een feestelijk thema op dit toestel.</div>
+
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
-            <span style="font-size:.85rem;font-weight:600">CSV import/export</span>
+          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Weergave</div>
+          <div class="flexrow" style="justify-content:space-between">
+            <span style="font-size:.85rem">Donkere modus</span>
+            <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
+          </div>
+          <div class="flexrow" style="justify-content:space-between;margin-top:.4rem">
+            <span style="font-size:.85rem">Kerstmodus</span>
+            <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
+          </div>
+          <div class="muted" style="font-size:.75rem;margin-top:.2rem">Sterren, gekleurde sneeuw en een feestelijk thema op dit toestel.</div>
+        </div>
+
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Data</div>
+          <div class="flexrow" style="justify-content:space-between">
+            <span style="font-size:.85rem">Demo-modus</span>
+            <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
+          </div>
+          ${demoMode?`<div class="demo" style="margin-top:.4rem">⚠ Demo-modus is actief: alle bedragen zijn verzonnen en wijzigingen worden niet opgeslagen.</div>`:""}
+          <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.55rem">
+            <span style="font-size:.85rem">CSV import/export</span>
             <div class="flexrow" style="gap:.4rem;flex-wrap:wrap">
               <button class="btn outline" onclick="exportCsv()">Exporteren</button>
               <button class="btn outline" onclick="toggleCsv()">${csvOpen?"Sluiten":"Importeren"}</button>
@@ -2563,8 +2606,8 @@ function render(){
             ${msg?`<div class="msg" style="margin-top:.5rem">${msg}</div>`:""}
           </div>` : ""}
         </div>
-        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt potjes toevoegen, aanpassen en verwijderen; deze wijzigingen zijn tijdelijk en worden niet opgeslagen.</div>`:""}
-        <div>
+
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
           <div class="flexrow" style="justify-content:space-between">
             <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
             <button class="toggle ${PUSH.status==="aan"?"on":""}" onclick="togglePush()" aria-label="Push-notificaties aan/uit"><span></span></button>
@@ -2575,9 +2618,10 @@ function render(){
           </div>`:""}
           ${pushMsg?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${pushMsg}</div>`:""}
         </div>
+
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
           <div style="font-size:.85rem;font-weight:600">Inzichten en vergelijking</div>
-          <p class="muted" style="font-size:.75rem;margin-top:.25rem">Gebruik de leeftijd van de hoofdkostwinner voor een leeftijdsgroep. Bij totaalvermogen en liquide tegoeden betekent 0 de automatische CBS-richtlijn; bij beleggingen betekent 0 geen vergelijking. Vul een eigen bedrag in om een richtlijn te overschrijven.</p>
+          <p class="muted" style="font-size:.75rem;margin-top:.25rem">0 bij totaalvermogen en liquide tegoeden betekent de automatische CBS-richtlijn; bij beleggingen betekent 0 geen vergelijking.</p>
           <div class="grid g2" style="margin-top:.55rem">
             <div><label for="inzicht-leeftijd">Leeftijd hoofdkostwinner</label>
               <input id="inzicht-leeftijd" type="number" min="0" max="120" step="1" value="${num(s,"inzichtLeeftijd")}" onchange="setSettings({inzichtLeeftijd:Math.max(0,Math.min(120,Number(this.value)||0))})"></div>
@@ -2590,6 +2634,11 @@ function render(){
             <div><label for="inzicht-mediaan-beleggingen">Mediaan beleggingen (optioneel)</label>
               <input id="inzicht-mediaan-beleggingen" type="number" min="0" step="100" value="${num(s,"inzichtMediaanBeleggingen")}" onchange="setSettings({inzichtMediaanBeleggingen:Math.max(0,Number(this.value)||0)})"></div>
           </div>
+        </div>
+
+        <div class="flexrow" style="justify-content:space-between;border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <span class="muted" style="font-size:.75rem">Versie</span>
+          <span class="muted" style="font-size:.75rem" title="App-versie">${APP_VERSION} · ${BUILD}</span>
         </div>
       </div>
     </div>`:""}
@@ -2638,11 +2687,6 @@ function setOpnameEdit(v){ opnameEdit = v; render(); }
 function setStortingOpen(v){ stortingOpen = v; if(!v) stortingEdit = false; render(); }
 function setStortingEdit(v){ stortingEdit = v; render(); }
 function setPensioenEdit(v){ pensioenEdit = v; render(); }
-function setPensioenGeboortejaar(key, value){
-  const huidigJaar = new Date().getFullYear();
-  const geboortejaar = Math.min(huidigJaar, Math.max(1900, Math.round(Number(value) || 1990)));
-  setSettings({[key]:geboortejaar});
-}
 
 /* ==================== Push-notificaties ==================== */
 const PUSH = { status: "laden", publicKey: null, abonnees: null };
