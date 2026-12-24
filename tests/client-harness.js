@@ -77,7 +77,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     normEntry, normPot, normKid, mergeStates, mergePots, mergeKids, csvHeader, getState: () => state, getDemoState: () => demoState,
     potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],
     monthIndex, savingsEndIndex, nextSavingsAmount, savingsPrognose, setSavingsOption, setPotFormOptie, nieuwPotForm,
-    isReleaseMilestone, getReleaseEvents: () => releaseEvents, collapseIcon, toggleSavingsManage, toggleSavingsInfo,
+    isReleaseMilestone, getReleases: () => state.releases || [], mergeReleases, normReleases, liquideSavingsTotal, nietLiquideKidsTotal, nietLiquideSavingsTotal,
+    inzichtBenchmark, signedEur, collapseIcon, toggleSavingsManage, toggleSavingsInfo,
     isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus,
     pushNieuweMijlpalen, setPushStatus: value => { PUSH.status = value; },
   })`, context);

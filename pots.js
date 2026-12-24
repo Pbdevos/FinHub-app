@@ -69,6 +69,7 @@ function normalizePot(input, options = {}) {
     id, key, entryKey:key, inlegKey:`inleg_${key}`, doelKey:`doel_${key}`, csvKey:key,
     naam, kleur:isHexColor(input.kleur) ? input.kleur : freeColor(options.existing || []),
     doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true), ...endFields(input),
+    liquide:boolValue(input.liquide, true),
     createdAt:Number(input.createdAt) || timestamp,
     updatedAt:timestamp,
   };
@@ -178,6 +179,7 @@ function normalizeKid(input, options = {}) {
     kleur:isHexColor(input.kleur) ? input.kleur : (options.generateId ? freeColor(options.existing || []) : "#EC4899"),
     inlegKey:safeKey(input.inlegKey, `inleg_${key}`), doelKey:safeKey(input.doelKey, `doel_${key}`), csvKey:safeKey(input.csvKey, key),
     doel, inleg, rente, doelActief:boolValue(input.doelActief, true), ...endFields(input),
+    liquide:boolValue(input.liquide, false),
     createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
   };
 }

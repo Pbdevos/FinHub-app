@@ -37,9 +37,25 @@
   .header{display:flex;flex-direction:column;gap:.5rem}
   h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0}
   .muted{color:var(--slate-500);font-size:.85rem;margin:0}
-  .tabs{display:flex;gap:.3rem;background:#fff;border:1px solid var(--slate-300);border-radius:.9rem;padding:.3rem;width:100%}
+  .tabs-row{display:flex;align-items:stretch;gap:.45rem}
+  .tabs{display:flex;flex:1;min-width:0;gap:.3rem;background:#fff;border:1px solid var(--slate-300);border-radius:.9rem;padding:.3rem;width:100%}
   .tabs button{flex:1;min-width:0;white-space:nowrap;border:0;background:transparent;padding:.5rem .3rem;font-size:.78rem;font-weight:600;color:var(--slate-700);border-radius:.6rem;cursor:pointer}
   .tabs button.active{background:var(--slate-900);color:#fff}
+  @media(max-width:480px){.tabs button{font-size:.68rem;padding:.5rem .15rem}.settings-gear{width:2.5rem}}
+  .settings-gear{flex:none;width:2.85rem;border:1px solid var(--slate-300);border-radius:.9rem;background:#fff;color:var(--slate-600);font-size:1.3rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .settings-gear.active{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
+  .settings-panel{margin-top:.5rem;padding:.8rem 1rem}
+  .footer-version{text-align:right;color:var(--slate-400);font-size:.68rem;padding:.35rem .2rem 0}
+  .insight-grid{display:grid;gap:.6rem;margin-top:.7rem}
+  @media(min-width:768px){.insight-grid{grid-template-columns:repeat(4,1fr)}}
+  .insight-item{background:var(--slate-50);border:1px solid var(--slate-200);border-radius:.55rem;padding:.65rem}
+  .insight-value{font-size:1.15rem;font-weight:700;margin:.2rem 0}
+  .insight-compare-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;border-top:1px solid var(--slate-200);padding:.65rem 0;font-size:.85rem}
+  .insight-compare-row:first-of-type{border-top:0}
+  .insight-delta{text-align:right;flex:none;font-weight:700}
+  .insight-delta span{display:block;color:var(--slate-500);font-size:.7rem;font-weight:500;margin-top:.15rem}
+  .insight-source{font-size:.72rem;line-height:1.5;margin-top:.65rem}
+  .insight-source a{color:inherit}
   .pillrow{display:flex;flex-wrap:wrap;gap:.35rem}
   .pill{border:1px solid var(--slate-300);background:#fff;color:var(--slate-600);font-size:.7rem;font-weight:500;padding:.25rem .6rem;border-radius:.4rem;cursor:pointer}
   .pill.active{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
@@ -109,9 +125,7 @@
   .ptick.on{color:var(--slate-900)}
   .kerst-sneeuw{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
   body.kerst .kerst-sneeuw{display:block}
-  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none}
-  .kerst-decoratie{display:none;position:fixed;right:.75rem;bottom:.75rem;gap:.35rem;pointer-events:none;z-index:19;font-size:1.8rem;opacity:.8;filter:drop-shadow(0 2px 3px rgba(15,23,42,.25))}
-  body.kerst .kerst-decoratie{display:flex}
+  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none;color:#fff;opacity:1;filter:grayscale(1) brightness(0) invert(1);text-shadow:none}
   @keyframes kerst-val{to{transform:translateY(110vh) rotate(360deg)}}
   @media(prefers-reduced-motion:reduce){.sneeuwvlok{display:none}}
 
@@ -127,6 +141,12 @@
   .dark .tabs{background:#1e293b;border-color:#334155}
   .dark .tabs button{color:#cbd5e1}
   .dark .tabs button.active{background:#475569;color:#fff}
+  .dark .settings-gear{background:#1e293b;border-color:#334155;color:#cbd5e1}
+  .dark .settings-gear.active{background:#475569;border-color:#475569;color:#fff}
+  .dark .footer-version{color:#64748b}
+  .dark .insight-item{background:#0f172a;border-color:#334155}
+  .dark .insight-compare-row{border-color:#334155}
+  .dark .insight-delta span{color:#94a3b8}
   .dark .btn{background:#475569}
   .dark .btn.green{background:#065f46}
   .dark .btn.orange{background:#c2410c}
@@ -177,7 +197,6 @@
 <div class="wrap" id="app"></div>
 <div id="tooltip"></div>
 <div id="kerst-sneeuw" class="kerst-sneeuw" aria-hidden="true"></div>
-<div class="kerst-decoratie" aria-hidden="true"><span>🎄</span><span>⛄</span></div>
 <script src="/runtime-config.js"></script>
 <script>
 "use strict";
@@ -192,13 +211,54 @@ if (!CONFIG) throw new Error("Runtime-configuratie ontbreekt");
 const PEOPLE = CONFIG.people || [];
 const DEMO = CONFIG.demo || null;
 const UI = { ...(CONFIG.presentation || {}) };
-const DEFAULT_SETTINGS = { ...(CONFIG.settings || {}) };
+const DEFAULT_SETTINGS = {
+  inzichtLeeftijd: 0,
+  inzichtMediaanVermogen: 0,
+  inzichtMediaanLiquide: 0,
+  inzichtMediaanBeleggingen: 0,
+  inzichtBenchmarkLabel: "",
+  ...(CONFIG.settings || {}),
+};
 if (!Number(DEFAULT_SETTINGS.pensioenJaar)) DEFAULT_SETTINGS.pensioenJaar = new Date().getFullYear() + 40;
 if (!Number(DEFAULT_SETTINGS.hypoStartJaar)) DEFAULT_SETTINGS.hypoStartJaar = new Date().getFullYear();
 const DEFAULT_ENTRIES = CONFIG.entries || [];
 const FAMILY_LABEL = CONFIG.familyLabel || "Mijn familie";
 const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ""));
 const amount = value => { const number = Number(value); return Number.isFinite(number) ? Math.max(0, number) : 0; };
+const signedEur = value => {
+  const number = Number(value) || 0;
+  return number === 0 ? eur(0) : `${number > 0 ? "+" : "−"}${eur(Math.abs(number))}`;
+};
+const INZICHT_ALGEMENE_MEDIAAN = { label:"alle huishoudens", vermogen:135500, liquide:21500 };
+const INZICHT_LEEFTIJD_MEDIANEN = [
+  { min:1, max:24, label:"tot 25 jaar", vermogen:300, liquide:3400 },
+  { min:25, max:34, label:"25 tot 35 jaar", vermogen:13500, liquide:9800 },
+  { min:35, max:44, label:"35 tot 45 jaar", vermogen:120100, liquide:15200 },
+  { min:45, max:54, label:"45 tot 55 jaar", vermogen:187400, liquide:23300 },
+  { min:55, max:64, label:"55 tot 65 jaar", vermogen:250200, liquide:31400 },
+  { min:65, max:74, label:"65 tot 75 jaar", vermogen:276900, liquide:35600 },
+  { min:75, max:84, label:"75 tot 85 jaar", vermogen:265300, liquide:34800 },
+  { min:85, max:120, label:"85 jaar en ouder", vermogen:139400, liquide:33000 },
+];
+function inzichtBenchmark(settings = {}){
+  const leeftijd = Math.min(120, Math.max(0, Math.round(Number(settings.inzichtLeeftijd) || 0)));
+  const standaard = leeftijd > 0
+    ? INZICHT_LEEFTIJD_MEDIANEN.find(groep => leeftijd >= groep.min && leeftijd <= groep.max) || INZICHT_ALGEMENE_MEDIAAN
+    : INZICHT_ALGEMENE_MEDIAAN;
+  const eigenVermogen = amount(settings.inzichtMediaanVermogen);
+  const eigenLiquide = amount(settings.inzichtMediaanLiquide);
+  const eigenLabel = String(settings.inzichtBenchmarkLabel || "").trim();
+  return {
+    leeftijd,
+    groep:standaard.label,
+    label:eigenLabel || `Mediaan Nederland · ${standaard.label}`,
+    vermogen:eigenVermogen || standaard.vermogen,
+    liquide:eigenLiquide || standaard.liquide,
+    beleggingen:amount(settings.inzichtMediaanBeleggingen),
+    vermogenAutomatisch:eigenVermogen === 0,
+    liquideAutomatisch:eigenLiquide === 0,
+  };
+}
 const POT_COLORS = (Array.isArray(CONFIG.potColors) ? CONFIG.potColors : []).filter(isHexColor);
 if(!POT_COLORS.length) POT_COLORS.push("#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16", "#06B6D4", "#F43F5E", "#A855F7", "#A16207");
 const FIXED_POT_COLORS = ["#2A9AF0", "#38BDF8", "#3AA475", "#FA500F", "#EC4899"];
@@ -250,6 +310,7 @@ function normPot(p){
     kleur:isHexColor(p?.kleur) ? p.kleur : POT_COLORS[0],
     doel:amount(p?.doel), inleg:amount(p?.inleg), rente:rente ?? 0,
     doelActief:boolValue(p?.doelActief, true), ...endFields(p),
+    liquide:boolValue(p?.liquide, true),
     createdAt:Number(p?.createdAt) || 0, updatedAt:Number(p?.updatedAt) || 0,
   };
 }
@@ -276,6 +337,7 @@ function normKid(k){
     inlegKey:safeKey(k?.inlegKey, `inleg_${key}`), doelKey:safeKey(k?.doelKey, `doel_${key}`), csvKey:safeKey(k?.csvKey, key),
     doel:k?.doel === undefined ? undefined : amount(k.doel), inleg:k?.inleg === undefined ? undefined : amount(k.inleg),
     rente:rente === null ? undefined : rente, doelActief:boolValue(k?.doelActief, true), ...endFields(k),
+    liquide:boolValue(k?.liquide, false),
     createdAt:Number(k?.createdAt) || 0, updatedAt:Number(k?.updatedAt) || 0,
   };
 }
@@ -394,6 +456,16 @@ function savingsPrognose(item, latest, settings){
 const bufferTotal = (entry, family = REAL_FAM) => sumKeys(entry, peopleEntryKeys(family));
 const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidKeys(family));
 const customPotTotal = (entry, family = REAL_FAM) => sumKeys(entry, potKeys(family));
+const liquideSavingsTotal = (entry, family = REAL_FAM) => {
+  const pots = potsFor(family).filter(pot => pot.liquide === true).map(pot => pot.entryKey);
+  const kids = kidsFor(family).filter(kid => kid.liquide === true).map(kid => kid.key);
+  return sumKeys(entry, [...pots, ...kids]);
+};
+const nietLiquideKidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidsFor(family).filter(kid => kid.liquide !== true).map(kid => kid.key));
+const nietLiquideSavingsTotal = (entry, family = REAL_FAM) => {
+  const pots = potsFor(family).filter(pot => pot.liquide !== true).map(pot => pot.entryKey);
+  return sumKeys(entry, pots) + nietLiquideKidsTotal(entry, family);
+};
 const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
 const peopleInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.people.map((person) => person.inlegKey));
 const kidsInleg = (settings, family = REAL_FAM) => kidsFor(family).reduce((total, kid) => total + kidInleg(settings, kid), 0);
@@ -402,18 +474,38 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
-const APP_VERSION = "v1.7.1";
-const BUILD = "b52"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
-const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
-let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
-function laadReleases(){
+const APP_VERSION = "v1.7.2";
+const BUILD = "b54"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
+function normRelease(r){
+  if(!r || typeof r !== "object" || !isReleaseMilestone(r.versie)) return null;
+  return { versie:String(r.versie), tijd:Number(r.tijd) || 0, tekst:String(r.tekst || `🚀 Financiële Hub ${r.versie} uitgebracht`) };
+}
+function normReleases(list){
+  const map = new Map();
+  for(const raw of Array.isArray(list) ? list : []){
+    const release = normRelease(raw);
+    if(!release) continue;
+    const current = map.get(release.versie);
+    if(!current || release.tijd >= current.tijd) map.set(release.versie, release);
+  }
+  return [...map.values()].sort((a,b)=>a.tijd-b.tijd);
+}
+function mergeReleases(localList, remoteList){
+  const map = new Map();
+  for(const release of normReleases(localList)) map.set(release.versie, release);
+  for(const release of normReleases(remoteList)){
+    const current = map.get(release.versie);
+    if(!current || release.tijd >= current.tijd) map.set(release.versie, release);
+  }
+  return [...map.values()].sort((a,b)=>a.tijd-b.tijd);
+}
+function laadLegacyReleases(){
   try{
     const stored = JSON.parse(localStorage.getItem("finhub-releases")||"[]");
-    releaseEvents = (Array.isArray(stored) ? stored : []).filter(r => r && isReleaseMilestone(r.versie));
-  }catch(e){ releaseEvents = []; }
-  try{ localStorage.setItem("finhub-releases", JSON.stringify(releaseEvents)); }catch(e){}
+    return normReleases(Array.isArray(stored) ? stored : []);
+  }catch(e){ return []; }
 }
-laadReleases();
 const eKey = e => `${e.jaar}-${e.maand}`;
 
 function normEntry(e, family = REAL_FAM){
@@ -448,6 +540,8 @@ function loadLocal(){
           kids, kidsUpdatedAt:p.kidsUpdatedAt ?? 0, verwijderdeKids,
           vooruit: p.vooruit ? normEntry(p.vooruit, family) : null,
           verwijderd: p.verwijderd || {},
+          releases: mergeReleases(normReleases(p.releases), laadLegacyReleases()),
+          releasesUpdatedAt: p.releasesUpdatedAt ?? 0,
         };
       }
     }
@@ -455,7 +549,8 @@ function loadLocal(){
   const pots = normPots(CONFIG.pots), kids = normKids(CONFIG.kids);
   const family = {...REAL_FAM, pots, kids};
   return { entries: DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:1}, family)), settings: {...DEFAULT_SETTINGS}, settingsUpdatedAt: 1,
-    pots, potsUpdatedAt:0, verwijderdePots:{}, kids, kidsUpdatedAt:0, verwijderdeKids:{} };
+    pots, potsUpdatedAt:0, verwijderdePots:{}, kids, kidsUpdatedAt:0, verwijderdeKids:{},
+    releases: laadLegacyReleases(), releasesUpdatedAt: 0 };
 }
 function saveLocal(state){
   try{
@@ -465,6 +560,7 @@ function saveLocal(state){
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
       verwijderd: state.verwijderd || {},
+      releases: state.releases || [], releasesUpdatedAt: state.releasesUpdatedAt || 0,
     }));
   }catch(e){/* opslag niet beschikbaar */}
 }
@@ -577,9 +673,12 @@ function mergeStates(local, remote){
   } else vooruit = lv || rv || null;
   const potsUpdatedAt = Math.max(local.potsUpdatedAt || 0, remote.potsUpdatedAt || 0, ...activePots.map(pot => pot.updatedAt || 0));
   const kidsUpdatedAt = Math.max(local.kidsUpdatedAt || 0, remote.kidsUpdatedAt || 0, ...activeKids.map(kid => kid.updatedAt || 0));
+  const releases = mergeReleases(local.releases, remote.releases);
+  const releasesUpdatedAt = Math.max(local.releasesUpdatedAt || 0, remote.releasesUpdatedAt || 0, ...releases.map(r => r.tijd || 0));
   setCustomPots(activePots, verwijderdePots); setKids(activeKids, verwijderdeKids);
   return { entries, settings:savings.settings, settingsUpdatedAt:savings.settingsUpdatedAt,
-    pots:activePots, potsUpdatedAt, verwijderdePots, kids:activeKids, kidsUpdatedAt, verwijderdeKids, vooruit, verwijderd };
+    pots:activePots, potsUpdatedAt, verwijderdePots, kids:activeKids, kidsUpdatedAt, verwijderdeKids, vooruit, verwijderd,
+    releases, releasesUpdatedAt };
 }
 
 async function sync(){
@@ -602,7 +701,8 @@ async function sync(){
       pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, verwijderdePots:state.verwijderdePots || {},
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
-      verwijderd: Object.entries(state.verwijderd||{}).map(([key,tijd])=>({key, tijd})) }),
+      verwijderd: Object.entries(state.verwijderd||{}).map(([key,tijd])=>({key, tijd})),
+      releases: state.releases || [], releasesUpdatedAt: state.releasesUpdatedAt || 0 }),
     });
     render();
   }catch(e){
@@ -932,7 +1032,7 @@ let savingsInfo = {};
 let potFormOpen = false, potSaving = false;
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
-  return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:""};
+  return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid};
 }
 let potForm = nieuwPotForm();
 let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (start 3, +10 per klik)
@@ -1049,7 +1149,7 @@ function wijzigSavingsItem(type, id, wijziging){
   return item;
 }
 function setSavingsOption(type, id, key, value){
-  if(!["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente"].includes(key)) return;
+  if(!["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente", "liquide"].includes(key)) return;
   if(key === "naam" && !String(value || "").trim()) return;
   if(key === "kleur" && !isHexColor(value)) return;
   wijzigSavingsItem(type, id, item => {
@@ -1098,6 +1198,7 @@ function setPotFormType(type){
   if(potForm.type === nextType) return;
   potForm.type = nextType;
   if(!potForm.eindJaar && !potForm.eindMaand) potForm.einddatumActief = nextType === "kid";
+  potForm.liquide = nextType !== "kid";
   render();
 }
 function togglePotForm(type = "custom"){
@@ -1133,6 +1234,7 @@ function formSavingsValues(form){
     doelActief:form.doelActief === true, einddatumActief:form.einddatumActief === true,
     eindJaar:form.eindJaar === "" ? null : Number(form.eindJaar),
     eindMaand:form.eindMaand === "" ? null : Number(form.eindMaand),
+    liquide:form.liquide === true,
   };
 }
 function savingsPayload(item, automatisch){
@@ -1140,6 +1242,7 @@ function savingsPayload(item, automatisch){
     id:item.id, naam:item.naam, doel:item.doel ?? 0, inleg:item.inleg ?? 0, rente:item.rente ?? 0,
     doelActief:item.doelActief !== false, einddatumActief:item.einddatumActief === true,
     eindJaar:item.eindJaar ?? null, eindMaand:item.eindMaand ?? null,
+    liquide:item.liquide === true,
     automatisch, kleur:automatisch ? undefined : item.kleur,
   };
 }
@@ -1356,10 +1459,21 @@ function render(){
   }
 
   const belegdNu = latest ? num(latest, "bux") + num(latest, "ing") : 0;
-  const customNu = latest ? customPotTotal(latest, FAM) : 0;
-  const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") + customNu : 0;
-  const kidsNu = latest ? kidsTotal(latest, FAM) : 0;
+  const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") + liquideSavingsTotal(latest, FAM) : 0;
+  const nietLiquideNu = latest ? belegdNu + nietLiquideSavingsTotal(latest, FAM) : 0;
   const totaalNu = latest ? entryTotal(latest, FAM) : 0;
+  const overwaardeNu = HYP.woz - HYP.resterend;
+  const totaalVermogenNu = totaalNu + overwaardeNu;
+  const financielVermogenNu = totaalNu;
+  const liquideAandeel = financielVermogenNu > 0 ? liquideNu / financielVermogenNu * 100 : 0;
+  const maandInleg = totalInleg(s, FAM);
+  const benchmark = inzichtBenchmark(s);
+  const liquidePotsCount = potsFor(FAM).filter(pot => pot.liquide === true).length;
+  const liquideKidsCount = kidsFor(FAM).filter(kid => kid.liquide === true).length;
+  const liquideOmschrijving = ["noodbuffer", "spaargeld"]
+    .concat(liquidePotsCount ? [`${liquidePotsCount} spaarpotje${liquidePotsCount === 1 ? "" : "s"}`] : [])
+    .concat(liquideKidsCount ? [`${liquideKidsCount} kinderpotje${liquideKidsCount === 1 ? "" : "s"}`] : [])
+    .join(" + ");
   const bufferDoel = num(s, "bufferDoel");
   const bufferNu = latest ? bufferTotal(latest, FAM) : 0;
   const bufferPct = ratio(bufferNu, bufferDoel);
@@ -1384,7 +1498,7 @@ function render(){
     return {
       type, id:item.id, key:item.key, entryKey:item.entryKey, inlegKey:item.inlegKey, doelKey:item.doelKey,
       naam:item.naam, kleur:item.kleur, huidig:p.huidig, doel:p.doel, inleg:p.inleg, rente:p.rente,
-      doelActief:goalActive, einddatumActief:item.einddatumActief === true,
+      doelActief:goalActive, liquide:item.liquide === true, einddatumActief:item.einddatumActief === true,
       eindJaar:item.eindJaar, eindMaand:item.eindMaand,
       goalPoint:p.goalPoint && p.goalPoint !== "al" ? p.goalPoint : null,
       goalNaEind:Boolean(p.goalPoint && p.goalPoint !== "al" && p.eindIndex !== null && monthIndex(p.goalPoint.jaar, p.goalPoint.maand) > p.eindIndex),
@@ -1523,7 +1637,7 @@ function render(){
       }
     }
   }
-  for(const r of releaseEvents) feed.push({ tijd: r.tijd, soort:"mijlpaal", tekst: r.tekst, label:"release" });
+  for(const r of state.releases || []) feed.push({ tijd: r.tijd, soort:"mijlpaal", tekst: r.tekst, label:"release" });
   feed.sort((a,b)=>b.tijd-a.tijd);
 
   let updatePaneel = "";
@@ -1637,6 +1751,7 @@ function render(){
           <div class="big" style="color:${item.kleur};margin:0">${eur(item.huidig)}</div>
           <span class="flexrow" style="gap:.35rem;flex:none;flex-wrap:wrap;justify-content:flex-end">
             ${item.type === "kid"?`<span class="badge">Kind</span>`:""}
+            ${item.liquide === true?`<span class="badge" title="Telt mee als liquide geld">Liquide</span>`:""}
             <span class="badge ${item.doelGehaald?"ok":""}">${item.doelGehaald?"Doel gehaald":item.doel>0?Math.round(item.huidig/item.doel*100)+"%":"Geen doel"}</span>
           </span>
         </div>
@@ -1672,6 +1787,10 @@ function render(){
               </div>
               ${endActive?`<div><label for="einddatum-${item.type}-${item.id}">Einddatum</label>
                 <input id="einddatum-${item.type}-${item.id}" type="month" value="${savingsEndValue(item)}" onchange="setSavingsEndDate('${item.type}','${item.id}',this.value)"></div>`:""}
+              <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+                <span class="muted" style="font-size:.78rem">Meetellen als liquide geld</span>
+                <button class="toggle ${item.liquide === true?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','liquide',${item.liquide !== true})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${item.liquide === true}"><span></span></button>
+              </div>
               <div><label for="rente-${item.type}-${item.id}">Jaarrente (%)</label>
                 <input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))"></div>
               <div><label for="inleg-${item.type}-${item.id}">Maandelijkse inleg</label>
@@ -1713,6 +1832,10 @@ function render(){
         </div>
         ${potForm.einddatumActief?`<div><label for="nieuw-pot-einddatum">Einddatum</label>
           <input id="nieuw-pot-einddatum" type="month" value="${potForm.eindJaar && potForm.eindMaand ? `${potForm.eindJaar}-${String(potForm.eindMaand).padStart(2, "0")}` : ""}" onchange="setPotFormEndDate(this.value)"></div>`:""}
+        <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+          <span class="muted" style="font-size:.8rem">Meetellen als liquide geld</span>
+          <button class="toggle ${potForm.liquide?"on":""}" onclick="setPotFormOptie('liquide',${!potForm.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${potForm.liquide}"><span></span></button>
+        </div>
       </div>
       <p class="muted" style="font-size:.72rem;margin-top:.5rem">Algemene potjes stoppen bij hun doel en einddatum. Kinderpotjes gebruiken een richtdoel, kunnen na de einddatum nog rente krijgen en worden samen in projectie en historie getoond. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
@@ -1737,6 +1860,58 @@ function render(){
       ${demoMode?`<p class="muted" style="font-size:.75rem;margin-top:.45rem">Potwijzingen in demo zijn tijdelijk en worden niet opgeslagen of gesynchroniseerd.</p>`:""}
       ${potFormKaart}
     </div>` : "";
+
+  const inzichtKaart = (label, value, tekst) => `
+    <div class="insight-item">
+      <div class="muted">${esc(label)}</div>
+      <div class="insight-value">${esc(value)}</div>
+      <div class="muted">${esc(tekst)}</div>
+    </div>`;
+  const inzichtKaarten = [
+    {
+      label:"Noodbuffer",
+      value:bufferDoel > 0 ? `${Math.round(bufferPct*100)}%` : eur(bufferNu),
+      tekst:bufferDoel <= 0 ? "Stel een bufferdoel in om je vangnet te volgen." : bufferNu >= bufferDoel ? `Doel gehaald: ${eur(bufferNu)} van ${eur(bufferDoel)}.` : `Nog ${eur(Math.max(0, bufferDoel-bufferNu))} tot het bufferdoel.`,
+    },
+    {
+      label:"Groei dit jaar",
+      value:ytdDelta !== null ? signedEur(ytdDelta) : "—",
+      tekst:ytdDelta !== null ? "Verandering van het financiële totaal ten opzichte van het eerste maandpunt dit jaar." : "Nog niet genoeg historie voor een jaarvergelijking.",
+    },
+    {
+      label:"Direct beschikbaar",
+      value:`${Math.round(liquideAandeel)}%`,
+      tekst:financielVermogenNu > 0 ? `${eur(liquideNu)} van ${eur(financielVermogenNu)} aan tegoeden is liquide.` : "Nog geen tegoeden om te verdelen.",
+    },
+    {
+      label:"Vaste inleg",
+      value:`${eur(maandInleg)}/m`,
+      tekst:"De huidige maandelijkse inleg over alle rekeningen en potjes.",
+    },
+  ];
+  const vergelijkingsRij = (label, actual, mediaan) => {
+    const verschil = actual - mediaan;
+    const relatie = verschil > 0 ? "boven de mediaan" : verschil < 0 ? "onder de mediaan" : "gelijk aan de mediaan";
+    return `<div class="insight-compare-row"><div><b>${esc(label)}</b><div class="muted">${eur(actual)} · mediaan ${eur(mediaan)}</div></div><div class="insight-delta">${esc(signedEur(verschil))}<span>${relatie}</span></div></div>`;
+  };
+  const inzichtVergelijking = latest ? `
+    <div style="margin-top:1rem">
+      <h3 style="font-size:.9rem">Vergelijking met Nederland</h3>
+      <p class="muted" style="margin-top:.25rem">${esc(benchmark.label)}${benchmark.leeftijd ? ` · ${esc(benchmark.groep)} · leeftijd ${benchmark.leeftijd}` : ""}</p>
+      ${vergelijkingsRij("Totaal vermogen incl. overwaarde", totaalVermogenNu, benchmark.vermogen)}
+      ${vergelijkingsRij("Liquide tegoeden", liquideNu, benchmark.liquide)}
+      ${benchmark.beleggingen > 0 ? vergelijkingsRij("Beleggingen (BUX + ING)", belegdNu, benchmark.beleggingen) : ""}
+      <p class="muted insight-source">Richtlijn: <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table" target="_blank" rel="noopener noreferrer">CBS StatLine, vermogenscijfers 2024</a>. De leeftijdsgroep van de hoofdkostwinner bepaalt de automatische mediaan. Totaalvermogen is hier inclusief overwaarde; pensioenaanspraken en niet-geregistreerde schulden zitten niet in FinHub. Pas leeftijd en benchmarkbedragen aan via ⚙️ Instellingen voor een betere vergelijking.</p>
+    </div>` : `<p class="muted" style="margin-top:.8rem">Leg een maand vast om jullie vermogen met de Nederlandse mediaan te vergelijken.</p>`;
+  const inzichtenPaneel = `
+    <div class="card" style="margin:.5rem 0">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h3>Inzichten</h3><span class="badge">hoe staan jullie ervoor?</span>
+      </div>
+      <p class="muted" style="margin-top:.35rem">Een momentopname van jullie buffer, groei, verdeling en inleg.</p>
+      <div class="insight-grid">${inzichtKaarten.map(item => inzichtKaart(item.label, item.value, item.tekst)).join("")}</div>
+      ${inzichtVergelijking}
+    </div>`;
 
   const overzicht = `
     ${updatePaneel}
@@ -1782,10 +1957,10 @@ function render(){
     ${customPotsKaart}
 
     <div class="grid g4">
-      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">noodbuffer + spaargeld + spaarpotjes</div></div>
-      <div class="card stat"><div class="muted">Beleggingen (niet-liquide)</div><div class="big" style="color:var(--orange)">${eur(belegdNu)}</div><div class="muted">BUX + ING${UI.investmentBenchmark?` · ${UI.investmentBenchmark}`:""}</div></div>
-      <div class="card stat"><div class="muted">Overwaarde woning (niet-liquide)</div><div class="big" style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</div><div class="muted">WOZ ${eur(HYP.woz)} (peildatum ${HYP.wozPeildatum || "onbekend"}) minus hypotheek</div></div>
-      <div class="card stat"><div class="muted">Totaal vermogen</div><div class="big" style="color:var(--emerald)">${eur(liquideNu+belegdNu+kidsNu+HYP.woz-HYP.resterend)}</div><div class="muted">incl. overwaarde${UI.wealthBenchmark?` · ${UI.wealthBenchmark}`:""}</div></div>
+      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">${liquideOmschrijving}</div></div>
+      <div class="card stat"><div class="muted">Niet liquide</div><div class="big">${eur(nietLiquideNu)}</div><div class="muted">Beleggingen en spaarpotjes voor later</div></div>
+      <div class="card stat"><div class="muted">Overwaarde woning (niet-liquide)</div><div class="big" style="color:var(--emerald)">${eur(overwaardeNu)}</div><div class="muted">WOZ ${eur(HYP.woz)} (peildatum ${HYP.wozPeildatum || "onbekend"}) minus hypotheek</div></div>
+      <div class="card stat"><div class="muted">Totaal vermogen</div><div class="big" style="color:var(--emerald)">${eur(totaalVermogenNu)}</div><div class="muted">incl. overwaarde</div></div>
     </div>
 
     <div class="card" style="margin:.5rem 0">
@@ -1818,7 +1993,7 @@ function render(){
       <p class="muted" style="margin-top:.4rem">WOZ ${eur(HYP.woz)} · resterend ${eur(HYP.resterend)} · overwaarde <b style="color:var(--emerald)">${eur(HYP.woz-HYP.resterend)}</b></p>`}
     </div>
 
-        </div>`;
+    ${inzichtenPaneel}`;
 
   const totaalKleur = dark ? "#ffffff" : "#0f172a";
   potsFor(FAM).forEach(pot => { if(series[pot.key] === undefined) series[pot.key] = true; });
@@ -2182,7 +2357,6 @@ function render(){
         <div style="min-width:0">
           <h1 style="margin:0">Financiële Hub</h1>
           <div class="flexrow" style="gap:.4rem;margin-top:.15rem">
-            <span class="badge" title="App-versie" style="flex:none">${APP_VERSION} <span style="opacity:.65;font-weight:500">· ${BUILD}</span></span>
             ${demoMode
               ? `<span style="color:var(--emerald);font-size:.85rem;font-weight:600">Demo-modus</span>`
               : `<span class="muted" style="font-size:.85rem">${FAMILY_LABEL}</span>`}
@@ -2199,21 +2373,23 @@ function render(){
       </div>
     </div>
 
-    <div class="tabs">
-      ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
-        `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
+    <div class="tabs-row">
+      <div class="tabs">
+        ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
+          `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
+      </div>
+      <button type="button" class="settings-gear ${settingsOpen?"active":""}" onclick="toggleSettings()" aria-expanded="${settingsOpen}" aria-label="Instellingen" title="Instellingen">⚙</button>
     </div>
-
-    <div id="tab-${tab}">${tab==="overzicht"?overzicht:tab==="projectie"?projectie:tab==="historie"?historie:inleg}</div>
-    ${tab==="overzicht"&&msg?`<div class="msg">${msg}</div>`:""}
-
-    <div class="card" style="margin-top:1.25rem;padding:.6rem 1rem">
-      <button class="btn outline" style="width:100%;display:flex;align-items:center;justify-content:space-between;padding:.45rem .7rem;font-size:.85rem" onclick="toggleSettings()" aria-expanded="${settingsOpen}">
-        <span style="font-weight:700">⚙️ Instellingen</span>
-        ${collapseIcon(settingsOpen)}
-      </button>
-      ${settingsOpen?`
+    ${settingsOpen?`
+    <div class="card settings-panel">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h3>Instellingen</h3>
+      </div>
       <div class="space" style="margin-top:.7rem">
+        <div class="flexrow" style="justify-content:space-between">
+          <span style="font-size:.85rem;font-weight:600">Versie</span>
+          <span class="muted" title="App-versie">${APP_VERSION} · ${BUILD}</span>
+        </div>
         <div class="flexrow" style="justify-content:space-between">
           <span style="font-size:.85rem;font-weight:600">Donkere modus</span>
           <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
@@ -2226,7 +2402,7 @@ function render(){
           <span style="font-size:.85rem;font-weight:600">Kerstmodus</span>
           <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
         </div>
-        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sneeuw en een kleine kerstdecoratie op dit toestel.</div>
+        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Alleen witte sneeuwvlokjes op dit toestel.</div>
         ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt potjes toevoegen, aanpassen en verwijderen; deze wijzigingen zijn tijdelijk en worden niet opgeslagen.</div>`:""}
         <div>
           <div class="flexrow" style="justify-content:space-between">
@@ -2239,8 +2415,28 @@ function render(){
           </div>`:""}
           ${pushMsg?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${pushMsg}</div>`:""}
         </div>
-      </div>`:""}
-    </div>
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div style="font-size:.85rem;font-weight:600">Inzichten en vergelijking</div>
+          <p class="muted" style="font-size:.75rem;margin-top:.25rem">Gebruik de leeftijd van de hoofdkostwinner voor een leeftijdsgroep. Bij totaalvermogen en liquide tegoeden betekent 0 de automatische CBS-richtlijn; bij beleggingen betekent 0 geen vergelijking. Vul een eigen bedrag in om een richtlijn te overschrijven.</p>
+          <div class="grid g2" style="margin-top:.55rem">
+            <div><label for="inzicht-leeftijd">Leeftijd hoofdkostwinner</label>
+              <input id="inzicht-leeftijd" type="number" min="0" max="120" step="1" value="${num(s,"inzichtLeeftijd")}" onchange="setSettings({inzichtLeeftijd:Math.max(0,Math.min(120,Number(this.value)||0))})"></div>
+            <div><label for="inzicht-label">Label vergelijking (optioneel)</label>
+              <input id="inzicht-label" type="text" maxlength="80" value="${esc(s.inzichtBenchmarkLabel || "")}" onchange="setSettings({inzichtBenchmarkLabel:this.value})" placeholder="Mediaan Nederland"></div>
+            <div><label for="inzicht-mediaan-vermogen">Mediaan totaalvermogen (0 = automatisch)</label>
+              <input id="inzicht-mediaan-vermogen" type="number" min="0" step="100" value="${num(s,"inzichtMediaanVermogen")}" onchange="setSettings({inzichtMediaanVermogen:Math.max(0,Number(this.value)||0)})"></div>
+            <div><label for="inzicht-mediaan-liquide">Mediaan liquide tegoeden (0 = automatisch)</label>
+              <input id="inzicht-mediaan-liquide" type="number" min="0" step="100" value="${num(s,"inzichtMediaanLiquide")}" onchange="setSettings({inzichtMediaanLiquide:Math.max(0,Number(this.value)||0)})"></div>
+            <div><label for="inzicht-mediaan-beleggingen">Mediaan beleggingen (optioneel)</label>
+              <input id="inzicht-mediaan-beleggingen" type="number" min="0" step="100" value="${num(s,"inzichtMediaanBeleggingen")}" onchange="setSettings({inzichtMediaanBeleggingen:Math.max(0,Number(this.value)||0)})"></div>
+          </div>
+        </div>
+      </div>
+    </div>`:""}
+
+    <div id="tab-${tab}">${tab==="overzicht"?overzicht:tab==="projectie"?projectie:tab==="historie"?historie:inleg}</div>
+    ${tab==="overzicht"&&msg?`<div class="msg">${msg}</div>`:""}
+    <div class="footer-version">Financiële Hub ${APP_VERSION} · ${BUILD}</div>
   `;
 
   clearTimeout(pushTimer);
@@ -2404,7 +2600,7 @@ async function pushNieuweMijlpalen(){
   if(demoMode || !navigator.onLine || PUSH.status!=="aan" || pushSending) return;
   const M = window.__mijlpalenLaatsteMaand;
   const mijlpaalKandidaten = M ? M.items.map(tekst => ({tekst, key:tekst, release:false})) : [];
-  const releaseKandidaten = releaseEvents.map(release => ({
+  const releaseKandidaten = (state.releases || []).map(release => ({
     tekst:release.tekst, key:`release:${release.versie}`, versie:release.versie, release:true,
   }));
   const al = gelezenPushes();
@@ -2450,12 +2646,13 @@ function maakSneeuw(){
   for(let i=0; i<24; i++){
     const vlok = document.createElement("span");
     vlok.className = "sneeuwvlok";
-    vlok.textContent = "❄";
+    vlok.textContent = "❄︎";
     vlok.style.left = `${Math.random()*100}%`;
     vlok.style.animationDuration = `${6+Math.random()*6}s`;
     vlok.style.animationDelay = `${-Math.random()*12}s`;
     vlok.style.fontSize = `${0.65+Math.random()*0.85}rem`;
-    vlok.style.opacity = `${0.25+Math.random()*0.45}`;
+    vlok.style.color = "#ffffff";
+    vlok.style.opacity = "1";
     container.appendChild(vlok);
   }
 }
@@ -2640,13 +2837,16 @@ try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1";
 document.body.classList.toggle("dark", dark);
 document.body.classList.toggle("kerst", kerstModus);
 maakSneeuw();
-saveLocal(state);
 (function releaseCheck(){
-  if(isReleaseMilestone(APP_VERSION) && !releaseEvents.some(r => r.versie === APP_VERSION)){
-    releaseEvents.push({ versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` });
-    try{ localStorage.setItem("finhub-releases", JSON.stringify(releaseEvents)); }catch(e){}
+  if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
+    const release = { versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` };
+    state.releases = mergeReleases(state.releases || [], [release]);
+    state.releasesUpdatedAt = Math.max(state.releasesUpdatedAt || 0, release.tijd);
+    saveLocal(state);
+    pushSoon();
   }
 })();
+saveLocal(state);
 if(demoMode && !DEMO) demoMode = false;
 render();
 autoPilot();

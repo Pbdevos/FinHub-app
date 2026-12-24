@@ -57,7 +57,12 @@
     "hypoRente": 0,
     "hypoStartJaar": 0,
     "hypoAuto": false,
-    "hypoMijlpaal": 0
+    "hypoMijlpaal": 0,
+    "inzichtLeeftijd": 0,
+    "inzichtMediaanVermogen": 0,
+    "inzichtMediaanLiquide": 0,
+    "inzichtMediaanBeleggingen": 0,
+    "inzichtBenchmarkLabel": ""
   },
   "entries": [],
   "hypotheek": {
