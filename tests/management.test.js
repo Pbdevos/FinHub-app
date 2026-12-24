@@ -371,6 +371,25 @@ async function testClientManagement() {
   assert.ok(groupedHistoryHtml.includes("Kinderpotjes"));
   assert.ok(!groupedHistoryHtml.includes("Tweede kind"), "historie toont geen afzonderlijke kinderpotjesreeks");
   assert.ok(!groupedHistoryHtml.includes("Noor &lt;b&gt;"), "historie groepeert ook legacy-kinderpotjes");
+
+  const datedKid = {id:"kid_datum1", key:"k3", naam:"Datum kind", geboortejaar:2020, volwassen:2025, volwassenMaand:4,
+    inlegKey:"inlegK3", doelKey:"doelK3", csvKey:"k3", rente:12};
+  const datedEntries = entries.map(entry => ({...entry, k3:100}));
+  const datedContext = makeContext({...config, kids:[datedKid], pots:[],
+    settings:{...settings, doelK3:1000, inlegK3:25}, entries:datedEntries});
+  const datedLatest = datedContext.api.getState().entries[1];
+  const datedSettings = datedContext.api.getState().settings;
+  const datedProjection = datedContext.api.potVooruit(datedLatest, datedSettings);
+  assert.strictEqual(datedProjection[0].kids, 100, "de werkelijke startwaarde blijft zichtbaar");
+  assert.strictEqual(datedProjection[1].kids, 126, "voor de einddatum lopen inleg en rente nog door");
+  assert.strictEqual(datedProjection[2].kids, 0, "op de einddatum wordt het kinderpotje volledig opgenomen");
+  assert.strictEqual(datedProjection[3].kids, 0, "na de einddatum volgt geen rente of nieuwe inleg");
+  assert.strictEqual(datedProjection[4].kids, 0, "het kinderpotje blijft ook later leeg");
+  assert.ok(datedContext.api.expectedNext(datedLatest, datedSettings, 2025, 4).k3 > 0, "de werkelijke komende inleg blijft ongewijzigd");
+  datedContext.setTab("projectie");
+  const datedProjectionHtml = datedContext.elements.get("app").innerHTML;
+  assert.ok(datedProjectionHtml.includes("Kinderpotjes worden op hun einddatum opgenomen"));
+  assert.ok(!datedProjectionHtml.includes("Kinderpotjes blijven doorlopen"));
 }
 
 function request(port, route, method = "GET", payload) {
