@@ -18,6 +18,12 @@ Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig f
 2. **Maak jullie plannen concreet.** Geef elk spaarpotje een eigen doel, inleg en looptijd.
 3. **Bekijk jullie vooruitgang.** Ontdek mijlpalen, prognoses en inzichten op het overzicht.
 
+## Automatisch waar het kan, persoonlijk waar het moet
+
+- **Stel het eenmalig in, daarna updaten de financiën zichzelf.** Met vaste maandelijkse inleg en automatische vastlegging werkt Financiële Hub de standen voor je bij.
+- **Zie ontwikkelingen direct.** Pushnotificaties brengen belangrijke ontwikkelingen en mijlpalen naar je toe—een mooi moment om ze te vieren.
+- **Eenvoudig instellen, altijd corrigeerbaar.** Beheer via het tandwiel en tabblad Inleg de maandelijkse inleg en andere instellingen, corrigeer historie achteraf en plaats per maandopgave een eigen comment.
+
 **Klaar voor meer rust en overzicht?** Start met jullie eerste maand en zie wat Financiële Hub voor jullie doet.
 
 ## Snel starten
