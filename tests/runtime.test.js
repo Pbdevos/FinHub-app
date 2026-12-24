@@ -242,7 +242,7 @@ assert.ok(settingsHtml.includes("v1.7.3"));
 assert.ok(settingsHtml.includes("b55"));
 assert.ok(settingsHtml.includes('>Versie</span>'));
 assert.ok(settingsHtml.includes('title="Instellingen">⚙</button>'));
-assert.ok(settingsHtml.includes("Personen"));
+assert.ok(settingsHtml.includes("Mijn gegevens"));
 assert.ok(settingsHtml.includes("Donkere modus"));
 assert.ok(settingsHtml.includes("Kerstmodus"));
 assert.ok(settingsHtml.includes("Demo-modus"));

@@ -1204,6 +1204,10 @@ function setIdentity(key){
   try{ localStorage.setItem(IDENTITY_KEY, key); }catch(e){/* opslag niet beschikbaar */}
   render();
 }
+function resetIdentity(){
+  try{ localStorage.removeItem(IDENTITY_KEY); }catch(e){/* opslag niet beschikbaar */}
+  render();
+}
 function toggleKleurPicker(key){ kleurPickerOpen = kleurPickerOpen === key ? null : key; render(); }
 let commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
@@ -2557,41 +2561,43 @@ function render(){
     <div class="card settings-panel">
       <div class="space">
 
-        ${PEOPLE.length > 1 ? `<div>
-          <div style="font-size:.85rem;font-weight:600;margin-bottom:.4rem">Dit apparaat</div>
-          <div class="flexrow" style="gap:.35rem;flex-wrap:wrap">
-            ${FAM.people.map(person => {
-              const nm = personNaam(person, s);
-              const active = huidigeGebruikerKey() === person.key;
-              return `<button type="button" class="pill ${active?"active":""}" onclick="setIdentity('${esc(cleanKey(person.key))}')" style="display:inline-flex;align-items:center;gap:.35rem">
-                <span class="avatar" style="background:${personKleur(person, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`;
-            }).join("")}
+        ${(() => {
+          const currentKey = huidigeGebruikerKey();
+          const person = FAM.people.find(p => p.key === currentKey) || FAM.people[0];
+          if(!person) return "";
+          const naam = personNaam(person, s);
+          const kleur = personKleur(person, s);
+          const gebKey = pensioenGeboortejaarKey(person);
+          const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
+          const pickerOpen = kleurPickerOpen === person.key;
+          const identitySet = (() => { try{ return !!localStorage.getItem(IDENTITY_KEY); }catch(e){ return false; } })();
+          return `<div>
+          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Mijn gegevens</div>
+          ${!identitySet && PEOPLE.length > 1 ? `<div style="margin-bottom:.55rem">
+            <div class="muted" style="font-size:.75rem;margin-bottom:.35rem">Wie ben jij?</div>
+            <div class="flexrow" style="gap:.35rem;flex-wrap:wrap">
+              ${FAM.people.map(p => {
+                const nm = personNaam(p, s);
+                return `<button type="button" class="pill" onclick="setIdentity('${esc(cleanKey(p.key))}')" style="display:inline-flex;align-items:center;gap:.35rem">
+                  <span class="avatar" style="background:${personKleur(p, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`;
+              }).join("")}
+            </div>
+          </div>` : ""}
+          <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
+            <div class="flexrow" style="gap:.55rem;align-items:center">
+              <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex">
+                <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem">${esc(naam[0] || "?")}</span>
+              </button>
+              <input type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="flex:1;min-width:0;font-weight:600">
+              <input type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:5.5rem;flex:none;text-align:center">
+            </div>
+            ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
+              ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+            </div>` : ""}
           </div>
-        </div>
-        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">` : ""}
-
-        <div>
-          <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Personen</div>
-          ${FAM.people.map((person) => {
-            const naam = personNaam(person, s);
-            const kleur = personKleur(person, s);
-            const gebKey = pensioenGeboortejaarKey(person);
-            const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
-            const pickerOpen = kleurPickerOpen === person.key;
-            return `<div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem;margin-bottom:.45rem">
-              <div class="flexrow" style="gap:.55rem;align-items:center">
-                <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen voor ${esc(naam)}" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex">
-                  <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem">${esc(naam[0] || "?")}</span>
-                </button>
-                <input type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="flex:1;min-width:0;font-weight:600">
-                <input type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:5.5rem;flex:none;text-align:center">
-              </div>
-              ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
-                ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
-              </div>` : ""}
-            </div>`;
-          }).join("")}
-        </div>
+          ${identitySet && PEOPLE.length > 1 ? `<button type="button" onclick="resetIdentity()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
+        </div>`;
+        })()}
 
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
           <div class="flexrow" style="justify-content:space-between">
@@ -3026,7 +3032,7 @@ window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; wi
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
-window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.toggleKleurPicker = toggleKleurPicker;
+window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity; window.toggleKleurPicker = toggleKleurPicker;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
