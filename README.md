@@ -4,24 +4,27 @@ Een offline-friendly PWA voor gezamenlijk financieel overzicht, met synchronisat
 
 Pure Node.js, zonder frameworks of npm-dependencies.
 
-## Features (v1.8)
+## Features (v1.7.2)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
 - **Eigen spaarpotten** — naam, maandelijkse inleg, per-pot rente en een automatische of zelfgekozen kleur; één toevoegknop met categorie Algemeen of Kinderen, en onafhankelijke toggles voor geld-einddoel en einddatum
 - **Liquide geld per potje** — per spaarpotje en kinderpotje instelbaar of het meetelt als liquide geld; algemene potjes staan standaard aan, kinderpotjes standaard uit
+- **Inzichten** — apart paneel op Overzicht met buffer, groei, liquide aandeel en inleg, plus een indicatieve vergelijking met CBS-medianen per leeftijdsgroep; leeftijd en benchmark-overrides zijn instelbaar via het tandwiel naast de tabs
 - **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met aanpasbare naam, kleur, doelen, einddatums en rente; toevoegen, aanpassen en verwijderen kan ook tijdelijk in demo-modus
 - **Kalender-einddatum** — de einddatum kies je met een native maandkiezer (kalenderweergave) in plaats van losse maand- en jaarvelden
 - **Potinformaties** — compacte kaarten met beheer-capsule, doel en einddatum rechts, verwachte spaardoeldatum, en waarschuwingen of surplus op de einddatum
 - **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie; meerdere kinderpotjes vormen samen één reeks in projectie en historie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag
-- **Mijlpalen** — doelen, records en groeireeksen; release-mijlpalen voor versies zoals 1.7, 1.8 en 1.7.1, gesynchroniseerd tussen apparaten
+- **Mijlpalen** — doelen, records en groeireeksen; release-mijlpalen voor versies zoals 1.7, 1.7.1 en 1.7.2, gesynchroniseerd tussen apparaten
 - **Hypotheek** — annuïteit, aflossingsvoortgang en overwaarde
 - **Kinderpotjes** — prognose en benodigde maandinleg
 - **Push en offline** — versleutelde Web Push met deduplicatie per toestel, retries en prioritaire releases; lokale opslag en synchronisatie bij herstel van de verbinding
 - **Demo en back-ups** — afschermde demo-modus met tijdelijk potjes toevoegen, aanpassen en verwijderen zonder opslag of synchronisatie, plus dagelijkse statesnapshots
-- **Kerstmodus** — optionele sneeuw en decoratie op dit toestel
+- **Kerstmodus** — optionele volledig witte sneeuwvlokjes op dit toestel, zonder kerstdecoratie
 - **Privéconfiguratie** — persoons- en financiële gegevens staan buiten Git
+
+De automatische vergelijkingen in Inzichten gebruiken indicatieve [CBS StatLine-cijfers over 2024](https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table). Ze zijn geen persoonlijke norm; leeftijd en benchmarkbedragen kun je in de app overschrijven.
 
 ## Privacy en opslag
 

@@ -42,16 +42,16 @@ const config = {
 
 const context = makeContext(config);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7"), true);
-assert.strictEqual(context.api.isReleaseMilestone("v1.8"), true);
+assert.strictEqual(context.api.isReleaseMilestone("v1.7.2"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.2"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("1.7"), false);
-assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.8"]');
-assert.ok(context.elements.get("app").innerHTML.includes("v1.8"));
-assert.ok(context.elements.get("app").innerHTML.includes("b53"));
+assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.2"]');
+assert.ok(context.elements.get("app").innerHTML.includes("v1.7.2"));
+assert.ok(context.elements.get("app").innerHTML.includes("b54"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
 assert.strictEqual(context.api.getKids()[0].liquide, false, "kinderpot is standaard niet liquide");
@@ -70,7 +70,7 @@ context.navigator.onLine = true;
 context.api.setPushStatus("aan");
 context.fetchCalls.length = 0;
 context.api.pushNieuweMijlpalen();
-assert.strictEqual(context.fetchCalls.length, 1, "v1.8 release geeft een pushcall");
+assert.strictEqual(context.fetchCalls.length, 1, "v1.7.2 release geeft een pushcall");
 context.navigator.onLine = false;
 const releaseContext = makeContext(config, {
   "finhub-releases": JSON.stringify([
@@ -78,18 +78,45 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.8"]');
-assert.ok(releaseContext.elements.get("app").innerHTML.includes("v1.8 uitgebracht"));
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.7.2"]');
+assert.ok(releaseContext.elements.get("app").innerHTML.includes("v1.7.2 uitgebracht"));
 const kerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 24);
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[0].style.color, "#ffffff");
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[0].style.opacity, "1");
+const pageSource = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+assert.ok(!pageSource.includes("kerst-decoratie"));
+assert.ok(!pageSource.includes("🎄"));
+assert.ok(!pageSource.includes("⛄"));
 kerstContext.toggleKerst();
 assert.strictEqual(kerstContext.api.isKerstModus(), false);
 assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 0);
 assert.strictEqual(kerstContext.storage.get("finhub-kerst"), "0");
-assert.ok(context.elements.get("app").innerHTML.length > 1000, "render genereert HTML");
-assert.ok(context.elements.get("app").innerHTML.includes("fictieve beleggingsbenchmark"));
-assert.ok(context.elements.get("app").innerHTML.includes("fictieve vermogensbenchmark"));
+const overviewHtml = context.elements.get("app").innerHTML;
+assert.ok(overviewHtml.length > 1000, "render genereert HTML");
+assert.ok(overviewHtml.includes("Inzichten"));
+assert.ok(overviewHtml.includes("Vergelijking met Nederland"));
+assert.ok(overviewHtml.includes("Mediaan Nederland · alle huishoudens"));
+assert.ok(overviewHtml.includes('<div class="muted">Niet liquide</div><div class="big">'));
+assert.ok(overviewHtml.includes("Beleggingen en spaarpotjes voor later"));
+assert.ok(overviewHtml.includes("settings-gear"));
+assert.ok(overviewHtml.includes("footer-version"));
+assert.ok(!overviewHtml.includes("fictieve beleggingsbenchmark"));
+assert.ok(!overviewHtml.includes("fictieve vermogensbenchmark"));
+assert.ok(!overviewHtml.includes("BUX + ING ·"));
+assert.strictEqual(context.api.inzichtBenchmark({}).vermogen, 135500);
+assert.strictEqual(context.api.inzichtBenchmark({}).liquide, 21500);
+assert.strictEqual(context.api.inzichtBenchmark({inzichtLeeftijd:40}).vermogen, 120100);
+assert.strictEqual(context.api.inzichtBenchmark({inzichtLeeftijd:40}).liquide, 15200);
+const eigenBenchmark = context.api.inzichtBenchmark({inzichtLeeftijd:40, inzichtMediaanVermogen:99000, inzichtMediaanLiquide:12000, inzichtMediaanBeleggingen:6800, inzichtBenchmarkLabel:"Eigen groep"});
+assert.strictEqual(eigenBenchmark.vermogen, 99000);
+assert.strictEqual(eigenBenchmark.liquide, 12000);
+assert.strictEqual(eigenBenchmark.beleggingen, 6800);
+assert.strictEqual(eigenBenchmark.label, "Eigen groep");
+assert.strictEqual(context.api.nietLiquideSavingsTotal(context.api.getState().entries[1]), 50);
+assert.strictEqual(liquideKidContext.api.nietLiquideSavingsTotal(liquideKidContext.api.getState().entries[1]), 0);
+assert.ok(context.api.signedEur(-500).includes("−"));
 context.toggleInfo("spaar");
 assert.ok(context.elements.get("app").innerHTML.includes("Fictieve spaarnotitie"));
 assert.strictEqual(context.api.entryTotal(config.entries[1]), 1550);
@@ -183,7 +210,32 @@ context.setStortingOpen(false);
 context.setStortingOpen(true);
 assert.ok(context.elements.get("app").innerHTML.match(/<input id="stortingkeren"[^>]+>/)[0].includes("disabled"));
 context.toggleSettings();
-assert.ok(context.elements.get("app").innerHTML.includes('onclick="toggleSettings()" aria-expanded="true"'));
+const settingsHtml = context.elements.get("app").innerHTML;
+assert.ok(settingsHtml.includes('onclick="toggleSettings()" aria-expanded="true"'));
+assert.ok(settingsHtml.includes("settings-gear"));
+assert.ok(settingsHtml.includes('id="inzicht-leeftijd"'));
+assert.ok(settingsHtml.includes('id="inzicht-mediaan-vermogen"'));
+assert.ok(settingsHtml.includes('id="inzicht-mediaan-liquide"'));
+assert.ok(settingsHtml.includes('id="inzicht-mediaan-beleggingen"'));
+assert.ok(settingsHtml.includes("v1.7.2"));
+assert.ok(settingsHtml.includes("b54"));
+assert.ok(settingsHtml.indexOf("settings-gear") < settingsHtml.indexOf('id="tab-'));
+assert.ok(!settingsHtml.includes("⚙️ Instellingen"));
+context.setSettings({inzichtLeeftijd:40, inzichtBenchmarkLabel:"Eigen groep", inzichtMediaanBeleggingen:6800});
+assert.strictEqual(context.api.getState().settings.inzichtLeeftijd, 40);
+assert.strictEqual(context.api.getState().settings.inzichtBenchmarkLabel, "Eigen groep");
+context.setTab("overzicht");
+const insightHtml = context.elements.get("app").innerHTML;
+assert.ok(insightHtml.includes("Eigen groep"));
+assert.ok(insightHtml.includes("35 tot 45 jaar"));
+assert.ok(insightHtml.includes("Beleggingen (BUX + ING)"));
+for (const tabName of ["overzicht", "projectie", "historie", "inleg"]) {
+  context.setTab(tabName);
+  const tabHtml = context.elements.get("app").innerHTML;
+  assert.ok(tabHtml.includes("footer-version"), `versievoet op ${tabName}`);
+  assert.strictEqual((tabHtml.match(/<div(?:\s|>)/g) || []).length, (tabHtml.match(/<\/div>/g) || []).length, `div-balans op ${tabName}`);
+}
+context.setTab("overzicht");
 
 const demoConfig = {
   ...config,
@@ -240,14 +292,14 @@ async function testReleasePush() {
   assert.strictEqual(releasePushContext.storage.get("finhub-pushed"), undefined);
   releasePushContext.api.setPushStatus("aan");
   await releasePushContext.api.pushNieuweMijlpalen();
-  assert.strictEqual(attempts, 3, "retry verstuurt v1.7 en v1.8");
+  assert.strictEqual(attempts, 3, "retry verstuurt v1.7 en v1.7.2");
   const payload = JSON.parse(requests[0].options.body);
   assert.strictEqual(payload.id, "release:v1.7");
   assert.strictEqual(payload.priority, "high");
   assert.strictEqual(payload.urgency, "high");
   assert.strictEqual(payload.ttl, 300);
   assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7"));
-  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.8"));
+  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7.2"));
 }
 
 function request(port, route) {
@@ -281,7 +333,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b53");
+    assert.strictEqual(JSON.parse(health.body).build, "b54");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

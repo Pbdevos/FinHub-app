@@ -67,10 +67,15 @@ async function testClient() {
   assert.strictEqual(context.api.totalInleg(settings), 300);
   assert.strictEqual(context.api.getPots()[0].liquide, true, "bestaande pot is standaard liquide");
   assert.strictEqual(context.api.liquideSavingsTotal(entries[1]), 100, "liquide pot telt mee");
+  assert.strictEqual(context.api.nietLiquideSavingsTotal(entries[1]), 0, "liquide pot telt niet als niet-liquide");
   assert.strictEqual(context.api.nietLiquideKidsTotal(entries[1]), 0, "geen kinderpotjes in deze config");
   const nietLiquideContext = makeContext({...config, pots:[{...customPot, liquide:false}]});
   assert.strictEqual(nietLiquideContext.api.liquideSavingsTotal(entries[1]), 0, "niet-liquide pot telt niet mee");
+  assert.strictEqual(nietLiquideContext.api.nietLiquideSavingsTotal(entries[1]), 100, "niet-liquide pot telt wel bij niet-liquide tegoeden");
   assert.strictEqual(nietLiquideContext.api.customPotTotal(entries[1]), 100, "customPotTotal telt nog steeds alle potten");
+  const totalCards = [...nietLiquideContext.elements.get("app").innerHTML.matchAll(/<div class="muted">Totaal vermogen<\/div><div class="big"[^>]*>([^<]+)/g)];
+  const expectedTotal = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(3100);
+  assert.strictEqual(totalCards[totalCards.length-1][1], expectedTotal, "niet-liquide pot blijft ook in totaal vermogen meetellen");
   const next = context.api.expectedNext(entries[1], settings, 2025, 3);
   assert.strictEqual(next[key], 150, "inleg stopt op het spaardoel");
   assert.strictEqual(context.api.expectedNext(next, settings, 2025, 4)[key], 150);
