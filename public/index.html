@@ -1498,7 +1498,7 @@ function render(){
     return {
       type, id:item.id, key:item.key, entryKey:item.entryKey, inlegKey:item.inlegKey, doelKey:item.doelKey,
       naam:item.naam, kleur:item.kleur, huidig:p.huidig, doel:p.doel, inleg:p.inleg, rente:p.rente,
-      doelActief:goalActive, einddatumActief:item.einddatumActief === true,
+      doelActief:goalActive, liquide:item.liquide === true, einddatumActief:item.einddatumActief === true,
       eindJaar:item.eindJaar, eindMaand:item.eindMaand,
       goalPoint:p.goalPoint && p.goalPoint !== "al" ? p.goalPoint : null,
       goalNaEind:Boolean(p.goalPoint && p.goalPoint !== "al" && p.eindIndex !== null && monthIndex(p.goalPoint.jaar, p.goalPoint.maand) > p.eindIndex),
@@ -2378,15 +2378,18 @@ function render(){
         ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
           `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
       </div>
-      <button type="button" class="settings-gear ${settingsOpen?"active":""}" onclick="toggleSettings()" aria-expanded="${settingsOpen}" aria-label="Instellingen" title="Instellingen · ${APP_VERSION} · ${BUILD}">⚙</button>
+      <button type="button" class="settings-gear ${settingsOpen?"active":""}" onclick="toggleSettings()" aria-expanded="${settingsOpen}" aria-label="Instellingen" title="Instellingen">⚙</button>
     </div>
     ${settingsOpen?`
     <div class="card settings-panel">
       <div class="flexrow" style="justify-content:space-between;gap:.5rem">
         <h3>Instellingen</h3>
-        <span class="badge" title="App-versie">${APP_VERSION} · ${BUILD}</span>
       </div>
       <div class="space" style="margin-top:.7rem">
+        <div class="flexrow" style="justify-content:space-between">
+          <span style="font-size:.85rem;font-weight:600">Versie</span>
+          <span class="muted" title="App-versie">${APP_VERSION} · ${BUILD}</span>
+        </div>
         <div class="flexrow" style="justify-content:space-between">
           <span style="font-size:.85rem;font-weight:600">Donkere modus</span>
           <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
