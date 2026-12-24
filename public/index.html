@@ -384,7 +384,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
 const APP_VERSION = "v1.7.1";
-const BUILD = "b49"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const BUILD = "b50"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
@@ -897,6 +897,7 @@ let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 let dark = false, demoMode = false, kerstModus = false;
+let demoState = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
 let savingsEdit = {};
 let savingsManage = {};
@@ -911,7 +912,7 @@ let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (star
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
 
-const DEMO_MELDING = "Demo-modus staat aan: aanpassen is uitgeschakeld. Zet hem uit onderaan het Overzicht.";
+const DEMO_MELDING = "Demo-modus staat aan: alleen tijdelijk potjes toevoegen is toegestaan. Zet hem uit om echte gegevens aan te passen.";
 
 const PERIODES = [
   { key:"1m",label:"1 maand",maanden:1 },{ key:"3m",label:"3 maanden",maanden:3 },
@@ -1055,7 +1056,6 @@ function setPotFormOptie(key, value){
   }
 }
 function togglePotForm(type = "custom"){
-  if(demoMode){ msg = DEMO_MELDING; render(); return; }
   const nextType = type === "kid" ? "kid" : "custom";
   potFormOpen = !(potFormOpen && potForm.type === nextType);
   potForm = nieuwPotForm(nextType);
@@ -1098,9 +1098,18 @@ function savingsPayload(item, automatisch){
     automatisch, kleur:automatisch ? undefined : item.kleur,
   };
 }
+function bestaandeSavingsItems(){
+  const family = demoMode && demoState ? demoState.family : REAL_FAM;
+  return [...normPots(potsFor(family)), ...normKids(kidsFor(family))];
+}
+function pasDemoSavingsItemToe(item){
+  const collection = item.type === "kid" ? "kids" : "pots";
+  demoState.family[collection] = [...(demoState.family[collection] || []), item];
+  demoState.settings = {...demoState.settings, [item.doelKey]:item.doel, [item.inlegKey]:item.inleg};
+}
 function maakNieuwePot(naam, kleur){
   let id = uid() + uid();
-  while((state.pots || []).some(pot => pot.id === id)) id = uid() + uid();
+  while(bestaandeSavingsItems().some(item => item.id === id)) id = uid() + uid();
   const timestamp = now();
   return normPot({...potForm, ...formSavingsValues(potForm), id, naam, kleur, createdAt:timestamp, updatedAt:timestamp});
 }
@@ -1113,13 +1122,18 @@ function pasPotToeLokaal(pot){
   saveLocal(state); pushSoon();
 }
 async function voegPotToe(){
-  if(demoMode){ msg = DEMO_MELDING; render(); return; }
   if(potSaving) return;
   const naam = potForm.naam.trim();
   const error = potFormError(potForm);
   if(error){ msg = error; render(); return; }
   const automatisch = !potForm.kleur;
-  const pot = maakNieuwePot(naam, automatisch ? kiesVrijePotKleur() : potForm.kleur);
+  const pot = maakNieuwePot(naam, automatisch ? kiesVrijePotKleur(bestaandeSavingsItems()) : potForm.kleur);
+  if(demoMode){
+    pasDemoSavingsItemToe(pot);
+    potFormOpen = false; potForm = nieuwPotForm("custom");
+    msg = "Demo-spaarpot toegevoegd; deze wijziging is tijdelijk en wordt niet opgeslagen.";
+    render(); return;
+  }
   if(navigator.onLine){
     potSaving = true; msg = ""; render();
     try{
@@ -1151,7 +1165,7 @@ async function voegPotToe(){
 }
 function maakNieuweKid(naam, kleur){
   let id = uid() + uid();
-  while([...(state.kids || []), ...(state.pots || [])].some(item => item.id === id)) id = uid() + uid();
+  while(bestaandeSavingsItems().some(item => item.id === id)) id = uid() + uid();
   const timestamp = now();
   return normKid({...potForm, ...formSavingsValues(potForm), id, naam, kleur, createdAt:timestamp, updatedAt:timestamp});
 }
@@ -1164,13 +1178,18 @@ function pasKidToeLokaal(kid){
   saveLocal(state); pushSoon();
 }
 async function voegKidToe(){
-  if(demoMode){ msg = DEMO_MELDING; render(); return; }
   if(potSaving) return;
   const naam = potForm.naam.trim();
   const error = potFormError(potForm);
   if(error){ msg = error; render(); return; }
   const automatisch = !potForm.kleur;
-  const kid = maakNieuweKid(naam, automatisch ? kiesVrijePotKleur() : potForm.kleur);
+  const kid = maakNieuweKid(naam, automatisch ? kiesVrijePotKleur(bestaandeSavingsItems()) : potForm.kleur);
+  if(demoMode){
+    pasDemoSavingsItemToe(kid);
+    potFormOpen = false; potForm = nieuwPotForm("custom");
+    msg = "Demo-kinderpotje toegevoegd; deze wijziging is tijdelijk en wordt niet opgeslagen.";
+    render(); return;
+  }
   if(navigator.onLine){
     potSaving = true; msg = ""; render();
     try{
@@ -1242,10 +1261,10 @@ function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 
 function render(){
-  const D = demoMode && DEMO ? DEMO : state;
-  const FAM = demoMode && DEMO ? {...DEMO.family, kids:normKids(DEMO.family.kids), pots:normPots(DEMO.family.pots)} : REAL_FAM;
+  const D = demoMode && DEMO ? demoState : state;
+  const FAM = demoMode && DEMO ? {...demoState.family, kids:normKids(demoState.family.kids), pots:normPots(demoState.family.pots)} : REAL_FAM;
   const KIND_NAMEN = "Kinderpotjes";
-  const HYP = demoMode && DEMO ? DEMO.hypotheek : {
+  const HYP = demoMode && DEMO ? demoState.hypotheek : {
     origineel: num(D.settings, "hypoOrigineel"), resterend: num(D.settings, "hypoRest"),
     maandlast: num(D.settings, "hypoMaandlast"), woz: num(D.settings, "hypoWoz"),
     wozPeildatum: D.settings.hypoWozPeildatum || "",
@@ -1588,7 +1607,7 @@ function render(){
       </div>`;
   };
   const formIsKid = potForm.type === "kid";
-  const potFormKaart = potFormOpen && !demoMode ? `
+  const potFormKaart = potFormOpen ? `
     <div class="card" style="margin-top:.6rem;border-style:dashed">
       <div class="flexrow" style="justify-content:space-between;gap:.5rem">
         <h3>${formIsKid?"Nieuw kinderpotje":"Nieuwe spaarpot"}</h3>
@@ -1627,16 +1646,17 @@ function render(){
       </div>
       <button class="btn green" style="width:100%;margin-top:.7rem" onclick="${formIsKid?"voegKidToe":"voegPotToe"}()" ${potSaving?"disabled":""}>${potSaving?"Bezig met toevoegen…":formIsKid?"Kinderpotje toevoegen":"Spaarpot toevoegen"}</button>
     </div>` : "";
-  const customPotsKaart = (!demoMode || savingsItems.length) ? `
+  const customPotsKaart = (!demoMode || savingsItems.length || Boolean(DEMO)) ? `
     <div class="card" style="margin:.5rem 0">
       <div class="flexrow" style="justify-content:space-between;gap:.5rem">
         <h3>Spaarpotjes</h3><span class="muted" style="font-size:.75rem">${savingsItems.length} ${savingsItems.length===1?"potje":"potjes"}</span>
       </div>
       ${savingsItems.length ? `<div class="grid g2" style="margin-top:.6rem">${savingsItems.map(savingsCard).join("")}</div>` : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
-      ${!demoMode?`<div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
+      <div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
         <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen && potForm.type==="custom"}">${potFormOpen && potForm.type==="custom"?"Sluiten":"+ voeg spaarpot toe"}</button>
         <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('kid')" aria-expanded="${potFormOpen && potForm.type==="kid"}">${potFormOpen && potForm.type==="kid"?"Sluiten":"+ voeg kinderpotje toe"}</button>
-      </div>`:""}
+      </div>
+      ${demoMode?`<p class="muted" style="font-size:.75rem;margin-top:.45rem">Toegevoegde potjes zijn alleen voor deze demo en worden niet opgeslagen of gesynchroniseerd.</p>`:""}
       ${potFormKaart}
     </div>` : "";
 
@@ -2129,7 +2149,7 @@ function render(){
           <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
         </div>
         <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sneeuw en een kleine kerstdecoratie op dit toestel.</div>
-        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Aanpassen is uitgeschakeld tot je de demo-modus uit zet.</div>`:""}
+        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt tijdelijk potjes toevoegen; bestaande gegevens blijven alleen-lezen en niets wordt opgeslagen.</div>`:""}
         <div>
           <div class="flexrow" style="justify-content:space-between">
             <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
@@ -2377,6 +2397,9 @@ function toggleDark(){
 function toggleDemo(){
   if(!demoMode && !DEMO){ msg = "Demo-data is niet geconfigureerd op deze server."; render(); return; }
   demoMode = !demoMode;
+  demoState = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
+  potFormOpen = false;
+  potForm = nieuwPotForm();
   try{ localStorage.setItem("finhub-demo", demoMode?"1":"0"); }catch(e){}
   msg = demoMode ? "" : "Demo-modus uit: je ziet weer de echte data.";
   render();
