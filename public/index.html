@@ -599,6 +599,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
+const WELCOME_KEY = "financiele-hub-welcome-done";
 const APP_VERSION = "v1.7.3";
 const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
@@ -1208,7 +1209,83 @@ function resetIdentity(){
   try{ localStorage.removeItem(IDENTITY_KEY); }catch(e){/* opslag niet beschikbaar */}
   render();
 }
+function wisselProfiel(){
+  try{ localStorage.removeItem(IDENTITY_KEY); }catch(e){/* opslag niet beschikbaar */}
+  try{ localStorage.removeItem(WELCOME_KEY); }catch(e){/* opslag niet beschikbaar */}
+  welcomeStap = 4;
+  render();
+}
 function toggleKleurPicker(key){ kleurPickerOpen = kleurPickerOpen === key ? null : key; render(); }
+
+function isNieuweInstallatie(){
+  if(PEOPLE.length === 0) return true;
+  const heeftAangepasteNaam = PEOPLE.some(p => {
+    const custom = String(state?.settings?.[personNaamKey(p)] || "").trim();
+    return custom.length > 0 && custom !== p.naam;
+  });
+  if(heeftAangepasteNaam) return false;
+  const configNamenZijnPlaceholders = PEOPLE.every(p =>
+    /^Persoon [A-Z]$/i.test(String(p.naam || "").trim()) || !String(p.naam || "").trim()
+  );
+  return configNamenZijnPlaceholders;
+}
+function welcomeDone(){
+  try{ return !!localStorage.getItem(WELCOME_KEY); }catch(e){ return true; }
+}
+function markeerWelcomeDone(){
+  try{ localStorage.setItem(WELCOME_KEY, "1"); }catch(e){/* opslag niet beschikbaar */}
+}
+
+let welcomeStap = 0; // 0=verborgen, 1=setup naam, 2=partner ja/nee, 3=partner info, 4=wie ben jij
+let welcomeForm = { naam:"", geboortejaar:"", kleur:"", partnerNaam:"", partnerGeboortejaar:"", partnerKleur:"", heeftPartner:false };
+function toonWelcome(){
+  if(welcomeDone()) { welcomeStap = 0; return; }
+  try{
+    if(localStorage.getItem(IDENTITY_KEY)){ markeerWelcomeDone(); welcomeStap = 0; return; }
+  }catch(e){/* opslag niet beschikbaar */}
+  welcomeStap = isNieuweInstallatie() ? 1 : 4;
+}
+function sluitWelcome(){
+  markeerWelcomeDone();
+  welcomeStap = 0;
+  render();
+}
+function welcomeStapVolgende(){
+  if(welcomeStap === 1){
+    if(!welcomeForm.naam.trim()) return;
+    const patch = {};
+    const jaar = new Date().getFullYear();
+    if(PEOPLE[0]){
+      patch[personNaamKey(PEOPLE[0])] = welcomeForm.naam.trim().slice(0, 60);
+      if(welcomeForm.geboortejaar) patch[pensioenGeboortejaarKey(PEOPLE[0])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.geboortejaar) || 1990)));
+      if(isHexColor(welcomeForm.kleur)) patch[personKleurKey(PEOPLE[0])] = welcomeForm.kleur;
+    }
+    setSettings(patch);
+    welcomeStap = 2;
+  } else if(welcomeStap === 2){
+    welcomeStap = welcomeForm.heeftPartner ? 3 : 4;
+  } else if(welcomeStap === 3){
+    if(!welcomeForm.partnerNaam.trim()) return;
+    welcomeStap = 4;
+  }
+  render();
+}
+function welcomeOpslaanEnDoorgaan(){
+  const patch = {};
+  const jaar = new Date().getFullYear();
+  if(welcomeForm.heeftPartner && PEOPLE[1]){
+    patch[personNaamKey(PEOPLE[1])] = welcomeForm.partnerNaam.trim().slice(0, 60);
+    if(welcomeForm.partnerGeboortejaar) patch[pensioenGeboortejaarKey(PEOPLE[1])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.partnerGeboortejaar) || 1990)));
+    if(isHexColor(welcomeForm.partnerKleur)) patch[personKleurKey(PEOPLE[1])] = welcomeForm.partnerKleur;
+  }
+  setSettings(patch);
+  welcomeStap = 4;
+  render();
+}
+function welcomeKiesIdentiteit(key){
+  setIdentity(key);
+  sluitWelcome();
+}
 let commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
 function nieuweDemoState(){
@@ -1617,6 +1694,65 @@ async function verwijderSavingsItem(type, id){
 }
 function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
+
+function renderWelcomeOverlay(s){
+  const overlayStyle = "position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem";
+  const cardStyle = "background:var(--card,#fff);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)";
+  const inputStyle = "width:100%;padding:.5rem .7rem;border:1px solid var(--slate-300);border-radius:.5rem;font-size:.9rem;margin-top:.25rem";
+  const labelStyle = "font-size:.8rem;font-weight:600;display:block;margin-top:.7rem";
+  const btnStyle = "width:100%;padding:.6rem;border:0;border-radius:.6rem;background:var(--slate-900);color:#fff;font-size:.9rem;font-weight:600;cursor:pointer;margin-top:1rem";
+
+  let inhoud = "";
+
+  if(welcomeStap === 1){
+    inhoud = `
+      <h2 style="margin:0 0 .25rem;font-size:1.2rem">👋 Welkom!</h2>
+      <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">Laten we jouw profiel instellen.</p>
+      <label style="${labelStyle}">Jouw naam</label>
+      <input type="text" maxlength="60" value="${esc(welcomeForm.naam)}" placeholder="Bijv. Peter" style="${inputStyle}" onchange="welcomeForm.naam=this.value" oninput="welcomeForm.naam=this.value">
+      <label style="${labelStyle}">Geboortejaar</label>
+      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.geboortejaar)}" placeholder="Bijv. 1985" style="${inputStyle}" onchange="welcomeForm.geboortejaar=this.value" oninput="welcomeForm.geboortejaar=this.value">
+      <label style="${labelStyle}">Jouw kleur</label>
+      <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
+        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.kleur='${k}';render()" aria-label="Kleur ${k}" style="width:1.8rem;height:1.8rem;border-radius:9999px;border:2px solid ${welcomeForm.kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+      </div>
+      <button type="button" style="${btnStyle}" onclick="welcomeStapVolgende()">Doorgaan</button>`;
+  } else if(welcomeStap === 2){
+    inhoud = `
+      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Gebruikt je partner de app ook?</h2>
+      <p class="muted" style="font-size:.85rem;margin:0 0 1rem">Je kunt later altijd nog een profiel toevoegen.</p>
+      <button type="button" style="${btnStyle}" onclick="welcomeForm.heeftPartner=true;welcomeStapVolgende()">Ja, voeg partner toe</button>
+      <button type="button" onclick="welcomeForm.heeftPartner=false;welcomeStapVolgende()" style="width:100%;padding:.6rem;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:var(--slate-700);font-size:.9rem;font-weight:600;cursor:pointer;margin-top:.5rem">Nee, alleen ik</button>`;
+  } else if(welcomeStap === 3){
+    inhoud = `
+      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Partner toevoegen</h2>
+      <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">De gegevens van je partner.</p>
+      <label style="${labelStyle}">Naam partner</label>
+      <input type="text" maxlength="60" value="${esc(welcomeForm.partnerNaam)}" placeholder="Bijv. Cristine" style="${inputStyle}" onchange="welcomeForm.partnerNaam=this.value" oninput="welcomeForm.partnerNaam=this.value">
+      <label style="${labelStyle}">Geboortejaar</label>
+      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.partnerGeboortejaar)}" placeholder="Bijv. 1988" style="${inputStyle}" onchange="welcomeForm.partnerGeboortejaar=this.value" oninput="welcomeForm.partnerGeboortejaar=this.value">
+      <label style="${labelStyle}">Kleur partner</label>
+      <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
+        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.partnerKleur='${k}';render()" aria-label="Kleur ${k}" style="width:1.8rem;height:1.8rem;border-radius:9999px;border:2px solid ${welcomeForm.partnerKleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+      </div>
+      <button type="button" style="${btnStyle}" onclick="welcomeOpslaanEnDoorgaan()">Opslaan en doorgaan</button>`;
+  } else if(welcomeStap === 4){
+    const personen = PEOPLE.map(p => ({ person:p, naam:personNaam(p, s), kleur:personKleur(p, s) }));
+    inhoud = `
+      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Wie ben jij?</h2>
+      <p class="muted" style="font-size:.85rem;margin:0 0 1rem">Kies je profiel om te beginnen.</p>
+      <div style="display:flex;flex-direction:column;gap:.5rem">
+        ${personen.map(({person, naam, kleur}) => `<button type="button" onclick="welcomeKiesIdentiteit('${esc(cleanKey(person.key))}')" style="display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--slate-200);border-radius:.7rem;background:transparent;cursor:pointer;font-size:.95rem;font-weight:600;text-align:left">
+          <span class="avatar" style="background:${kleur};width:2rem;height:2rem;font-size:.85rem">${esc(naam[0] || "?")}</span>
+          ${esc(naam)}
+        </button>`).join("")}
+      </div>`;
+  }
+
+  return `<div style="${overlayStyle}" onclick="if(event.target===this&&welcomeStap===4)sluitWelcome()">
+    <div style="${cardStyle}">${inhoud}</div>
+  </div>`;
+}
 
 function render(){
   const D = demoMode && DEMO ? demoState : state;
@@ -2529,6 +2665,7 @@ function render(){
     ${msg?`<div class="msg">${msg}</div>`:""}`;
 
   document.getElementById("app").innerHTML = `
+    ${welcomeStap > 0 ? renderWelcomeOverlay(s) : ""}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
         <div style="min-width:0">
@@ -2570,19 +2707,8 @@ function render(){
           const gebKey = pensioenGeboortejaarKey(person);
           const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
           const pickerOpen = kleurPickerOpen === person.key;
-          const identitySet = (() => { try{ return !!localStorage.getItem(IDENTITY_KEY); }catch(e){ return false; } })();
           return `<div>
           <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Mijn gegevens</div>
-          ${!identitySet && PEOPLE.length > 1 ? `<div style="margin-bottom:.55rem">
-            <div class="muted" style="font-size:.75rem;margin-bottom:.35rem">Wie ben jij?</div>
-            <div class="flexrow" style="gap:.35rem;flex-wrap:wrap">
-              ${FAM.people.map(p => {
-                const nm = personNaam(p, s);
-                return `<button type="button" class="pill" onclick="setIdentity('${esc(cleanKey(p.key))}')" style="display:inline-flex;align-items:center;gap:.35rem">
-                  <span class="avatar" style="background:${personKleur(p, s)};width:1.1rem;height:1.1rem;font-size:.55rem">${esc(nm[0] || "?")}</span>${esc(nm)}</button>`;
-              }).join("")}
-            </div>
-          </div>` : ""}
           <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
             <div class="flexrow" style="gap:.55rem;align-items:center">
               <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex">
@@ -2595,7 +2721,7 @@ function render(){
               ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
             </div>` : ""}
           </div>
-          ${identitySet && PEOPLE.length > 1 ? `<button type="button" onclick="resetIdentity()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
+          ${PEOPLE.length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
         </div>`;
         })()}
 
@@ -3016,6 +3142,7 @@ maakSneeuw();
 })();
 saveLocal(state);
 if(demoMode && !DEMO) demoMode = false;
+toonWelcome();
 render();
 autoPilot();
 if("serviceWorker" in navigator){
@@ -3033,6 +3160,7 @@ window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOpti
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
 window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity; window.toggleKleurPicker = toggleKleurPicker;
+window.welcomeStapVolgende = welcomeStapVolgende; window.welcomeOpslaanEnDoorgaan = welcomeOpslaanEnDoorgaan; window.welcomeKiesIdentiteit = welcomeKiesIdentiteit; window.sluitWelcome = sluitWelcome; window.wisselProfiel = wisselProfiel;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
