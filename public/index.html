@@ -46,14 +46,34 @@
   .settings-gear.active{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
   .settings-panel{margin-top:.5rem;padding:.8rem 1rem}
   .footer-version{text-align:right;color:var(--slate-400);font-size:.68rem;padding:.35rem .2rem 0}
-  .insight-grid{display:grid;gap:.6rem;margin-top:.7rem}
-  @media(min-width:768px){.insight-grid{grid-template-columns:repeat(4,1fr)}}
-  .insight-item{background:var(--slate-50);border:1px solid var(--slate-200);border-radius:.55rem;padding:.65rem}
-  .insight-value{font-size:1.15rem;font-weight:700;margin:.2rem 0}
-  .insight-compare-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;border-top:1px solid var(--slate-200);padding:.65rem 0;font-size:.85rem}
-  .insight-compare-row:first-of-type{border-top:0}
-  .insight-delta{text-align:right;flex:none;font-weight:700}
-  .insight-delta span{display:block;color:var(--slate-500);font-size:.7rem;font-weight:500;margin-top:.15rem}
+  .insight-health-list{display:grid;gap:.5rem;margin-top:.7rem}
+  .insight-health-row{display:flex;align-items:flex-start;gap:.65rem;padding:.65rem .7rem;border-radius:.6rem;background:var(--slate-50)}
+  .insight-health-icon{width:2rem;height:2rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(100,116,139,.12);font-size:1rem;flex:none}
+  .insight-health-copy{flex:1;min-width:0}
+  .insight-health-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .insight-health-label{font-size:.85rem}
+  .insight-health-status{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:700;white-space:nowrap}
+  .insight-health-dot{width:.55rem;height:.55rem;border-radius:50%;flex:none}
+  .insight-health-row p{font-size:.75rem;line-height:1.35;color:var(--slate-600);margin:.2rem 0 0}
+  .insight-health-goed{background:#ecfdf5}
+  .insight-health-goed .insight-health-status{color:#047857}
+  .insight-health-goed .insight-health-dot{background:#10b981;box-shadow:0 0 0 3px #d1fae5}
+  .insight-health-medium{background:#fffbeb}
+  .insight-health-medium .insight-health-status{color:#92400e}
+  .insight-health-medium .insight-health-dot{background:#f59e0b;box-shadow:0 0 0 3px #fef3c7}
+  .insight-health-laag{background:#fef2f2}
+  .insight-health-laag .insight-health-status{color:#b91c1c}
+  .insight-health-laag .insight-health-dot{background:#ef4444;box-shadow:0 0 0 3px #fee2e2}
+  .insight-health-neutraal .insight-health-status{color:var(--slate-600)}
+  .insight-health-neutraal .insight-health-dot{background:#94a3b8}
+  .insight-focus{display:grid;gap:.45rem;margin-top:.65rem}
+  @media(min-width:768px){.insight-focus{grid-template-columns:1fr 1fr}}
+  .insight-focus-item{display:flex;align-items:flex-start;gap:.4rem;padding:.5rem .6rem;border-radius:.5rem;background:var(--slate-50);font-size:.75rem;line-height:1.35}
+  .insight-focus-item b{flex:none}
+  .insight-focus-goed{background:#ecfdf5;color:#047857}
+  .insight-focus-medium{background:#fffbeb;color:#92400e}
+  .insight-focus-laag{background:#fef2f2;color:#b91c1c}
+  .insight-focus-neutraal{color:var(--slate-600)}
   .insight-source{font-size:.72rem;line-height:1.5;margin-top:.65rem}
   .insight-source a{color:inherit}
   .pillrow{display:flex;flex-wrap:wrap;gap:.35rem}
@@ -144,9 +164,16 @@
   .dark .settings-gear{background:#1e293b;border-color:#334155;color:#cbd5e1}
   .dark .settings-gear.active{background:#475569;border-color:#475569;color:#fff}
   .dark .footer-version{color:#64748b}
-  .dark .insight-item{background:#0f172a;border-color:#334155}
-  .dark .insight-compare-row{border-color:#334155}
-  .dark .insight-delta span{color:#94a3b8}
+  .dark .insight-health-row,.dark .insight-focus-item{background:#0f172a}
+  .dark .insight-health-row p{color:#cbd5e1}
+  .dark .insight-health-dot{box-shadow:none}
+  .dark .insight-health-goed,.dark .insight-focus-goed{background:#06281f}
+  .dark .insight-health-goed .insight-health-status,.dark .insight-focus-goed{color:#6ee7b7}
+  .dark .insight-health-medium,.dark .insight-focus-medium{background:#451a03}
+  .dark .insight-health-medium .insight-health-status,.dark .insight-focus-medium{color:#fbbf24}
+  .dark .insight-health-laag,.dark .insight-focus-laag{background:#450a0a}
+  .dark .insight-health-laag .insight-health-status,.dark .insight-focus-laag{color:#fca5a5}
+  .dark .insight-health-neutraal .insight-health-status,.dark .insight-focus-neutraal{color:#cbd5e1}
   .dark .btn{background:#475569}
   .dark .btn.green{background:#065f46}
   .dark .btn.orange{background:#c2410c}
@@ -222,7 +249,7 @@
   body.kerst .btn.red{background:#450a0a;border-color:#fb7185;color:#fecdd3}
   body.kerst .btn.orange{background:linear-gradient(135deg,#f59e0b,#fde68a);border-color:#fde68a;color:#451a03}
   body.kerst input[type=number],body.kerst input[type=text],body.kerst textarea,body.kerst select{background:#020617;color:#f8fafc;border-color:#22d3ee}
-  body.kerst .row,body.kerst .note,body.kerst .insight-item,body.kerst .updatepanel{background:#082f49;border-color:#0e7490;color:#f8fafc}
+  body.kerst .row,body.kerst .note,body.kerst .updatepanel{background:#082f49;border-color:#0e7490;color:#f8fafc}
   body.kerst .badge{background:#164e63;border-color:#22d3ee;color:#ecfeff}
   body.kerst .badge.ok{background:#166534;border-color:#4ade80;color:#fff}
   body.kerst .badge.amber{background:#451a03;border-color:#fbbf24;color:#fde68a}
@@ -234,6 +261,15 @@
   body.kerst .savings-warning,body.kerst .demo{background:#451a03;border-color:#fbbf24;color:#fde68a}
   body.kerst .savings-surplus{background:#052e16;border-color:#4ade80;color:#bbf7d0}
   body.kerst .savings-prognose{color:#bae6fd}
+  body.kerst .insight-health-row p{color:#e0f2fe}
+  body.kerst .insight-health-dot{box-shadow:none}
+  body.kerst .insight-health-goed,body.kerst .insight-focus-goed{background:#052e16}
+  body.kerst .insight-health-goed .insight-health-status,body.kerst .insight-focus-goed{color:#4ade80}
+  body.kerst .insight-health-medium,body.kerst .insight-focus-medium{background:#451a03}
+  body.kerst .insight-health-medium .insight-health-status,body.kerst .insight-focus-medium{color:#fde68a}
+  body.kerst .insight-health-laag,body.kerst .insight-focus-laag{background:#450a0a}
+  body.kerst .insight-health-laag .insight-health-status,body.kerst .insight-focus-laag{color:#fda4af}
+  body.kerst .insight-health-neutraal,body.kerst .insight-focus-neutraal{background:#082f49;color:#bae6fd}
   body.kerst .kid,body.kerst .kidsbox{background:#111c3a;border-color:#f472b6}
   body.kerst .sync{background:#082f49;border-color:#0ea5e9;color:#bae6fd}
   body.kerst .sync.ok{color:#4ade80;border-color:#4ade80}
@@ -418,6 +454,12 @@ function normKids(list){
 }
 const num = (object, key) => Number(object?.[key]) || 0;
 const ratio = (value, target) => Number(target) > 0 ? Number(value) / Number(target) : 0;
+function gezondheidSignaal(waarde, richtlijn){
+  const target = Number(richtlijn) || 0;
+  if(target <= 0) return {niveau:"neutraal", verhouding:0};
+  const verhouding = Math.max(0, Number(waarde) || 0) / target;
+  return {niveau:verhouding >= 1 ? "goed" : verhouding >= .5 ? "medium" : "laag", verhouding};
+}
 const tint = (hex, alpha) => {
   const value = Number.parseInt(hex.slice(1), 16);
   return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},${alpha})`;
@@ -868,6 +910,10 @@ function potVooruit(start, settings, family = REAL_FAM){
   const kidAmounts = kidsFor(family).map((kid) => num(start, kid.key));
   const customPots = potsFor(family);
   const potAmounts = customPots.map((pot) => num(start, pot.entryKey));
+  const potDoelBereikt = customPots.map((pot, index) => {
+    const goal = potDoel(settings, pot);
+    return goal > 0 && potAmounts[index] >= goal;
+  });
   const opnSpaar = settings.opnameSim !== false
     ? ((settings.opnameSpaarKeren||0) * (settings.opnameSpaarBedrag||0)) / 12 : 0;
   const opnBuffer = settings.opnameSim !== false
@@ -888,7 +934,16 @@ function potVooruit(start, settings, family = REAL_FAM){
         kidAmounts[index] = nextSavingsAmount(kidAmounts[index], kid, settings, t, true);
       });
       customPots.forEach((pot, index) => {
-        potAmounts[index] = nextSavingsAmount(potAmounts[index], pot, settings, t, true);
+        const goal = potDoel(settings, pot);
+        if(goal > 0 && potDoelBereikt[index]){
+          potAmounts[index] = 0;
+          return;
+        }
+        const next = nextSavingsAmount(potAmounts[index], pot, settings, t, true);
+        if(goal > 0 && next >= goal){
+          potAmounts[index] = 0;
+          potDoelBereikt[index] = true;
+        }else potAmounts[index] = next;
       });
       if(stortingSpaar) spaar += stortingSpaar;
       if(opnSpaar)   spaar   = Math.max(0, spaar   - opnSpaar);
@@ -1527,9 +1582,6 @@ function render(){
   const totaalNu = latest ? entryTotal(latest, FAM) : 0;
   const overwaardeNu = HYP.woz - HYP.resterend;
   const totaalVermogenNu = totaalNu + overwaardeNu;
-  const financielVermogenNu = totaalNu;
-  const liquideAandeel = financielVermogenNu > 0 ? liquideNu / financielVermogenNu * 100 : 0;
-  const maandInleg = totalInleg(s, FAM);
   const benchmark = inzichtBenchmark(s);
   const liquidePotsCount = potsFor(FAM).filter(pot => pot.liquide === true).length;
   const liquideKidsCount = kidsFor(FAM).filter(kid => kid.liquide === true).length;
@@ -1900,7 +1952,7 @@ function render(){
           <button class="toggle ${potForm.liquide?"on":""}" onclick="setPotFormOptie('liquide',${!potForm.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${potForm.liquide}"><span></span></button>
         </div>
       </div>
-      <p class="muted" style="font-size:.72rem;margin-top:.5rem">Algemene potjes stoppen bij hun doel en einddatum. Kinderpotjes gebruiken een richtdoel, kunnen na de einddatum nog rente krijgen en worden samen in projectie en historie getoond. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
+      <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en blijven doorlopen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
         <span class="muted" style="font-size:.8rem;font-weight:600">Kleur</span>
         <div class="pillrow" style="margin-top:.35rem;align-items:center">
@@ -1924,56 +1976,61 @@ function render(){
       ${potFormKaart}
     </div>` : "";
 
-  const inzichtKaart = (label, value, tekst) => `
-    <div class="insight-item">
-      <div class="muted">${esc(label)}</div>
-      <div class="insight-value">${esc(value)}</div>
-      <div class="muted">${esc(tekst)}</div>
+  const signaalLabels = {goed:"Sterk", medium:"Opbouw", laag:"Aandacht", neutraal:"Doel nodig"};
+  const bufferSignaal = gezondheidSignaal(bufferNu, bufferDoel);
+  const vermogenSignaal = gezondheidSignaal(totaalVermogenNu, benchmark.vermogen);
+  const liquideSignaal = gezondheidSignaal(liquideNu, benchmark.liquide);
+  const beleggingsSignaal = gezondheidSignaal(belegdNu, benchmark.beleggingen);
+  const gezondheidsSignalen = latest ? [
+    {
+      label:"Noodbuffer", icon:"🛡️", ...bufferSignaal,
+      tekst:bufferDoel <= 0 ? "Stel een bufferdoel in." : bufferNu >= bufferDoel ? `${eur(bufferNu)} · bufferdoel gehaald.` : `${eur(bufferNu)} van ${eur(bufferDoel)} · nog ${eur(bufferDoel-bufferNu)}.`,
+      aandacht:bufferDoel <= 0 ? "Stel een bufferdoel in." : "Buffer verder opbouwen.", sterk:"Noodbuffer op orde.",
+    },
+    {
+      label:"Vermogen", icon:"🏠", ...vermogenSignaal,
+      tekst:`Incl. overwaarde ${eur(totaalVermogenNu)} · excl. ${eur(totaalNu)} · mediaan ${eur(benchmark.vermogen)}.`,
+      aandacht:"Vermogen verder opbouwen.", sterk:"Vermogen boven de mediaan.",
+    },
+    {
+      label:"Liquide spaargeld", icon:"💰", ...liquideSignaal,
+      tekst:`${eur(liquideNu)} · mediaan ${eur(benchmark.liquide)}.`,
+      aandacht:"Liquide spaargeld verder opbouwen.", sterk:"Liquide spaargeld boven de mediaan.",
+    },
+  ] : [];
+  if(latest && benchmark.beleggingen > 0) gezondheidsSignalen.push({
+    label:"Beleggingen", icon:"📈", ...beleggingsSignaal,
+    tekst:`${eur(belegdNu)} · mediaan ${eur(benchmark.beleggingen)}.`,
+    aandacht:"Beleggingen verder opbouwen.", sterk:"Beleggingen boven de mediaan.",
+  });
+  const signaalStatus = signaal => `${signaalLabels[signaal.niveau]}${signaal.niveau === "neutraal" ? "" : ` · ${Math.floor(signaal.verhouding*100)}%`}`;
+  const gezondheidRij = signaal => `
+    <div class="insight-health-row insight-health-${signaal.niveau}">
+      <span class="insight-health-icon" aria-hidden="true">${signaal.icon}</span>
+      <div class="insight-health-copy">
+        <div class="insight-health-heading">
+          <b class="insight-health-label">${esc(signaal.label)}</b>
+          <span class="insight-health-status"><span class="insight-health-dot" aria-hidden="true"></span>${esc(signaalStatus(signaal))}</span>
+        </div>
+        <p>${esc(signaal.tekst)}</p>
+      </div>
     </div>`;
-  const inzichtKaarten = [
-    {
-      label:"Noodbuffer",
-      value:bufferDoel > 0 ? `${Math.round(bufferPct*100)}%` : eur(bufferNu),
-      tekst:bufferDoel <= 0 ? "Stel een bufferdoel in om je vangnet te volgen." : bufferNu >= bufferDoel ? `Doel gehaald: ${eur(bufferNu)} van ${eur(bufferDoel)}.` : `Nog ${eur(Math.max(0, bufferDoel-bufferNu))} tot het bufferdoel.`,
-    },
-    {
-      label:"Groei dit jaar",
-      value:ytdDelta !== null ? signedEur(ytdDelta) : "—",
-      tekst:ytdDelta !== null ? "Verandering van het financiële totaal ten opzichte van het eerste maandpunt dit jaar." : "Nog niet genoeg historie voor een jaarvergelijking.",
-    },
-    {
-      label:"Direct beschikbaar",
-      value:`${Math.round(liquideAandeel)}%`,
-      tekst:financielVermogenNu > 0 ? `${eur(liquideNu)} van ${eur(financielVermogenNu)} aan tegoeden is liquide.` : "Nog geen tegoeden om te verdelen.",
-    },
-    {
-      label:"Vaste inleg",
-      value:`${eur(maandInleg)}/m`,
-      tekst:"De huidige maandelijkse inleg over alle rekeningen en potjes.",
-    },
-  ];
-  const vergelijkingsRij = (label, actual, mediaan) => {
-    const verschil = actual - mediaan;
-    const relatie = verschil > 0 ? "boven de mediaan" : verschil < 0 ? "onder de mediaan" : "gelijk aan de mediaan";
-    return `<div class="insight-compare-row"><div><b>${esc(label)}</b><div class="muted">${eur(actual)} · mediaan ${eur(mediaan)}</div></div><div class="insight-delta">${esc(signedEur(verschil))}<span>${relatie}</span></div></div>`;
-  };
-  const inzichtVergelijking = latest ? `
-    <div style="margin-top:1rem">
-      <h3 style="font-size:.9rem">Vergelijking met Nederland</h3>
-      <p class="muted" style="margin-top:.25rem">${esc(benchmark.label)}${benchmark.leeftijd ? ` · ${esc(benchmark.groep)} · leeftijd ${benchmark.leeftijd}` : ""}</p>
-      ${vergelijkingsRij("Totaal vermogen incl. overwaarde", totaalVermogenNu, benchmark.vermogen)}
-      ${vergelijkingsRij("Liquide tegoeden", liquideNu, benchmark.liquide)}
-      ${benchmark.beleggingen > 0 ? vergelijkingsRij("Beleggingen (BUX + ING)", belegdNu, benchmark.beleggingen) : ""}
-      <p class="muted insight-source">Richtlijn: <a href="https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table" target="_blank" rel="noopener noreferrer">CBS StatLine, vermogenscijfers 2024</a>. De leeftijdsgroep van de hoofdkostwinner bepaalt de automatische mediaan. Totaalvermogen is hier inclusief overwaarde; pensioenaanspraken en niet-geregistreerde schulden zitten niet in FinHub. Pas leeftijd en benchmarkbedragen aan via ⚙️ Instellingen voor een betere vergelijking.</p>
-    </div>` : `<p class="muted" style="margin-top:.8rem">Leg een maand vast om jullie vermogen met de Nederlandse mediaan te vergelijken.</p>`;
+  const signaalRang = {laag:0, neutraal:1, medium:2, goed:3};
+  const aandachtSignaal = gezondheidsSignalen.filter(signaal => signaal.niveau !== "goed").sort((a,b) => signaalRang[a.niveau]-signaalRang[b.niveau] || a.verhouding-b.verhouding)[0];
+  const sterkSignaal = gezondheidsSignalen.filter(signaal => signaal.niveau === "goed").sort((a,b) => b.verhouding-a.verhouding)[0];
+  const focusItem = (label, niveau, tekst) => `<div class="insight-focus-item insight-focus-${niveau}"><b>${label}:</b><span>${esc(tekst)}</span></div>`;
   const inzichtenPaneel = `
     <div class="card" style="margin:.5rem 0">
       <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h3>Inzichten</h3><span class="badge">hoe staan jullie ervoor?</span>
+        <h3>Inzichten</h3><span class="badge" title="Groen: vanaf 100% · oranje: 50–99% · rood: onder 50% van doel of mediaan">Gezondheid</span>
       </div>
-      <p class="muted" style="margin-top:.35rem">Een momentopname van jullie buffer, groei, verdeling en inleg.</p>
-      <div class="insight-grid">${inzichtKaarten.map(item => inzichtKaart(item.label, item.value, item.tekst)).join("")}</div>
-      ${inzichtVergelijking}
+      ${latest ? `
+      <div class="insight-health-list">${gezondheidsSignalen.map(gezondheidRij).join("")}</div>
+      <div class="insight-focus">
+        ${focusItem("Aandacht", aandachtSignaal ? aandachtSignaal.niveau : "goed", aandachtSignaal ? aandachtSignaal.aandacht : "Geen direct aandachtspunt.")}
+        ${focusItem("Sterk", sterkSignaal ? "goed" : "neutraal", sterkSignaal ? sterkSignaal.sterk : "Nog geen signaal boven de richtlijn.")}
+      </div>
+      <p class="muted insight-source"><a href="https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table" target="_blank" rel="noopener noreferrer">CBS 2024</a> · ${esc(benchmark.label)}${benchmark.leeftijd ? ` · ${benchmark.leeftijd} jaar (${esc(benchmark.groep)})` : ""} · richtlijn, geen norm.</p>` : `<p class="muted" style="margin-top:.8rem">Leg een maand vast voor jullie gezondheidssignalen.</p>`}
     </div>`;
 
   const overzicht = `
@@ -2183,7 +2240,7 @@ function render(){
           </div>` : ""}
         </div>
       </div>
-      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. De einddatum en het geld-einddoel sturen de inleg en prognose per potje. Pensioen en AOW zitten hier niet in.</p>
+      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Zodra een algemeen spaarpotje zijn geld-doel bereikt, wordt het saldo in die maand opgenomen en stopt de inleg. Kinderpotjes blijven doorlopen. Pensioen en AOW zitten hier niet in.</p>
     </div>`;
 
   const POTJES = [
