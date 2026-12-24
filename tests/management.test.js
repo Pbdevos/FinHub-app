@@ -247,7 +247,7 @@ async function testClientManagement() {
   assert.ok(demoHtml.includes("worden niet opgeslagen of gesynchroniseerd"));
   assert.ok(demoHtml.includes("toggleSavingsManage"), "demopotjes hebben beheer");
   demoContext.toggleSettings();
-  assert.ok(demoContext.elements.get("app").innerHTML.includes("potjes toevoegen, aanpassen en verwijderen"));
+  assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo-modus is actief"));
   demoContext.toggleSettings();
 
   demoContext.togglePotForm("custom");
