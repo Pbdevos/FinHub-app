@@ -2551,7 +2551,7 @@ function render(){
         ${[["overzicht","Overzicht"],["projectie","Projectie"],["historie","Historie"],["inleg","Inleg"]].map(t=>
           `<button class="${tab===t[0]?"active":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("")}
       </div>
-      <button type="button" class="settings-gear ${tab==="instellingen"?"active":""}" onclick="setTab(tab==="instellingen"?"overzicht":"instellingen")" aria-label="Instellingen" title="Instellingen">⚙</button>
+      <button type="button" class="settings-gear ${tab==="instellingen"?"active":""}" onclick="toggleSettingsTab()" aria-label="Instellingen" title="Instellingen">⚙</button>
     </div>
     ${tab==="instellingen"?`
     <div class="card settings-panel">
@@ -2660,6 +2660,7 @@ function render(){
 
 /* ==================== Acties ==================== */
 function setTab(t){ tab = t; msg = ""; render(); }
+function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
 function toggleSeries(k){ series[k] = !series[k]; render(); }
@@ -3017,7 +3018,7 @@ if("serviceWorker" in navigator){
 sync();
 initPush();
 
-window.setTab = setTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
+window.setTab = setTab; window.toggleSettingsTab = toggleSettingsTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
 window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;
