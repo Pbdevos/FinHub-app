@@ -96,7 +96,8 @@ module.exports = function createPlanner(deps) {
       }
       if (planner.mijlpaalPush !== maandSleutel) {
         const sorted = (st.entries || []).slice().sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
-        const items = mijlpalenVoorMaand(sorted, family, settings, config.presentation);
+        const entryIndex = sorted.findIndex(e => e.jaar === j && e.maand === m);
+        const items = mijlpalenVoorMaand(sorted.slice(0, entryIndex + 1), family, settings, config.presentation);
         const gehaald = hypoMijlpaal(settings);
         const hypoEerder = Math.max(Number(planner.hypoMijlpaal) || 0, Number(settings.hypoMijlpaal) || 0);
         const hypoNieuw = gehaald > hypoEerder;

@@ -935,7 +935,12 @@ function potVooruit(start, settings, family = REAL_FAM){
       });
       customPots.forEach((pot, index) => {
         const goal = potDoel(settings, pot);
+        const end = savingsEndIndex(pot);
         if(goal > 0 && potDoelBereikt[index]){
+          potAmounts[index] = 0;
+          return;
+        }
+        if(goal <= 0 && end !== null && t >= end){
           potAmounts[index] = 0;
           return;
         }
@@ -1910,7 +1915,7 @@ function render(){
           <button class="toggle ${potForm.liquide?"on":""}" onclick="setPotFormOptie('liquide',${!potForm.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${potForm.liquide}"><span></span></button>
         </div>
       </div>
-      <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en blijven doorlopen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
+      <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel of, zonder doel, op zijn einddatum eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en blijven doorlopen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
         <span class="muted" style="font-size:.8rem;font-weight:600">Kleur</span>
         <div class="pillrow" style="margin-top:.35rem;align-items:center">
@@ -2078,16 +2083,16 @@ function render(){
   const projSeries = [
     {key:"totaal",seriesKey:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
     {key:"forecast",seriesKey:"totaal",name:"Verwacht (totaal)",color:totaalKleur,width:3,dash:"8 5"},
-    {key:"belegdFc",seriesKey:"belegd",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5"},
-    {key:"spaarFc",seriesKey:"spaar",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5"},
-    {key:"bufferFc",seriesKey:"buffer",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5"},
-    {key:"kids",seriesKey:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5"},
-    ...potsFor(FAM).map(pot => ({key:potForecastKey(pot),seriesKey:pot.key,name:`${pot.naam} (verwacht)`,color:pot.kleur,width:2,dash:"8 5"})),
+    {key:"belegdFc",seriesKey:"belegd",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5",stack:"1"},
+    {key:"kids",seriesKey:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5",stack:"1"},
+    {key:"spaarFc",seriesKey:"spaar",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5",stack:"1"},
+    {key:"bufferFc",seriesKey:"buffer",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5",stack:"1"},
+    ...potsFor(FAM).map(pot => ({key:potForecastKey(pot),seriesKey:pot.key,name:`${pot.naam} (verwacht)`,color:pot.kleur,width:2,dash:"8 5",stack:"1"})),
   ];
   const projToggles = [
     {key:"totaal",label:"Totaal",kleur:totaalKleur},{key:"belegd",label:"Beleggingen",kleur:"#FA500F"},
-    {key:"spaar",label:"Spaargeld",kleur:"#3AA475"},{key:"buffer",label:"Buffer",kleur:"#2A9AF0"},
     {key:"kids",label:KIND_NAMEN,kleur:"#EC4899"},
+    {key:"spaar",label:"Spaargeld",kleur:"#3AA475"},{key:"buffer",label:"Buffer",kleur:"#2A9AF0"},
     ...potsFor(FAM).map(pot => ({key:pot.key,label:pot.naam,kleur:pot.kleur})),
   ];
   const stortingSummary = s.stortingSim === true && num(s, "stortingSpaarKeren") * num(s, "stortingSpaarBedrag") > 0
@@ -2562,11 +2567,11 @@ function setStortingEdit(v){ stortingEdit = v; render(); }
 /* ==================== Push-notificaties ==================== */
 const PUSH = { status: "laden", publicKey: null, abonnees: null };
 function pushInfoTekst(){
-  if(PUSH.status==="aan") return "Aan: op de vastlegdag komt een melding met de maandstand en nieuwe mijlpalen binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ", en bij grote app-updates. Ook als de app dicht is.";
+  if(PUSH.status==="aan") return "Aan: op de vastlegdag komt een melding met de maandstand en nieuwe mijlpalen binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ", en bij grote app-updates. Nieuwe opmerkingen en potjes geven direct een melding. Ook als de app dicht is.";
   if(PUSH.status==="niet-ondersteund") return "Deze browser ondersteunt geen push-notificaties.";
   if(PUSH.status==="onbekend") return "Server onbereikbaar; push kan nu niet worden ingesteld.";
   if(PUSH.status==="laden") return "Push-status laden…";
-  return "Ontvang een melding op de vastlegdag met de maandstand en mijlpalen, en bij grote app-updates. Eenmalig toestemming geven voor meldingen volstaat.";
+  return "Ontvang een melding op de vastlegdag met de maandstand en mijlpalen, bij grote app-updates en direct bij nieuwe opmerkingen en potjes. Eenmalig toestemming geven voor meldingen volstaat.";
 }
 function urlB64ToUint8Array(b64){
   const pad = "=".repeat((4 - b64.length % 4) % 4);
@@ -2757,6 +2762,8 @@ function plaatsComment(){
   commentTekst = "";
   msg = "Opmerking geplaatst.";
   render();
+  clearTimeout(SYNC.timer);
+  sync();
 }
 function verwijderComment(entryId, commentId){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }

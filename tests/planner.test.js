@@ -107,6 +107,20 @@ function testRekenkern() {
     "Totaal vermogen door de €1.2.000.",
   ]);
   assert.deepStrictEqual(mijlpalenVoorMaand([jan], family, config.settings, config.presentation), [], "eerste maand heeft geen mijlpalen");
+  const recordFamily = {people:[], kids:[], pots:[]};
+  const recordSettings = {bufferDoel:0};
+  const recordPresentation = {milestoneAmounts:[]};
+  const recordEntries = [
+    {jaar:2025, maand:1, spaar:0},
+    {jaar:2025, maand:2, spaar:50},
+    {jaar:2025, maand:3, spaar:200},
+    {jaar:2025, maand:4, spaar:600},
+  ];
+  const oldRecordItems = mijlpalenVoorMaand(recordEntries.slice(0, 3), recordFamily, recordSettings, recordPresentation);
+  const newRecordItems = mijlpalenVoorMaand(recordEntries, recordFamily, recordSettings, recordPresentation);
+  assert.ok(oldRecordItems.some(item => item.includes("🥇") && item.includes(eur(150))));
+  assert.ok(newRecordItems.some(item => item.includes("🥇") && item.includes(eur(400))));
+  assert.ok(!newRecordItems.some(item => item.includes("🥈") && item.includes(eur(150))), "een oude gouden mijlpaal wordt niet opnieuw als zilver gemeld");
 }
 
 /* ---------- Planner met nep-klok en nep-push ---------- */
@@ -209,6 +223,16 @@ async function testPlanner() {
     assert.strictEqual(h.sent.length, 2, "bestaande maand krijgt toch de maandpush");
     fs.rmSync(h.dataDir, {recursive: true, force: true});
   }
+  {
+    const maart = {id: "three", jaar: 2025, maand: 3, bufferA: 300, bufferB: 150, spaar: 300, bux: 420, ing: 530, kidA: 60, updatedAt: 3};
+    const april = {...maart, id: "four", maand: 4, spaar: 100000, updatedAt: 4};
+    const h = makeHarness({state: nieuwState([jan, feb, maart, april]), settings: {autoPilot: false}, now: new Date(2025, 2, 6, 18, 0)});
+    await h.planner.tick();
+    const mijlpaal = h.sent.find(payload => payload.id === "mijlpaal:2025-03");
+    assert.ok(mijlpaal, "de huidige maand krijgt een mijlpaalpush");
+    assert.ok(!mijlpaal.body.includes(eur(99700)), "een latere maand verandert de push van de huidige maand niet");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
   // Migratie van de oude dag-markering: geen dubbele push na de update.
   {
     const maart = {id: "three", jaar: 2025, maand: 3, bufferA: 300, bufferB: 150, spaar: 300, bux: 420, ing: 530, kidA: 60, updatedAt: 3};
@@ -280,8 +304,8 @@ async function testReleasePushViaServer() {
     const sub = await request(port, "/api/push-subscribe", "POST", {subscription: identity.subscription});
     assert.strictEqual(sub.status, 200);
 
-    const verstuurState = async releases => {
-      const res = await request(port, "/api/state", "POST", {entries: [], releases, releasesUpdatedAt: Date.now()});
+    const verstuurState = async (releases, entries = [], pots = []) => {
+      const res = await request(port, "/api/state", "POST", {entries, pots, releases, releasesUpdatedAt: Date.now()});
       assert.strictEqual(res.status, 200);
     };
     const wachtOpPushes = async aantal => {
@@ -322,6 +346,57 @@ async function testReleasePushViaServer() {
     await wachtOpPushes(2);
     assert.strictEqual(ontvangen.length, 2, "volgende grote release pusht weer");
     assert.strictEqual(decryptPayload(ontvangen[1], identity).id, "release:v1.10");
+
+    const bekendeReleases = [
+      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+      {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
+    ];
+    const comment = {id:"comment-event-1", door:"Alex", tekst:"Dit is een directe testopmerking", tijd:Date.now()};
+    const commentEntry = {...feb, id:"event-feb", comments:[comment], updatedAt:Date.now()};
+    await verstuurState(bekendeReleases, [jan, commentEntry]);
+    await wachtOpPushes(3);
+    assert.strictEqual(ontvangen.length, 3, "een nieuwe comment geeft direct een push");
+    const commentPayload = decryptPayload(ontvangen[2], identity);
+    assert.strictEqual(commentPayload.id, "comment:comment-event-1");
+    assert.ok(commentPayload.titel.includes("feb 2025"));
+    assert.ok(commentPayload.body.includes(comment.tekst));
+    assert.strictEqual(ontvangen[2].headers.urgency, "high");
+
+    await verstuurState(bekendeReleases, [jan, commentEntry]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 3, "dezelfde comment synct niet opnieuw");
+    await verstuurState(bekendeReleases, [jan, {...commentEntry, comments:[{...comment, tekst:"Alleen gewijzigd"}], updatedAt:Date.now() + 1}]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 3, "het wijzigen van een bestaande comment geeft geen nieuwe push");
+    await verstuurState(bekendeReleases, [jan, {...commentEntry, spaar:99999, updatedAt:Date.now() + 2}]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 3, "een historie- of mijlpaalwijziging geeft geen event-push");
+
+    const potResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Eventpot", doel:500, inleg:25, automatisch:true});
+    assert.strictEqual(potResponse.status, 201, potResponse.body);
+    await wachtOpPushes(4);
+    assert.strictEqual(ontvangen.length, 4, "een nieuw potje geeft direct een push");
+    const potPayload = decryptPayload(ontvangen[3], identity);
+    assert.strictEqual(potPayload.id, "pot:eventpot1");
+    assert.ok(potPayload.body.includes("Eventpot"));
+    assert.strictEqual(ontvangen[3].headers.urgency, "high");
+    const retryResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Retry", doel:500, inleg:25});
+    assert.strictEqual(retryResponse.status, 200);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 4, "een pot-retry geeft geen dubbele push");
+
+    const offlinePot = {id:"offlineevent1", naam:"Offline eventpot", doel:400, inleg:20, updatedAt:Date.now()};
+    await verstuurState(bekendeReleases, [jan, commentEntry], [offlinePot]);
+    await wachtOpPushes(5);
+    assert.strictEqual(ontvangen.length, 5, "een offline potje pusht bij synchronisatie");
+    assert.strictEqual(decryptPayload(ontvangen[4], identity).id, "pot:offlineevent1");
+
+    const kidResponse = await request(port, "/api/kids", "POST", {id:"eventkid1", naam:"Eventkind", doel:500, inleg:25, automatisch:true});
+    assert.strictEqual(kidResponse.status, 201, kidResponse.body);
+    await wachtOpPushes(6);
+    assert.strictEqual(ontvangen.length, 6, "een nieuw kinderpotje geeft direct een push");
+    assert.strictEqual(decryptPayload(ontvangen[5], identity).id, "kid:eventkid1");
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => pushServer.close(resolve));
