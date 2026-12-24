@@ -38,7 +38,7 @@ async function testClientManagement() {
   const html = context.elements.get("app").innerHTML;
   assert.ok(html.includes("Noor &lt;b&gt;"));
   assert.ok(html.includes("Vakantie &lt;i&gt;"));
-  assert.ok(html.includes("Spaardoel"));
+  assert.ok(html.includes("Geld-einddoel"));
   assert.ok(html.includes("Beheer"));
   assert.ok(html.includes("toggleSavingsInfo"));
   assert.ok(html.includes("◀"));
@@ -49,7 +49,7 @@ async function testClientManagement() {
 
   context.toggleSavingsManage("custom", customPot.id);
   const manageHtml = context.elements.get("app").innerHTML;
-  assert.ok(manageHtml.includes("Doel aanpassen"));
+  assert.ok(manageHtml.includes("Aanpassen"));
   assert.ok(manageHtml.includes('onclick="verwijderPot'));
   assert.ok(manageHtml.includes("▼"));
   context.toggleSavingsManage("custom", customPot.id);
@@ -60,8 +60,31 @@ async function testClientManagement() {
   assert.ok(context.elements.get("app").innerHTML.includes("Bij de huidige inleg"));
   context.toggleSavingsInfo("kid", kid.id);
   const kidInfoHtml = context.elements.get("app").innerHTML;
-  assert.ok(kidInfoHtml.includes("Verwacht saldo op 18 jaar"));
+  assert.ok(kidInfoHtml.includes("Verwacht saldo op de einddatum"));
   assert.ok(kidInfoHtml.includes("Benodigde maandinleg"));
+
+  const optionContext = makeContext(config);
+  const optionPotId = optionContext.api.getPots()[0].id;
+  optionContext.setSavingsOption("custom", optionPotId, "doelActief", false);
+  assert.strictEqual(optionContext.api.potDoel(optionContext.api.getState().settings, optionContext.api.getPots()[0]), 0);
+  const inactiveState = optionContext.api.getState();
+  const mergedInactive = optionContext.api.mergeStates(inactiveState, {...inactiveState, pots:inactiveState.pots.map(pot => ({...pot}))});
+  assert.strictEqual(mergedInactive.pots[0].doel, customPot.doel, "een uitgeschakeld doel behoudt zijn oude waarde");
+  optionContext.setSavingsOption("custom", optionPotId, "doelActief", true);
+  optionContext.setSavingsOption("custom", optionPotId, "einddatumActief", true);
+  optionContext.setSavingsOption("custom", optionPotId, "eindJaar", 2030);
+  optionContext.setSavingsOption("custom", optionPotId, "eindMaand", 12);
+  optionContext.setSavingsOption("custom", optionPotId, "rente", 2.5);
+  const optionPot = optionContext.api.getPots()[0];
+  assert.strictEqual(optionPot.doelActief, true);
+  assert.strictEqual(optionPot.einddatumActief, true);
+  assert.strictEqual(optionContext.api.savingsEndIndex(optionPot), optionContext.api.monthIndex(2030, 12));
+  assert.strictEqual(optionPot.rente, 2.5);
+  const optionKid = optionContext.api.getKids()[0];
+  assert.strictEqual(optionContext.api.kidRente(optionContext.api.getState().settings, optionKid), 1.5);
+  assert.strictEqual(optionContext.api.nextSavingsAmount(1200, optionKid, optionContext.api.getState().settings, optionContext.api.monthIndex(2037, 1), false), 1225, "een kinderdoel blijft een richtdoel");
+  optionContext.setSavingsOption("kid", optionKid.id, "rente", 3);
+  assert.strictEqual(optionContext.api.kidRente(optionContext.api.getState().settings, optionContext.api.getKids()[0]), 3);
 
   context.setSavingsEdit("kid", kid.id, true);
   assert.ok(context.elements.get("app").innerHTML.includes(`id="doel-kid-${kid.id}"`));
@@ -114,13 +137,16 @@ async function testClientManagement() {
   addContext.setPotFormVeld("naam", "Nieuwe <i>kind</i>");
   addContext.setPotFormVeld("doel", "2000");
   addContext.setPotFormVeld("inleg", "50");
-  addContext.setPotFormVeld("geboortejaar", "2022");
+  addContext.setPotFormVeld("eindJaar", "2040");
+  addContext.setPotFormVeld("eindMaand", "6");
   await addContext.voegKidToe();
   const added = addContext.api.getKids().find(item => item.naam === "Nieuwe <i>kind</i>");
   assert.ok(added, "nieuw kinderpotje is lokaal toegevoegd");
   assert.strictEqual(added.doel, 2000);
   assert.strictEqual(added.inleg, 50);
-  assert.strictEqual(added.volwassen, 2040);
+  assert.strictEqual(added.eindJaar, 2040);
+  assert.strictEqual(added.eindMaand, 6);
+  assert.strictEqual(added.volwassen, undefined);
   assert.strictEqual(addContext.api.getState().settings[added.doelKey], 2000);
   assert.strictEqual(addContext.api.getState().settings[added.inlegKey], 50);
   assert.strictEqual(addContext.api.getState().vooruit[added.key], 50, "nieuwe kinderinleg staat direct in komende inleg");
@@ -156,11 +182,15 @@ async function testServerManagement() {
     assert.ok(ready, "server start op loopback");
     let response = await request(port, "/api/kids", "POST", {id:"badkid01", naam:"Fout jaar", doel:1000, inleg:20, geboortejaar:1800});
     assert.strictEqual(response.status, 400);
+    response = await request(port, "/api/kids", "POST", {id:"baddate1", naam:"Foute datum", doel:1000, inleg:20, einddatumActief:true, eindJaar:2030, eindMaand:13});
+    assert.strictEqual(response.status, 400);
     response = await request(port, "/api/kids", "POST", {id:"newkid01", naam:"Server kind", doel:1000, inleg:25, geboortejaar:2021, automatisch:true});
     assert.strictEqual(response.status, 201, response.body);
     const created = JSON.parse(response.body);
     assert.strictEqual(created.kid.key, "kid_newkid01");
-    assert.strictEqual(created.kid.volwassen, 2039);
+    assert.strictEqual(created.kid.eindJaar, 2039);
+    assert.strictEqual(created.kid.eindMaand, 12);
+    assert.strictEqual(created.kid.volwassen, undefined);
     assert.strictEqual(created.state.kids.length, 2);
     assert.strictEqual(created.state.settings[created.kid.doelKey], 1000);
 

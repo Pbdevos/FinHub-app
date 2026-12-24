@@ -7,10 +7,38 @@ const cleanId = value => String(value || "").replace(/[^A-Za-z0-9_]/g, "");
 const potKeyForId = id => `pot_${cleanId(id)}`;
 const kidKeyForId = id => `kid_${cleanId(id)}`;
 const safeKey = (value, fallback) => /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(String(value || "")) ? String(value) : fallback;
-const potDoel = (settings, pot) => Math.max(0, Number(settings?.[pot.doelKey] ?? pot.doel) || 0);
+const boolValue = (value, fallback) => value === undefined ? fallback : value === true || value === "true";
+const validYear = value => Number.isInteger(Number(value)) && Number(value) >= 1900 && Number(value) <= 9999;
+const validMonth = value => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 12;
+const potDoel = (settings, pot) => pot?.doelActief === false ? 0 : Math.max(0, Number(settings?.[pot.doelKey] ?? pot.doel) || 0);
 const potInleg = (settings, pot) => Math.max(0, Number(settings?.[pot.inlegKey] ?? pot.inleg) || 0);
-const kidDoel = (settings, kid) => Math.max(0, Number(settings?.[kid.doelKey] ?? kid.doel ?? settings?.kindDoel) || 0);
+const kidDoel = (settings, kid) => kid?.doelActief === false ? 0 : Math.max(0, Number(settings?.[kid.doelKey] ?? kid.doel ?? settings?.kindDoel) || 0);
 const kidInleg = (settings, kid) => Math.max(0, Number(settings?.[kid.inlegKey] ?? kid.inleg) || 0);
+const potRente = (settings, pot) => Math.max(0, Number(pot?.rente ?? 0) || 0);
+const kidRente = (settings, kid) => Math.max(0, Number(kid?.rente ?? settings?.kindRente ?? 0) || 0);
+
+function endYear(input) {
+  const value = input?.eindJaar ?? input?.volwassen ?? (input?.geboortejaar ? Number(input.geboortejaar) + 18 : null);
+  return validYear(value) ? Number(value) : null;
+}
+function endMonth(input) {
+  const value = input?.eindMaand ?? input?.volwassenMaand ?? (input?.geboortejaar || input?.volwassen ? 12 : null);
+  return validMonth(value) ? Number(value) : null;
+}
+function endFields(input) {
+  const eindJaar = endYear(input), eindMaand = endMonth(input);
+  const fallback = Boolean(eindJaar && eindMaand);
+  return {eindJaar, eindMaand, einddatumActief:boolValue(input?.einddatumActief, fallback)};
+}
+function savingsEndIndex(item) {
+  return item?.einddatumActief === true && validYear(item?.eindJaar) && validMonth(item?.eindMaand)
+    ? Number(item.eindJaar) * 12 + Number(item.eindMaand) - 1 : null;
+}
+function renteValue(input) {
+  if (input?.rente === undefined || input?.rente === null || input?.rente === "") return undefined;
+  const value = Number(input.rente);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
 
 function freeColor(existing = []) {
   const used = new Set([...FIXED_POT_COLORS, ...existing.map(pot => pot.kleur)].filter(Boolean).map(kleur => String(kleur).toLowerCase()));
@@ -32,14 +60,15 @@ function normalizePot(input, options = {}) {
   }
   const doel = input.doel === undefined ? 0 : Number(input.doel);
   const inleg = input.inleg === undefined ? 0 : Number(input.inleg);
-  if (!Number.isFinite(doel) || doel < 0 || !Number.isFinite(inleg) || inleg < 0) return null;
+  const rente = renteValue(input);
+  if (!Number.isFinite(doel) || doel < 0 || !Number.isFinite(inleg) || inleg < 0 || rente === null) return null;
   if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
   const key = potKeyForId(id);
   const timestamp = Number(input.updatedAt) || 0;
   return {
     id, key, entryKey:key, inlegKey:`inleg_${key}`, doelKey:`doel_${key}`, csvKey:key,
     naam, kleur:isHexColor(input.kleur) ? input.kleur : freeColor(options.existing || []),
-    doel, inleg,
+    doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     createdAt:Number(input.createdAt) || timestamp,
     updatedAt:timestamp,
   };
@@ -47,12 +76,16 @@ function normalizePot(input, options = {}) {
 
 function validateNewPot(input, existing = []) {
   if (existing.length >= 50) throw new Error("Het maximum van 50 spaarpotjes (eigen en kinderpotjes samen) is bereikt.");
-  const doel = Number(input?.doel), inleg = Number(input?.inleg);
-  if (!Number.isFinite(doel) || doel <= 0) throw new Error("Het spaardoel moet een positief bedrag zijn.");
+  const doelActief = boolValue(input?.doelActief, true);
+  const doel = Number(input?.doel ?? 0), inleg = Number(input?.inleg ?? 0), rente = Number(input?.rente ?? 0);
+  if (doelActief ? !Number.isFinite(doel) || doel <= 0 : !Number.isFinite(doel) || doel < 0) throw new Error("Het geld-einddoel moet positief zijn wanneer die optie aan staat.");
   if (!Number.isFinite(inleg) || inleg < 0) throw new Error("De maandelijkse inleg moet nul of hoger zijn.");
+  if (!Number.isFinite(rente) || rente < 0) throw new Error("De rente moet nul of hoger zijn.");
+  const ends = endFields(input);
+  if (ends.einddatumActief && (!ends.eindJaar || !ends.eindMaand)) throw new Error("Kies een geldige eindmaand en eindjaar.");
   if (input?.automatisch === true || !input?.kleur) input = {...input, kleur:freeColor(existing)};
-  const pot = normalizePot({...input, doel, inleg, createdAt:Date.now(), updatedAt:Date.now()}, {generateId:true, existing});
-  if (!pot) throw new Error("Vul een geldige naam van maximaal 60 tekens en een geldige kleur in.");
+  const pot = normalizePot({...input, doel, inleg, rente, doelActief, ...ends}, {generateId:true, existing});
+  if (!pot) throw new Error("Vul een geldige naam van maximaal 60 tekens en geldige potinstellingen in.");
   return pot;
 }
 
@@ -112,7 +145,7 @@ function mergeSettings(local, remote, localPots, remotePots, pots) {
     pots:pots.map(pot => {
       const hasDoel = pot.doel !== undefined || settings?.[pot.doelKey] !== undefined;
       return {...pot,
-        doel:pot.type === "kid" && !hasDoel ? undefined : (pot.type === "kid" ? kidDoel(settings, pot) : potDoel(settings, pot)),
+        doel:pot.doelActief === false ? pot.doel : (pot.type === "kid" && !hasDoel ? undefined : (pot.type === "kid" ? kidDoel(settings, pot) : potDoel(settings, pot))),
         inleg:pot.type === "kid" ? kidInleg(settings, pot) : potInleg(settings, pot),
       };
     }),
@@ -136,32 +169,35 @@ function normalizeKid(input, options = {}) {
   const key = options.generateId ? kidKeyForId(id) : (legacyKey || kidKeyForId(id));
   const doel = input.doel === undefined ? undefined : Number(input.doel);
   const inleg = input.inleg === undefined ? undefined : Number(input.inleg);
-  if ((doel !== undefined && (!Number.isFinite(doel) || doel < 0)) || (inleg !== undefined && (!Number.isFinite(inleg) || inleg < 0))) return null;
+  const rente = renteValue(input);
+  if ((doel !== undefined && (!Number.isFinite(doel) || doel < 0)) || (inleg !== undefined && (!Number.isFinite(inleg) || inleg < 0)) || rente === null) return null;
   if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
-  const geboortejaar = Number(input.geboortejaar) || new Date().getFullYear();
-  const volwassen = Number(input.volwassen) || geboortejaar + 18;
-  const volwassenMaand = Number(input.volwassenMaand) || 12;
   const timestamp = Number(input.updatedAt) || 0;
   return {
     id, key, entryKey:key, type:"kid", naam,
     kleur:isHexColor(input.kleur) ? input.kleur : (options.generateId ? freeColor(options.existing || []) : "#EC4899"),
     inlegKey:safeKey(input.inlegKey, `inleg_${key}`), doelKey:safeKey(input.doelKey, `doel_${key}`), csvKey:safeKey(input.csvKey, key),
-    doel, inleg, geboortejaar, volwassen, volwassenMaand,
+    doel, inleg, rente, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
   };
 }
 
 function validateNewKid(input, existing = []) {
   if (existing.length >= 50) throw new Error("Het maximum van 50 spaarpotjes (eigen en kinderpotjes samen) is bereikt.");
-  const doel = Number(input?.doel), inleg = Number(input?.inleg), geboortejaar = Number(input?.geboortejaar);
-  if (!Number.isFinite(doel) || doel <= 0) throw new Error("Het spaardoel moet een positief bedrag zijn.");
+  const doelActief = boolValue(input?.doelActief, true);
+  const doel = Number(input?.doel ?? 0), inleg = Number(input?.inleg ?? 0), rente = Number(input?.rente ?? 0);
+  if (doelActief ? !Number.isFinite(doel) || doel <= 0 : !Number.isFinite(doel) || doel < 0) throw new Error("Het geld-einddoel moet positief zijn wanneer die optie aan staat.");
   if (!Number.isFinite(inleg) || inleg < 0) throw new Error("De maandelijkse inleg moet nul of hoger zijn.");
-  if (!Number.isInteger(geboortejaar) || geboortejaar < 1900 || geboortejaar > new Date().getFullYear()) throw new Error("Vul een geldig geboortejaar in.");
-  const volwassenMaand = Number(input?.volwassenMaand || 12);
-  if (!Number.isInteger(volwassenMaand) || volwassenMaand < 1 || volwassenMaand > 12) throw new Error("Vul een geldige maand in.");
+  if (!Number.isFinite(rente) || rente < 0) throw new Error("De rente moet nul of hoger zijn.");
+  if (input?.geboortejaar !== undefined) {
+    const geboortejaar = Number(input.geboortejaar);
+    if (!Number.isInteger(geboortejaar) || geboortejaar < 1900 || geboortejaar > new Date().getFullYear()) throw new Error("Vul een geldig geboortejaar in.");
+  }
+  const ends = endFields(input);
+  if (ends.einddatumActief && (!ends.eindJaar || !ends.eindMaand)) throw new Error("Kies een geldige eindmaand en eindjaar.");
   if (input?.automatisch === true || !input?.kleur) input = {...input, kleur:freeColor(existing)};
-  const kid = normalizeKid({...input, doel, inleg, geboortejaar, volwassen:geboortejaar + 18, volwassenMaand, createdAt:Date.now(), updatedAt:Date.now()}, {generateId:true, existing});
-  if (!kid) throw new Error("Vul een geldige naam van maximaal 60 tekens en een geldige kleur in.");
+  const kid = normalizeKid({...input, doel, inleg, rente:input?.rente === undefined ? undefined : rente, doelActief, ...ends}, {generateId:true, existing});
+  if (!kid) throw new Error("Vul een geldige naam van maximaal 60 tekens en geldige potinstellingen in.");
   return kid;
 }
 
@@ -180,4 +216,4 @@ function mergeKids(localList, remoteList, deleted = {}) {
   return [...map.values()].filter(kid => !isDeleted(kid, deleted));
 }
 
-module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, kidKeyForId, safeKey, potDoel, potInleg, kidDoel, kidInleg, freeColor, normalizePot, validateNewPot, mergePots, normalizeKid, validateNewKid, mergeKids, mergeDeletions, isDeleted, mergeSettings};
+module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, kidKeyForId, safeKey, boolValue, validYear, validMonth, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, savingsEndIndex, freeColor, normalizePot, validateNewPot, mergePots, normalizeKid, validateNewKid, mergeKids, mergeDeletions, isDeleted, mergeSettings};

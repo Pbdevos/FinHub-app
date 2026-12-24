@@ -4,7 +4,7 @@ const path = require("path");
 const http = require("http");
 const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
-const {FIXED_POT_COLORS} = require("../pots.js");
+const {FIXED_POT_COLORS, validateNewPot, validateNewKid} = require("../pots.js");
 
 const root = path.resolve(__dirname, "..");
 const id = "testpot1";
@@ -38,6 +38,21 @@ const config = {
   kids:[], pots:[customPot], settings, presentation:{milestoneAmounts:[], historyChartStep:100}, entries, demo:null,
 };
 
+function testValidation() {
+  const pot = validateNewPot({id:"optional1", naam:"Opties", doel:0, inleg:10, doelActief:false, einddatumActief:true, eindJaar:2030, eindMaand:2, rente:1.5}, []);
+  assert.strictEqual(pot.doelActief, false);
+  assert.strictEqual(pot.einddatumActief, true);
+  assert.strictEqual(pot.eindJaar, 2030);
+  assert.strictEqual(pot.eindMaand, 2);
+  assert.strictEqual(pot.rente, 1.5);
+  const kid = validateNewKid({id:"kidoptie1", naam:"Kind", doel:1000, inleg:10, doelActief:true, einddatumActief:true, eindJaar:2040, eindMaand:3, rente:2}, []);
+  assert.strictEqual(kid.eindJaar, 2040);
+  assert.strictEqual(kid.eindMaand, 3);
+  assert.strictEqual(kid.rente, 2);
+  assert.throws(() => validateNewPot({id:"badgoal2", naam:"Fout", doel:0, inleg:10, doelActief:true}, []), /positief/);
+  assert.throws(() => validateNewKid({id:"baddate2", naam:"Fout", doel:1000, inleg:10, einddatumActief:true, eindJaar:2030, eindMaand:13}, []), /eindmaand/);
+}
+
 async function testClient() {
   const context = makeContext(config);
   assert.strictEqual(context.api.getPots().length, 1);
@@ -65,6 +80,26 @@ async function testClient() {
   assert.ok(overview.includes("Vakantie &lt;b&gt;"));
   assert.ok(!overview.includes("Vakantie <b>"));
   assert.ok(overview.includes("+ voeg spaarpot toe"));
+  const formContext = makeContext(config);
+  formContext.togglePotForm();
+  assert.ok(formContext.elements.get("app").innerHTML.includes("Vast geld-einddoel"));
+  assert.ok(formContext.elements.get("app").innerHTML.includes("Einddatum"));
+  assert.ok(formContext.elements.get("app").innerHTML.includes("Jaarrente (%) — per potje"));
+  formContext.setPotFormOptie("doelActief", false);
+  assert.ok(!formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
+  formContext.setPotFormOptie("einddatumActief", true);
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-eindjaar"'));
+  formContext.setPotFormOptie("doelActief", true);
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
+  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-eindjaar"'));
+
+  const rentedContext = makeContext({...config, pots:[{...customPot, doelActief:false, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:12}]});
+  const rentedPot = rentedContext.api.getPots()[0];
+  const rentedSettings = rentedContext.api.getState().settings;
+  assert.strictEqual(rentedContext.api.potDoel(rentedSettings, rentedPot), 0);
+  const rentedNext = rentedContext.api.nextSavingsAmount(100, rentedPot, rentedSettings, rentedContext.api.monthIndex(2025, 3), true);
+  assert.strictEqual(rentedNext, 201);
+  assert.strictEqual(rentedContext.api.nextSavingsAmount(rentedNext, rentedPot, rentedSettings, rentedContext.api.monthIndex(2025, 5), true), rentedNext);
   context.setTab("inleg");
   assert.ok(context.elements.get("app").innerHTML.includes("Vakantie &lt;b&gt;"));
   assert.ok(context.elements.get("app").innerHTML.includes("background:#8B5CF6"));
@@ -199,6 +234,7 @@ async function testServer() {
   }
 }
 
+testValidation();
 testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
   console.error(error);
   process.exitCode = 1;
