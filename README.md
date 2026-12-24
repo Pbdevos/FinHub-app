@@ -50,7 +50,7 @@ De echte configuratie en financiële gegevens staan op de server in `data/`. Die
   ```
   Bestaande configuratie wordt niet zonder `--force` overschreven.
 - **Automatisch bijwerken:** gebruik `scripts/update-from-git.sh`. Het script maakt back-ups, behoudt `data/` en voert alleen fast-forward updates uit. Zet het script en de configuratie buiten de repository; de benodigde omgevingsvariabelen staan bovenaan het script.
-- **Herstel en export:** de server bewaart dagelijkse snapshots (nieuwste 30). CSV import/export is beschikbaar via Historie.
+- **Herstel en export:** de server bewaart dagelijkse snapshots (nieuwste 30). CSV import/export is beschikbaar via ⚙️ Instellingen.
 - **Tests draaien:**
   ```bash
   for test in tests/*.test.js; do node "$test"; done

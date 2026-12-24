@@ -125,8 +125,8 @@
   .ptick.on{color:var(--slate-900)}
   .kerst-sneeuw{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
   body.kerst .kerst-sneeuw{display:block}
-  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none;color:#fff;opacity:1;filter:grayscale(1) brightness(0) invert(1);text-shadow:none}
-  @keyframes kerst-val{to{transform:translateY(110vh) rotate(360deg)}}
+  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none;color:#fff;opacity:1;text-shadow:0 0 .45rem currentColor;filter:drop-shadow(0 0 .2rem currentColor)}
+  @keyframes kerst-val{0%{transform:translate3d(0,-5vh,0) rotate(0)}50%{transform:translate3d(3vw,55vh,0) rotate(180deg)}100%{transform:translate3d(-2vw,110vh,0) rotate(360deg)}}
   @media(prefers-reduced-motion:reduce){.sneeuwvlok{display:none}}
 
   /* ---------- Dark mode ---------- */
@@ -191,6 +191,69 @@
   .dark .row{background:#0f172a !important}
   .dark label{color:#cbd5e1}
   .dark .badge[style*="background:#fdf2f8"]{background:#f9a8d4 !important;border-color:#f9a8d4 !important;color:#831843 !important}
+  body.kerst{
+    --slate-700:#e0f2fe; --slate-600:#bae6fd; --slate-500:#7dd3fc; --slate-400:#38bdf8;
+    --slate-300:#0ea5e9; --slate-200:#155e75; --slate-100:#0c4a6e; --slate-50:#082f49;
+    --emerald:#4ade80; --red:#fb7185;
+    color-scheme:dark;color:#f8fafc;background-color:#020617;
+    background-image:
+      radial-gradient(circle,#fff 0 1px,transparent 1.5px),
+      radial-gradient(circle,#7dd3fc 0 1px,transparent 1.6px),
+      radial-gradient(circle,#fde68a 0 1.2px,transparent 1.8px),
+      linear-gradient(135deg,#000 0%,#020617 38%,#082f49 72%,#172554 100%);
+    background-size:137px 137px,211px 211px,293px 293px,100% 100%;
+    background-position:17px 23px,61px 97px,127px 41px,0 0;background-attachment:fixed;
+  }
+  body.kerst h1{background:linear-gradient(90deg,#f87171,#fde68a,#4ade80,#7dd3fc,#f87171);background-size:200% auto;background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 .45rem rgba(125,211,252,.45));animation:kerst-title 6s linear infinite}
+  @keyframes kerst-title{to{background-position:200% center}}
+  body.kerst .card{background:linear-gradient(145deg,rgba(2,6,23,.97),rgba(8,47,73,.96));border:1px solid #0ea5e9;box-shadow:inset 0 3px 0 #dc2626,inset 0 -3px 0 #16a34a,0 0 1.5rem rgba(34,211,238,.2);color:#f8fafc}
+  body.kerst .card h3{color:#fef3c7}
+  body.kerst .muted,body.kerst .footer-version,body.kerst .savings-detail-row span{color:#7dd3fc}
+  body.kerst label{color:#e0f2fe}
+  body.kerst a{color:#fde68a}
+  body.kerst .tabs{background:#020617;border-color:#22c55e;box-shadow:0 0 1rem rgba(34,197,94,.25)}
+  body.kerst .tabs button{color:#bae6fd}
+  body.kerst .tabs button.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;box-shadow:inset 0 -3px 0 #4ade80}
+  body.kerst .settings-gear{background:#082f49;border-color:#38bdf8;color:#e0f2fe}
+  body.kerst .settings-gear.active{background:#fde68a;border-color:#fbbf24;color:#451a03}
+  body.kerst .btn{background:linear-gradient(135deg,#b91c1c,#dc2626);border-color:#f87171;color:#fff;box-shadow:0 0 .75rem rgba(239,68,68,.25)}
+  body.kerst .btn.green{background:linear-gradient(135deg,#166534,#15803d);border-color:#4ade80;color:#fff;box-shadow:0 0 .75rem rgba(74,222,128,.25)}
+  body.kerst .btn.outline{background:#082f49;border-color:#38bdf8;color:#e0f2fe;box-shadow:none}
+  body.kerst .btn.red{background:#450a0a;border-color:#fb7185;color:#fecdd3}
+  body.kerst .btn.orange{background:linear-gradient(135deg,#f59e0b,#fde68a);border-color:#fde68a;color:#451a03}
+  body.kerst input[type=number],body.kerst input[type=text],body.kerst textarea,body.kerst select{background:#020617;color:#f8fafc;border-color:#22d3ee}
+  body.kerst .row,body.kerst .note,body.kerst .insight-item,body.kerst .updatepanel{background:#082f49;border-color:#0e7490;color:#f8fafc}
+  body.kerst .badge{background:#164e63;border-color:#22d3ee;color:#ecfeff}
+  body.kerst .badge.ok{background:#166534;border-color:#4ade80;color:#fff}
+  body.kerst .badge.amber{background:#451a03;border-color:#fbbf24;color:#fde68a}
+  body.kerst .pill{background:#082f49;border-color:#0ea5e9;color:#bae6fd}
+  body.kerst .pill.active{background:#fde68a;border-color:#fbbf24;color:#451a03}
+  body.kerst .pill.green.active{background:#166534;border-color:#4ade80;color:#fff}
+  body.kerst .bar{background:#164e63}
+  body.kerst .infonote{background:#172554;border-color:#818cf8;color:#e0e7ff}
+  body.kerst .savings-warning,body.kerst .demo{background:#451a03;border-color:#fbbf24;color:#fde68a}
+  body.kerst .savings-surplus{background:#052e16;border-color:#4ade80;color:#bbf7d0}
+  body.kerst .savings-prognose{color:#bae6fd}
+  body.kerst .kid,body.kerst .kidsbox{background:#111c3a;border-color:#f472b6}
+  body.kerst .sync{background:#082f49;border-color:#0ea5e9;color:#bae6fd}
+  body.kerst .sync.ok{color:#4ade80;border-color:#4ade80}
+  body.kerst .msg{color:#4ade80}
+  body.kerst .chartbox svg text{fill:#bae6fd}
+  body.kerst .chartbox svg line{stroke:#155e75 !important}
+  body.kerst .toggle{background:#475569;border:1px solid #7dd3fc}
+  body.kerst .toggle.on{background:#15803d;border-color:#4ade80}
+  body.kerst .toggle span{background:#fde68a}
+  body.kerst #tooltip{background:#7f1d1d;border:1px solid #fde68a;color:#fff}
+  body.kerst [style*="background:#fff;"]{background:linear-gradient(135deg,#0c4a6e,#172554) !important;border-color:#0ea5e9 !important;color:#f8fafc !important}
+  body.kerst [style*="background:var(--slate-50)"]{background:#082f49 !important;border-color:#0e7490 !important}
+  body.kerst [style*="border:1px solid var(--slate-200)"]{border-color:#155e75 !important}
+  body.kerst [style*="border:1px solid var(--slate-300)"]{border-color:#0ea5e9 !important}
+  body.kerst [style*="background:#fdf2f8"]{background:#500f2d !important;border-color:#f472b6 !important}
+  body.kerst [style*="background:#ecfdf5"]{background:#052e16 !important}
+  body.kerst [style*="background:#fffbeb"]{background:#451a03 !important}
+  body.kerst .badge[style*="background:#fdf2f8"]{background:#831843 !important;border-color:#f9a8d4 !important;color:#fff !important}
+  body.kerst ::selection{background:#fde68a;color:#020617}
+  @media(prefers-reduced-motion:reduce){body.kerst h1{animation:none}}
 </style>
 </head>
 <body>
@@ -2201,22 +2264,7 @@ function render(){
 
   const geschiedenisLijst = `
     <div class="card">
-      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
-        <h3>Geschiedenis per maand</h3>
-        <div class="flexrow" style="flex-wrap:wrap">
-          <button class="btn outline" onclick="exportCsv()">Export</button>
-          <button class="btn outline" onclick="toggleCsv()">Import</button>
-        </div>
-      </div>
-      ${csvOpen ? `
-      <div style="margin-top:.6rem">
-        <p class="muted" style="margin:.2rem 0 .4rem">Plak Excel-rijen: <code>${csvHeader()}</code></p>
-        <textarea id="csvbox" placeholder="${csvHeader()}">${csvText}</textarea>
-        <div class="flexrow" style="margin-top:.5rem">
-          <button class="btn green" onclick="importCsv()">Importeren</button>
-          <button class="btn outline" onclick="toggleCsv()">Sluiten</button>
-        </div>
-      </div>` : ""}
+      <h3>Geschiedenis per maand</h3>
       <div class="space" style="margin-top:.6rem">
         ${(histMeer ? sorted.slice().reverse() : sorted.slice(-13).reverse()).map(e=>`
           <button onclick="openDetail('${e.id}')" style="display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--slate-200);background:#fff;border-radius:.5rem;padding:.7rem .8rem;gap:.75rem;text-align:left;cursor:pointer">
@@ -2334,7 +2382,7 @@ function render(){
         <h3>Komende inleg <span class="badge">${MAANDEN[komende.maand-1]} ${komende.jaar}</span></h3>
         <span class="badge amber">${komende.updatedAt>1e9?"aangepast":"verwacht"} · nog niet verwerkt</span>
       </div>
-      <p class="muted" style="margin:.35rem 0 .5rem;font-size:.78rem">De vastlegdag is de <b>${s.autoDag||6}e</b>: tot die dag staat hier de lopende maand, erna de maand erop. Tik erop om de bedragen alvast aan te passen (bijvoorbeeld een eenmalige extra storting). Op de vastlegdag schuift deze maand automatisch door naar de historie en staat de volgende hier klaar.</p>
+      <p class="muted" style="margin:.35rem 0 .5rem;font-size:.78rem">Tik om de bedragen aan te passen.</p>
       <button onclick="openDetail('${komende.id}')" style="display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--slate-200);background:#fff;border-radius:.5rem;padding:.7rem .8rem;gap:.75rem;text-align:left;cursor:pointer">
         <span style="font-weight:600;font-size:.95rem">${MAANDEN[komende.maand-1]} ${komende.jaar}</span>
         <span class="flexrow" style="gap:.5rem;flex:none">
@@ -2402,7 +2450,25 @@ function render(){
           <span style="font-size:.85rem;font-weight:600">Kerstmodus</span>
           <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
         </div>
-        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Alleen witte sneeuwvlokjes op dit toestel.</div>
+        <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sterren, gekleurde sneeuw en een feestelijk thema op dit toestel.</div>
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+            <span style="font-size:.85rem;font-weight:600">CSV import/export</span>
+            <div class="flexrow" style="gap:.4rem;flex-wrap:wrap">
+              <button class="btn outline" onclick="exportCsv()">Exporteren</button>
+              <button class="btn outline" onclick="toggleCsv()">${csvOpen?"Sluiten":"Importeren"}</button>
+            </div>
+          </div>
+          ${csvOpen ? `
+          <div style="margin-top:.6rem">
+            <p class="muted" style="margin:.2rem 0 .4rem">Plak Excel-rijen: <code>${csvHeader()}</code></p>
+            <textarea id="csvbox" placeholder="${csvHeader()}">${csvText}</textarea>
+            <div class="flexrow" style="margin-top:.5rem">
+              <button class="btn green" onclick="importCsv()">Importeren</button>
+            </div>
+            ${msg?`<div class="msg" style="margin-top:.5rem">${msg}</div>`:""}
+          </div>` : ""}
+        </div>
         ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt potjes toevoegen, aanpassen en verwijderen; deze wijzigingen zijn tijdelijk en worden niet opgeslagen.</div>`:""}
         <div>
           <div class="flexrow" style="justify-content:space-between">
@@ -2643,6 +2709,7 @@ function maakSneeuw(){
   if(typeof container.replaceChildren === "function") container.replaceChildren();
   else container.innerHTML = "";
   if(!kerstModus || typeof document.createElement !== "function") return;
+  const kleuren = ["#ffffff","#7dd3fc","#4ade80","#f87171","#fde68a"];
   for(let i=0; i<24; i++){
     const vlok = document.createElement("span");
     vlok.className = "sneeuwvlok";
@@ -2651,7 +2718,7 @@ function maakSneeuw(){
     vlok.style.animationDuration = `${6+Math.random()*6}s`;
     vlok.style.animationDelay = `${-Math.random()*12}s`;
     vlok.style.fontSize = `${0.65+Math.random()*0.85}rem`;
-    vlok.style.color = "#ffffff";
+    vlok.style.color = kleuren[i%kleuren.length];
     vlok.style.opacity = "1";
     container.appendChild(vlok);
   }
