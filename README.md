@@ -10,7 +10,7 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 - **Eigen spaarpotten** — naam, maandelijkse inleg, per-pot rente en een automatische of zelfgekozen kleur; één toevoegknop met categorie Algemeen of Kinderen, en onafhankelijke toggles voor geld-einddoel en einddatum
 - **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met aanpasbare naam, kleur, doelen, einddatums en rente; toevoegen, aanpassen en verwijderen kan ook tijdelijk in demo-modus
 - **Kalender-einddatum** — de einddatum kies je met een native maandkiezer (kalenderweergave) in plaats van losse maand- en jaarvelden
-- **Potinformaties** — per individuele pot een infoknop met doeldatum, einddatum, verwachte eindsaldo en benodigde maandinleg
+- **Potinformaties** — compacte kaarten met beheer-capsule, doel en einddatum rechts, verwachte spaardoeldatum, en waarschuwingen of surplus op de einddatum
 - **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie; meerdere kinderpotjes vormen samen één reeks in projectie en historie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag
