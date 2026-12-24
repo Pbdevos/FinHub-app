@@ -384,7 +384,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
 const APP_VERSION = "v1.7.1";
-const BUILD = "b50"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const BUILD = "b51"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
@@ -896,8 +896,16 @@ let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 let commentDoor = PEOPLE[0]?.naam || "", commentTekst = "";
 let infoOpen = { buffer:false, spaar:false, belegd:false };
+function nieuweDemoState(){
+  const copy = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
+  if(copy?.family){
+    copy.family.kids = normKids(copy.family.kids);
+    copy.family.pots = normPots(copy.family.pots);
+  }
+  return copy;
+}
 let dark = false, demoMode = false, kerstModus = false;
-let demoState = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
+let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
 let savingsEdit = {};
 let savingsManage = {};
@@ -912,7 +920,7 @@ let updateMeer = 3, settingsOpen = false; // aantal zichtbare update-rijen (star
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
 
-const DEMO_MELDING = "Demo-modus staat aan: alleen tijdelijk potjes toevoegen is toegestaan. Zet hem uit om echte gegevens aan te passen.";
+const DEMO_MELDING = "Demo-modus staat aan: alleen potjes kunnen tijdelijk worden aangepast. Zet hem uit om andere echte gegevens aan te passen.";
 
 const PERIODES = [
   { key:"1m",label:"1 maand",maanden:1 },{ key:"3m",label:"3 maanden",maanden:3 },
@@ -992,26 +1000,17 @@ function toggleSavingsInfo(type, id){
   savingsInfo[key] = !savingsInfo[key];
   render();
 }
-function setSavingsOption(type, id, key, value){
+function savingsCollection(type){
   const isKid = type === "kid";
-  const collection = isKid ? state.kids || [] : state.pots || [];
-  const item = collection.find(candidate => candidate.id === id);
-  if(!item || !["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente"].includes(key)) return;
-  const timestamp = now();
-  if(key === "naam"){
-    const naam = String(value || "").trim().slice(0, 60);
-    if(!naam) return;
-    item.naam = naam;
+  if(demoMode && demoState) return isKid ? demoState.family.kids : demoState.family.pots;
+  return isKid ? state.kids || [] : state.pots || [];
+}
+function naSavingsWijziging(type, timestamp){
+  if(demoMode && demoState){
+    demoState.settingsUpdatedAt = timestamp;
+    render(); return;
   }
-  else if(key === "kleur"){
-    if(!isHexColor(value)) return;
-    item.kleur = value;
-  }
-  else if(key === "rente") item.rente = Math.max(0, Number(value) || 0);
-  else if(key === "eindJaar" || key === "eindMaand") item[key] = value === null || value === "" ? null : Number(value);
-  else item[key] = value === true;
-  item.updatedAt = timestamp;
-  if(isKid){
+  if(type === "kid"){
     state.kidsUpdatedAt = timestamp;
     state.kids = setKids(state.kids, state.verwijderdeKids);
   }else{
@@ -1021,26 +1020,46 @@ function setSavingsOption(type, id, key, value){
   state.settingsUpdatedAt = timestamp;
   saveLocal(state); pushSoon(); render();
 }
+function wijzigSavingsItem(type, id, wijziging){
+  const item = savingsCollection(type).find(candidate => candidate.id === id);
+  if(!item) return null;
+  const timestamp = now();
+  wijziging(item);
+  item.updatedAt = timestamp;
+  naSavingsWijziging(type, timestamp);
+  return item;
+}
+function setSavingsOption(type, id, key, value){
+  if(!["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente"].includes(key)) return;
+  if(key === "naam" && !String(value || "").trim()) return;
+  if(key === "kleur" && !isHexColor(value)) return;
+  wijzigSavingsItem(type, id, item => {
+    if(key === "naam") item.naam = String(value || "").trim().slice(0, 60);
+    else if(key === "kleur") item.kleur = value;
+    else if(key === "rente") item.rente = Math.max(0, Number(value) || 0);
+    else if(key === "eindJaar" || key === "eindMaand") item[key] = value === null || value === "" ? null : Number(value);
+    else item[key] = value === true;
+  });
+}
+function setSavingsAmount(type, id, key, value){
+  if(!["doel", "inleg"].includes(key)) return;
+  const amountValue = Math.max(0, Number(value) || 0);
+  wijzigSavingsItem(type, id, item => {
+    const settingsKey = key === "doel" ? item.doelKey : item.inlegKey;
+    item[key] = amountValue;
+    if(demoMode && demoState) demoState.settings = {...demoState.settings, [settingsKey]:amountValue};
+    else state.settings = {...state.settings, [settingsKey]:amountValue};
+  });
+}
 function setSavingsEndDate(type, id, value){
   const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
-  if(!match){ setSavingsOption(type, id, "eindJaar", null); setSavingsOption(type, id, "eindMaand", null); return; }
+  if(!match){
+    wijzigSavingsItem(type, id, item => { item.eindJaar = null; item.eindMaand = null; });
+    return;
+  }
   const jaar = Number(match[1]), maand = Number(match[2]);
   if(!validYear(jaar) || !validMonth(maand)) return;
-  const isKid = type === "kid";
-  const collection = isKid ? state.kids || [] : state.pots || [];
-  const item = collection.find(candidate => candidate.id === id);
-  if(!item) return;
-  const timestamp = now();
-  item.eindJaar = jaar; item.eindMaand = maand; item.updatedAt = timestamp;
-  if(isKid){
-    state.kidsUpdatedAt = timestamp;
-    state.kids = setKids(state.kids, state.verwijderdeKids);
-  }else{
-    state.potsUpdatedAt = timestamp;
-    state.pots = setCustomPots(state.pots, state.verwijderdePots);
-  }
-  state.settingsUpdatedAt = timestamp;
-  saveLocal(state); pushSoon(); render();
+  wijzigSavingsItem(type, id, item => { item.eindJaar = jaar; item.eindMaand = maand; });
 }
 function savingsEndValue(item){
   return item?.eindJaar && item?.eindMaand ? `${item.eindJaar}-${String(item.eindMaand).padStart(2, "0")}` : "";
@@ -1055,9 +1074,16 @@ function setPotFormOptie(key, value){
     render();
   }
 }
+function setPotFormType(type){
+  const nextType = type === "kid" ? "kid" : "custom";
+  if(potForm.type === nextType) return;
+  potForm.type = nextType;
+  if(!potForm.eindJaar && !potForm.eindMaand) potForm.einddatumActief = nextType === "kid";
+  render();
+}
 function togglePotForm(type = "custom"){
   const nextType = type === "kid" ? "kid" : "custom";
-  potFormOpen = !(potFormOpen && potForm.type === nextType);
+  potFormOpen = !potFormOpen;
   potForm = nieuwPotForm(nextType);
   msg = ""; render();
 }
@@ -1218,14 +1244,26 @@ async function voegKidToe(){
   render();
 }
 async function verwijderSavingsItem(type, id){
-  if(demoMode){ msg = DEMO_MELDING; render(); return; }
   const isKid = type === "kid";
-  const collection = isKid ? state.kids || [] : state.pots || [];
+  const isDemo = Boolean(demoMode && demoState);
+  const collection = savingsCollection(type);
   const item = collection.find(candidate => candidate.id === id);
   if(!item) return;
   const label = isKid ? "kinderpotje" : "spaarpot";
-  if(!confirm(`Weet je het zeker? “${item.naam}” verdwijnt als ${label} uit het overzicht en de toekomstige berekeningen. De bestaande maanddata blijft bewaard in de back-up.`)) return;
+  const confirmation = isDemo
+    ? `Weet je het zeker? “${item.naam}” wordt als ${label} uit deze tijdelijke demo verwijderd.`
+    : `Weet je het zeker? “${item.naam}” verdwijnt als ${label} uit het overzicht en de toekomstige berekeningen. De bestaande maanddata blijft bewaard in de back-up.`;
+  if(!confirm(confirmation)) return;
   const timestamp = now();
+  if(isDemo){
+    const collectionKey = isKid ? "kids" : "pots";
+    demoState.family[collectionKey] = collection.filter(candidate => candidate.id !== id);
+    demoState.settingsUpdatedAt = timestamp;
+    const stateKey = savingsStateKey(type, id);
+    savingsManage[stateKey] = false; savingsEdit[stateKey] = false;
+    msg = `${isKid ? "Kinderpotje" : "Spaarpot"} verwijderd uit de demo; deze wijziging is tijdelijk.`;
+    render(); return;
+  }
   if(isKid){
     state.verwijderdeKids = {...(state.verwijderdeKids || {}), [id]:timestamp};
     state.kids = (state.kids || []).filter(kid => kid.id !== id);
@@ -1548,7 +1586,7 @@ function render(){
   };
   const savingsCard = item => {
     const key = savingsStateKey(item.type, item.id);
-    const manage = !demoMode && !!savingsManage[key];
+    const manage = !!savingsManage[key];
     const edit = manage && !!savingsEdit[key];
     const info = !!savingsInfo[key];
     const goalActive = item.doelActief !== false;
@@ -1559,6 +1597,7 @@ function render(){
         <div class="flexrow" style="justify-content:space-between;gap:.4rem">
           <b class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="background:${item.kleur};flex:none"></span><span>${esc(item.naam)}</span></b>
           <span class="flexrow" style="gap:.35rem;flex:none">
+            ${item.type === "kid"?`<span class="badge">Kind</span>`:""}
             <span class="badge ${item.doelGehaald?"ok":""}">${item.doelGehaald?"Doel gehaald":item.doel>0?Math.round(item.huidig/item.doel*100)+"%":"Geen doel"}</span>
             <button class="ibtn ${info?"on":""}" onclick="toggleSavingsInfo('${item.type}','${item.id}')" aria-label="Informatie over ${esc(item.naam)}" aria-expanded="${info}" aria-controls="pot-info-${item.type}-${item.id}">i</button>
           </span>
@@ -1569,7 +1608,7 @@ function render(){
         <div class="muted" style="font-size:.78rem;margin-top:.25rem">+${eur(item.inleg)} per maand</div>
         ${info?`<div class="infonote" id="pot-info-${item.type}-${item.id}">${savingsInfoLines(item).map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
         ${item.extra?`<div class="muted" style="font-size:.72rem;margin-top:.25rem">${esc(item.extra)}</div>`:""}
-        ${!demoMode?`<div style="margin-top:.6rem">
+        <div style="margin-top:.6rem">
           <button class="btn outline" style="padding:.3rem .55rem;font-size:.72rem;display:inline-flex;align-items:center;gap:.35rem" onclick="toggleSavingsManage('${item.type}','${item.id}')" aria-expanded="${manage}" aria-controls="pot-beheer-${item.type}-${item.id}"><span>Beheer</span>${collapseIcon(manage)}</button>
           ${manage?`<div id="pot-beheer-${item.type}-${item.id}" style="margin-top:.5rem">
             <div class="flexrow" style="gap:.4rem;flex-wrap:wrap">
@@ -1590,7 +1629,7 @@ function render(){
                 <button class="toggle ${goalActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','doelActief',${!goalActive})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${goalActive}"><span></span></button>
               </div>
               ${goalActive?`<div><label for="doel-${item.type}-${item.id}">Geld-einddoel</label>
-                <input id="doel-${item.type}-${item.id}" type="number" min="0" step="50" value="${item.doel}" onchange="setSettings({${item.doelKey}:Math.max(0,Number(this.value)||0)})"></div>`:""}
+                <input id="doel-${item.type}-${item.id}" type="number" min="0" step="50" value="${item.doel}" onchange="setSavingsAmount('${item.type}','${item.id}','doel',this.value)"></div>`:""}
               <div class="flexrow" style="justify-content:space-between;gap:.5rem">
                 <span class="muted" style="font-size:.78rem">Einddatum</span>
                 <button class="toggle ${endActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','einddatumActief',${!endActive})" aria-label="Einddatum aan/uit" aria-pressed="${endActive}"><span></span></button>
@@ -1600,10 +1639,10 @@ function render(){
               <div><label for="rente-${item.type}-${item.id}">Jaarrente (%)</label>
                 <input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))"></div>
               <div><label for="inleg-${item.type}-${item.id}">Maandelijkse inleg</label>
-                <input id="inleg-${item.type}-${item.id}" type="number" min="0" step="10" value="${item.inleg}" onchange="setSettings({${item.inlegKey}:Math.max(0,Number(this.value)||0)})"></div>
+                <input id="inleg-${item.type}-${item.id}" type="number" min="0" step="10" value="${item.inleg}" onchange="setSavingsAmount('${item.type}','${item.id}','inleg',this.value)"></div>
             </div>`:""}
           </div>`:""}
-        </div>`:""}
+        </div>
       </div>`;
   };
   const formIsKid = potForm.type === "kid";
@@ -1614,6 +1653,11 @@ function render(){
         <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="togglePotForm('${potForm.type}')">Sluiten ${collapseIcon(true)}</button>
       </div>
       <div class="grid g2" style="margin-top:.7rem">
+        <div><label for="nieuw-pot-type">Categorie</label>
+          <select id="nieuw-pot-type" onchange="setPotFormType(this.value)">
+            <option value="custom" ${!formIsKid?"selected":""}>Algemeen</option>
+            <option value="kid" ${formIsKid?"selected":""}>Kinderen (gecombineerd in grafieken)</option>
+          </select></div>
         <div><label for="nieuw-pot-naam">Naam</label>
           <input id="nieuw-pot-naam" type="text" maxlength="60" value="${esc(potForm.naam)}" oninput="setPotFormVeld('naam',this.value)" placeholder="${formIsKid?"Bijvoorbeeld Noor":"Bijvoorbeeld Vakantie"}"></div>
         <div><label for="nieuw-pot-inleg">Maandelijkse inleg</label>
@@ -1635,7 +1679,7 @@ function render(){
         ${potForm.einddatumActief?`<div><label for="nieuw-pot-einddatum">Einddatum</label>
           <input id="nieuw-pot-einddatum" type="month" value="${potForm.eindJaar && potForm.eindMaand ? `${potForm.eindJaar}-${String(potForm.eindMaand).padStart(2, "0")}` : ""}" onchange="setPotFormEndDate(this.value)"></div>`:""}
       </div>
-      <p class="muted" style="font-size:.72rem;margin-top:.5rem">Je kunt een geld-doel en een einddatum afzonderlijk gebruiken of allebei combineren.</p>
+      <p class="muted" style="font-size:.72rem;margin-top:.5rem">Algemene potjes stoppen bij hun doel en einddatum. Kinderpotjes gebruiken een richtdoel, kunnen na de einddatum nog rente krijgen en worden samen in projectie en historie getoond. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
         <span class="muted" style="font-size:.8rem;font-weight:600">Kleur</span>
         <div class="pillrow" style="margin-top:.35rem;align-items:center">
@@ -1653,10 +1697,9 @@ function render(){
       </div>
       ${savingsItems.length ? `<div class="grid g2" style="margin-top:.6rem">${savingsItems.map(savingsCard).join("")}</div>` : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
       <div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
-        <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen && potForm.type==="custom"}">${potFormOpen && potForm.type==="custom"?"Sluiten":"+ voeg spaarpot toe"}</button>
-        <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('kid')" aria-expanded="${potFormOpen && potForm.type==="kid"}">${potFormOpen && potForm.type==="kid"?"Sluiten":"+ voeg kinderpotje toe"}</button>
+        <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen}">${potFormOpen?"Sluiten":"+ voeg spaarpotje toe"}</button>
       </div>
-      ${demoMode?`<p class="muted" style="font-size:.75rem;margin-top:.45rem">Toegevoegde potjes zijn alleen voor deze demo en worden niet opgeslagen of gesynchroniseerd.</p>`:""}
+      ${demoMode?`<p class="muted" style="font-size:.75rem;margin-top:.45rem">Potwijzingen in demo zijn tijdelijk en worden niet opgeslagen of gesynchroniseerd.</p>`:""}
       ${potFormKaart}
     </div>` : "";
 
@@ -2149,7 +2192,7 @@ function render(){
           <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
         </div>
         <div class="muted" style="font-size:.75rem;margin-top:-.35rem">Sneeuw en een kleine kerstdecoratie op dit toestel.</div>
-        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt tijdelijk potjes toevoegen; bestaande gegevens blijven alleen-lezen en niets wordt opgeslagen.</div>`:""}
+        ${demoMode?`<div class="demo">⚠ Demo-modus is actief: alle bedragen hier zijn verzonnen. Je kunt potjes toevoegen, aanpassen en verwijderen; deze wijzigingen zijn tijdelijk en worden niet opgeslagen.</div>`:""}
         <div>
           <div class="flexrow" style="justify-content:space-between">
             <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
@@ -2397,7 +2440,7 @@ function toggleDark(){
 function toggleDemo(){
   if(!demoMode && !DEMO){ msg = "Demo-data is niet geconfigureerd op deze server."; render(); return; }
   demoMode = !demoMode;
-  demoState = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
+  demoState = nieuweDemoState();
   potFormOpen = false;
   potForm = nieuwPotForm();
   try{ localStorage.setItem("finhub-demo", demoMode?"1":"0"); }catch(e){}
@@ -2582,8 +2625,8 @@ window.setTab = setTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx
 window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;
-window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
-window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
+window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormType = setPotFormType; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
+window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
 window.saveDetail = saveDetail; window.setCommentDoor = setCommentDoor; window.plaatsComment = plaatsComment;

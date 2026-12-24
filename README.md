@@ -7,18 +7,18 @@ Pure Node.js, zonder frameworks of npm-dependencies.
 ## Features (v1.7.1)
 
 - **Overzicht** — buffers, spaargeld, beleggingen en kinderpotjes met doelen
-- **Eigen spaarpotten** — naam, maandelijkse inleg, per-pot rente en een automatische of zelfgekozen kleur; een vast geld-einddoel en een einddatum zijn onafhankelijke toggles en kunnen ook worden gecombineerd
-- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met aanpasbare naam, kleur, doelen, einddatums en rente; toevoegen en verwijderen na bevestiging, met beheer standaard ingeklapt
+- **Eigen spaarpotten** — naam, maandelijkse inleg, per-pot rente en een automatische of zelfgekozen kleur; één toevoegknop met categorie Algemeen of Kinderen, en onafhankelijke toggles voor geld-einddoel en einddatum
+- **Gezamenlijk beheer** — eigen potten en kinderpotjes gebruiken dezelfde kaarten, met aanpasbare naam, kleur, doelen, einddatums en rente; toevoegen, aanpassen en verwijderen kan ook tijdelijk in demo-modus
 - **Kalender-einddatum** — de einddatum kies je met een native maandkiezer (kalenderweergave) in plaats van losse maand- en jaarvelden
 - **Potinformaties** — per individuele pot een infoknop met doeldatum, einddatum, verwachte eindsaldo en benodigde maandinleg
-- **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie
+- **Projectie** — vermogensverloop met rendement, inleg, opname- en spaarinleg-simulatie; meerdere kinderpotjes vormen samen één reeks in projectie en historie
 - **Historie** — maandgrafieken, verschillen en opmerkingen
 - **Inleg** — vaste maandbedragen en een instelbare vastlegdag
 - **Mijlpalen** — doelen, records en groeireeksen; release-mijlpalen alleen voor versies zoals 1.7 en 1.8
 - **Hypotheek** — annuïteit, aflossingsvoortgang en overwaarde
 - **Kinderpotjes** — prognose en benodigde maandinleg
 - **Push en offline** — versleutelde Web Push met deduplicatie per toestel, retries en prioritaire releases; lokale opslag en synchronisatie bij herstel van de verbinding
-- **Demo en back-ups** — afschermde demo-modus waarin je tijdelijk spaar- en kinderpotjes kunt toevoegen zonder opslag of synchronisatie, plus dagelijkse statesnapshots
+- **Demo en back-ups** — afschermde demo-modus met tijdelijk potjes toevoegen, aanpassen en verwijderen zonder opslag of synchronisatie, plus dagelijkse statesnapshots
 - **Kerstmodus** — optionele sneeuw en decoratie op dit toestel
 - **Privéconfiguratie** — persoons- en financiële gegevens staan buiten Git
 
