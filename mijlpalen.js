@@ -1,0 +1,165 @@
+/*
+ * Mijlpalen en automatische maandvastlegging — rekenkern voor de server.
+ * Deze functies zijn een-op-een gespiegeld aan de client in public/index.html,
+ * zodat de server dezelfde maandstanden en mijlpalen berekent als de app.
+ * De planner (planner.js) gebruikt ze om zelf de maand vast te leggen en om
+ * de maandelijkse push met mijlpalen samen te stellen.
+ */
+const {savingsEndIndex, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente} = require("./pots.js");
+
+const MAANDEN = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+const num = (object, key) => Number(object?.[key]) || 0;
+const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
+const monthIndex = (jaar, maand) => Number(jaar) * 12 + Number(maand) - 1;
+const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
+
+const bufferTotal = (entry, family) => sumKeys(entry, (family.people || []).map(person => person.entryKey));
+const kidsTotal = (entry, family) => sumKeys(entry, (family.kids || []).map(kid => kid.key));
+const customPotTotal = (entry, family) => sumKeys(entry, (family.pots || []).map(pot => pot.entryKey));
+const entryTotal = (entry, family) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
+
+const savingsDoel = (settings, item) => item.type === "kid" ? kidDoel(settings, item) : potDoel(settings, item);
+const savingsInleg = (settings, item) => item.type === "kid" ? kidInleg(settings, item) : potInleg(settings, item);
+const savingsRente = (settings, item) => item.type === "kid" ? kidRente(settings, item) : potRente(settings, item);
+
+function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = true){
+  const current = Math.max(0, Number(balance) || 0);
+  const end = savingsEndIndex(item);
+  const monthlyRente = withInterest ? savingsRente(settings, item) / 100 / 12 : 0;
+  if(item.type === "kid"){
+    if(end !== null && targetMonth > end) return withInterest ? current * (1 + monthlyRente) : current;
+    return current * (1 + monthlyRente) + savingsInleg(settings, item);
+  }
+  if(end !== null && targetMonth > end) return current;
+  const goal = savingsDoel(settings, item);
+  if(goal > 0 && current >= goal) return current;
+  const next = current * (1 + monthlyRente) + savingsInleg(settings, item);
+  return goal > 0 ? Math.min(goal, next) : next;
+}
+
+function expectedNext(vorige, settings, jaar, maand, family){
+  const people = family.people || [];
+  const buffers = people.map((person) => num(vorige, person.entryKey));
+  const inlegs = people.map((person) => num(settings, person.inlegKey));
+  const totaal = buffers.reduce((sum, value) => sum + value, 0);
+  const inlegTotaal = inlegs.reduce((sum, value) => sum + value, 0);
+  let naarSpaar = 0;
+  if(totaal >= num(settings, "bufferDoel")){
+    naarSpaar = inlegTotaal;
+  }else{
+    const ruimte = num(settings, "bufferDoel") - totaal;
+    if(inlegTotaal <= ruimte){
+      for(let i = 0; i < buffers.length; i++) buffers[i] += inlegs[i];
+    }else if(inlegTotaal > 0){
+      const fractie = ruimte / inlegTotaal;
+      for(let i = 0; i < buffers.length; i++) buffers[i] += inlegs[i] * fractie;
+      naarSpaar = inlegTotaal - ruimte;
+    }
+  }
+  const result = {
+    id: null, jaar, maand,
+    spaar: Math.round(num(vorige, "spaar") + naarSpaar),
+    bux: num(vorige, "bux") + num(settings, "inlegBux"),
+    ing: num(vorige, "ing") + num(settings, "inlegIng"),
+    updatedAt: 0, door: null, comments: [], deletedComments: [],
+  };
+  people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
+  (family.kids || []).forEach((kid) => {
+    result[kid.key] = nextSavingsAmount(num(vorige, kid.key), kid, settings, monthIndex(jaar, maand), false);
+  });
+  (family.pots || []).forEach((pot) => {
+    result[pot.entryKey] = nextSavingsAmount(num(vorige, pot.entryKey), pot, settings, monthIndex(jaar, maand), false);
+  });
+  return result;
+}
+
+function hypoLooptijdMaanden(s){
+  const P = Number(s.hypoOrigineel)||0, M = Number(s.hypoMaandlast)||0;
+  const r = num(s, "hypoRente")/100/12;
+  if(P<=0 || M<=0) return 0;
+  if(r===0) return Math.ceil(P/M);
+  if(M<=P*r) return 0;
+  return Math.ceil(-Math.log(1 - P*r/M) / Math.log(1+r));
+}
+function hypoRestAutomatisch(s, jaar, maand){
+  const P = Number(s.hypoOrigineel)||0, M = Number(s.hypoMaandlast)||0;
+  const r = num(s, "hypoRente")/100/12;
+  const n = hypoLooptijdMaanden(s);
+  if(P<=0 || !n) return Number(s.hypoRest)||0;
+  const p = (jaar - num(s, "hypoStartJaar"))*12 + (maand-1);
+  if(p<=0) return P;
+  if(p>=n) return 0;
+  if(r===0) return Math.max(0, P-M*p);
+  return P*Math.pow(1+r,p) - M*((Math.pow(1+r,p)-1)/r);
+}
+
+/* ---------- Mijlpalen van de nieuwste maand ---------- */
+const mDrempels = [[0.25,"een kwart"],[0.5,"de helft"],[0.75,"drie kwart"]];
+const mGrensTxt = v => v>=1000000 ? `€${v/1000000} mln` : `€${v/1000}.000`;
+
+function mijlpalenVoorMaand(sorted, family, settings, presentation){
+  const out = [];
+  if(!Array.isArray(sorted) || sorted.length < 2) return out;
+  const mTot = e => entryTotal(e, family);
+  const mPct = (v,d) => d>0 ? v/d : 0;
+  const mGrenzen = Array.isArray(presentation?.milestoneAmounts) ? presentation.milestoneAmounts.map(Number).filter(v=>v>0) : [];
+  const i = sorted.length - 1;
+  const e = sorted[i], p = sorted[i-1];
+  const crossing = (was,nw,t)=> was < t && nw >= t;
+  for(const kid of family.kids || []){
+    const was = mPct(p[kid.key], kidDoel(settings, kid)), nw = mPct(e[kid.key], kidDoel(settings, kid));
+    for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Potje van ${kid.naam} voor ${l} gevuld.`);
+    if(crossing(was,nw,1)) out.push(`Potje van ${kid.naam} is vol — doel gehaald!`);
+  }
+  for(const pot of family.pots || []){
+    const doel = potDoel(settings, pot);
+    const was = mPct(num(p, pot.entryKey), doel), nw = mPct(num(e, pot.entryKey), doel);
+    for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Spaarpot ${pot.naam} voor ${l} gevuld.`);
+    if(crossing(was,nw,1)) out.push(`Spaarpot ${pot.naam} is vol — doel gehaald!`);
+  }
+  {
+    const was = mPct(bufferTotal(p, family), num(settings, "bufferDoel")), nw = mPct(bufferTotal(e, family), num(settings, "bufferDoel"));
+    for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Noodbuffer voor ${l} gevuld.`);
+    if(crossing(was,nw,1)) out.push(`Noodbuffer vol: vangnet compleet. Vanaf nu schuift de inleg vanzelf naar het spaargeld.`);
+  }
+  const gates = (was,nw,label)=>{ for(const g of mGrenzen) if(crossing(was,nw,g)) out.push(`${label} door de ${mGrensTxt(g)}.`); };
+  gates(num(p, "bux")+num(p, "ing"), num(e, "bux")+num(e, "ing"), "Beleggingen");
+  gates(num(p, "spaar"), num(e, "spaar"), "Spaarpot");
+  gates(mTot(p), mTot(e), "Totaal vermogen");
+  // Records: maandverhoging (goud = hoogste ooit, zilver = op één na hoogste)
+  const deltas = [];
+  for(let k=1;k<sorted.length;k++) deltas.push(mTot(sorted[k])-mTot(sorted[k-1]));
+  const laatsteDelta = deltas[deltas.length-1];
+  if(laatsteDelta>0 && deltas.length>=2){
+    const rang = 1 + deltas.filter(d=>d>laatsteDelta).length;
+    if(rang===1) out.push(`🥇 Allertijdsrecord: grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
+    else if(rang===2) out.push(`🥈 Op één na grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
+  }
+  // Records: jaar-op-jaar
+  const yoy = [];
+  for(let k=12;k<sorted.length;k++) yoy.push(mTot(sorted[k])-mTot(sorted[k-12]));
+  if(yoy.length>=2){
+    const y = yoy[yoy.length-1];
+    if(y>0){
+      const rang = 1 + yoy.filter(v=>v>y).length;
+      if(rang===1) out.push(`🥇 Record: grootste jaar-op-jaar groei ooit (+${eur(y)} t.o.v. ${MAANDEN[e.maand-1]} vorig jaar).`);
+      else if(rang===2) out.push(`🥈 Op één na hoogste jaar-op-jaar groei ooit (+${eur(y)}).`);
+    }
+  }
+  // Groeistreak
+  let streak = 0;
+  for(let k=sorted.length-1;k>=1;k--){ if(mTot(sorted[k])-mTot(sorted[k-1])>0) streak++; else break; }
+  if([6,12,18,24,36,48,60].includes(streak)) out.push(`🔥 Al ${streak} maanden op rij gegroeid.`);
+  return out;
+}
+
+const HYPO_TEKSTEN = {0.25:"Hypotheek voor een kwart afbetaald.",0.5:"Helft van de hypotheek afbetaald — de rente weegt nu minder zwaar mee.",0.75:"Drie kwart van de hypotheek afbetaald.",1:"Hypotheek volledig afbetaald!"};
+function hypoMijlpaal(settings){
+  const origineel = num(settings, "hypoOrigineel"), resterend = num(settings, "hypoRest");
+  const afbetaald = origineel>0 ? (origineel-resterend)/origineel : 0;
+  return afbetaald>=1 ? 1 : afbetaald>=0.75 ? 0.75 : afbetaald>=0.5 ? 0.5 : afbetaald>=0.25 ? 0.25 : 0;
+}
+
+module.exports = {MAANDEN, num, monthIndex, eur, bufferTotal, kidsTotal, customPotTotal, entryTotal,
+  nextSavingsAmount, expectedNext, hypoLooptijdMaanden, hypoRestAutomatisch,
+  mijlpalenVoorMaand, hypoMijlpaal, HYPO_TEKSTEN};

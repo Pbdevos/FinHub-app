@@ -580,7 +580,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
 const APP_VERSION = "v1.7.2";
-const BUILD = "b54"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 function normRelease(r){
   if(!r || typeof r !== "object" || !isReleaseMilestone(r.versie)) return null;
@@ -1656,48 +1656,6 @@ function render(){
   const mijlPerMaand = sorted.map((e,i)=> i===0 ? [] : mBasis(i));
   const mijlCount = {};
   sorted.forEach((e,i)=> mijlCount[e.id] = mijlPerMaand[i].length);
-  const laatsteMijlpalen = mijlPerMaand[mijlPerMaand.length-1] || [];
-  if(sorted.length>1){
-    const e = sorted[sorted.length-1];
-    // Records: maandverhoging (goud = hoogste ooit, zilver = op één na hoogste)
-    const deltas = [];
-    for(let k=1;k<sorted.length;k++) deltas.push(mTot(sorted[k])-mTot(sorted[k-1]));
-    const laatsteDelta = deltas[deltas.length-1];
-    if(laatsteDelta>0 && deltas.length>=2){
-      const rang = 1 + deltas.filter(d=>d>laatsteDelta).length;
-      if(rang===1) laatsteMijlpalen.push(`🥇 Allertijdsrecord: grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
-      else if(rang===2) laatsteMijlpalen.push(`🥈 Op één na grootste maandverhoging ooit (+${eur(laatsteDelta)}).`);
-    }
-    // Records: jaar-op-jaar
-    const yoy = [];
-    for(let k=12;k<sorted.length;k++) yoy.push(mTot(sorted[k])-mTot(sorted[k-12]));
-    if(yoy.length>=2){
-      const y = yoy[yoy.length-1];
-      if(y>0){
-        const rang = 1 + yoy.filter(v=>v>y).length;
-        if(rang===1) laatsteMijlpalen.push(`🥇 Record: grootste jaar-op-jaar groei ooit (+${eur(y)} t.o.v. ${MAANDEN[e.maand-1]} vorig jaar).`);
-        else if(rang===2) laatsteMijlpalen.push(`🥈 Op één na hoogste jaar-op-jaar groei ooit (+${eur(y)}).`);
-      }
-    }
-    // Groeistreak
-    let streak = 0;
-    for(let k=sorted.length-1;k>=1;k--){ if(mTot(sorted[k])-mTot(sorted[k-1])>0) streak++; else break; }
-    if([6,12,18,24,36,48,60].includes(streak)) laatsteMijlpalen.push(`🔥 Al ${streak} maanden op rij gegroeid.`);
-  }
-  // Hypotheek: afbetaald-drempels (worden één keer gemarkeerd in de instellingen)
-  {
-    const afbetaald = HYP.origineel>0 ? (HYP.origineel-HYP.resterend)/HYP.origineel : 0;
-    const gehaald = afbetaald>=1 ? 1 : afbetaald>=0.75 ? 0.75 : afbetaald>=0.5 ? 0.5 : afbetaald>=0.25 ? 0.25 : 0;
-    if(gehaald > (s.hypoMijlpaal||0)){
-      const teksten = {0.25:"Hypotheek voor een kwart afbetaald.",0.5:"Helft van de hypotheek afbetaald — de rente weegt nu minder zwaar mee.",0.75:"Drie kwart van de hypotheek afbetaald.",1:"Hypotheek volledig afbetaald!"};
-      laatsteMijlpalen.push("🏠 " + teksten[gehaald]);
-      if(!demoMode && sorted.length>1){ state.settings.hypoMijlpaal = gehaald; saveLocal(state); pushSoon(); }
-    }
-  }
-  window.__mijlpalenLaatsteMaand = sorted.length>1 ? {
-    label:`${MAANDEN[sorted[sorted.length-1].maand-1]} ${sorted[sorted.length-1].jaar}`,
-    items: laatsteMijlpalen.slice(),
-  } : null;
 
   // Welke maand had als laatste mijlpalen? (voor in de update-balk)
   let mijlIdx = mijlPerMaand.length-1;
@@ -2562,9 +2520,6 @@ function render(){
     <div class="footer-version">Financiële Hub ${APP_VERSION} · ${BUILD}</div>
   `;
 
-  clearTimeout(pushTimer);
-  pushTimer = setTimeout(pushNieuweMijlpalen, 2500);
-
   document.querySelectorAll("svg[data-chart]").forEach(svg=>{
     const id = svg.dataset.chart;
     if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:[{key:"belegd",name:"Belegd",color:"#FA500F"},{key:"kids",name:KIND_NAMEN,color:"#EC4899"},{key:"spaar",name:"Spaargeld",color:"#3AA475"},{key:"buffer",name:"Buffer",color:"#2A9AF0"}, ...potsFor(FAM).map(pot => ({key:pot.key,name:pot.naam,color:pot.kleur}))]});
@@ -2607,11 +2562,11 @@ function setStortingEdit(v){ stortingEdit = v; render(); }
 /* ==================== Push-notificaties ==================== */
 const PUSH = { status: "laden", publicKey: null, abonnees: null };
 function pushInfoTekst(){
-  if(PUSH.status==="aan") return "Aan: bij nieuwe mijlpalen en records komt een melding binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ".";
+  if(PUSH.status==="aan") return "Aan: op de vastlegdag komt een melding met de maandstand en nieuwe mijlpalen binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ", en bij grote app-updates. Ook als de app dicht is.";
   if(PUSH.status==="niet-ondersteund") return "Deze browser ondersteunt geen push-notificaties.";
   if(PUSH.status==="onbekend") return "Server onbereikbaar; push kan nu niet worden ingesteld.";
   if(PUSH.status==="laden") return "Push-status laden…";
-  return "Ontvang een melding bij nieuwe mijlpalen en records. Eenmalig toestemming geven voor meldingen volstaat.";
+  return "Ontvang een melding op de vastlegdag met de maandstand en mijlpalen, en bij grote app-updates. Eenmalig toestemming geven voor meldingen volstaat.";
 }
 function urlB64ToUint8Array(b64){
   const pad = "=".repeat((4 - b64.length % 4) % 4);
@@ -2661,7 +2616,6 @@ async function initPush(){
   fetch("/api/push-status",{ headers:{ "Cache-Control":"no-store" } })
     .then(r=>r.json()).then(d=>{ PUSH.abonnees = d.abonnees||0; render(); }).catch(()=>{});
   render();
-  if(PUSH.status === "aan") pushNieuweMijlpalen(); // niet wachten op de volgende render
 }
 async function togglePush(){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
@@ -2686,7 +2640,7 @@ async function togglePush(){
     render();
     fetch("/api/push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({force:true,
       titel:"🔔 De mijlpalen staan aan!",
-      body:"Jullie krijgen vanaf nu een melding bij nieuwe mijlpalen en records. Dit bericht kwam via jullie eigen server."})}).catch(()=>{});
+      body:"Jullie krijgen vanaf nu een melding op de vastlegdag en bij grote app-updates. Dit bericht kwam via jullie eigen server."})}).catch(()=>{});
   }catch(e){
     PUSH.status = "uit";
     msg = "Push inschakelen mislukt: " + e.message + " (werkt alleen via HTTPS, dus via het Tailscale-adres.)";
@@ -2710,54 +2664,6 @@ async function verstuurTestPush(){
     pushMsg = "Testmelding mislukt: server onbereikbaar.";
   }
   render();
-}
-function gelezenPushes(){
-  try{
-    const stored = JSON.parse(localStorage.getItem("finhub-pushed")||"[]");
-    return Array.isArray(stored) ? stored.filter(value => typeof value === "string") : [];
-  }catch(e){ return []; }
-}
-let pushTimer = null;
-let pushSending = false;
-async function pushNieuweMijlpalen(){
-  if(demoMode || !navigator.onLine || PUSH.status!=="aan" || pushSending) return;
-  const M = window.__mijlpalenLaatsteMaand;
-  const mijlpaalKandidaten = M ? M.items.map(tekst => ({tekst, key:tekst, release:false})) : [];
-  const releaseKandidaten = (state.releases || []).map(release => ({
-    tekst:release.tekst, key:`release:${release.versie}`, versie:release.versie, release:true,
-  }));
-  const al = gelezenPushes();
-  const isNieuw = item => !al.includes(item.key) && !al.includes(item.tekst);
-  const nieuweMijlpalen = mijlpaalKandidaten.filter(isNieuw).slice(0,3);
-  const nieuweReleases = releaseKandidaten.filter(isNieuw);
-  const batches = [
-    ...nieuweReleases.map(item => ({items:[item], release:true})),
-    ...(nieuweMijlpalen.length ? [{items:nieuweMijlpalen, release:false}] : []),
-  ];
-  if(!batches.length) return;
-  pushSending = true;
-  try{
-    for(const batch of batches){
-      const items = batch.items;
-      const body = items.length===1 ? items[0].tekst : items.slice(0,2).map(item=>item.tekst).join(" · ") + (items.length>2?` (en nog ${items.length-2})`:"");
-      const first = items[0];
-      const payload = batch.release ? {
-        id:first.key, titel:`🚀 Financiële Hub ${first.versie} uitgebracht`, body,
-        tag:`release-${first.versie}`, priority:"high", urgency:"high", ttl:300,
-      } : {
-        titel:`🎉 Mijlpaal · ${M ? M.label : "app"}`, body, tag:"mijlpaal", priority:"normal",
-      };
-      const response = await fetch("/api/push",{
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload),
-      });
-      if(!response || !response.ok) throw new Error("Pushserver heeft het bericht niet geaccepteerd");
-      const gelezen = gelezenPushes();
-      try{ localStorage.setItem("finhub-pushed", JSON.stringify(gelezen.concat(items.map(item=>item.key)).slice(-80))); }catch(e){}
-    }
-  }catch(e){
-  }finally{
-    pushSending = false;
-  }
 }
 
 function maakSneeuw(){

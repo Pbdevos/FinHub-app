@@ -1,0 +1,339 @@
+const assert = require("assert");
+const crypto = require("crypto");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { spawn } = require("child_process");
+
+const root = path.resolve(__dirname, "..");
+const {MAANDEN, eur, entryTotal, expectedNext, hypoLooptijdMaanden, hypoRestAutomatisch, mijlpalenVoorMaand, hypoMijlpaal, HYPO_TEKSTEN} = require("../mijlpalen.js");
+const createPlanner = require("../planner.js");
+
+const b64u = value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const hkdf = (ikm, salt, info, length) => Buffer.from(crypto.hkdfSync("sha256", ikm, salt, info, length));
+
+function makeSubscription(endpoint) {
+  const ecdh = crypto.createECDH("prime256v1");
+  ecdh.generateKeys();
+  const publicKey = ecdh.getPublicKey();
+  const privateKey = ecdh.getPrivateKey();
+  const auth = crypto.randomBytes(16);
+  return {
+    publicKey, privateKey, auth,
+    subscription: {endpoint, keys: {p256dh: b64u(publicKey), auth: b64u(auth)}},
+  };
+}
+
+function decryptPayload(request, identity) {
+  const body = request.body;
+  const salt = body.subarray(0, 16);
+  const idLength = body[20];
+  const headerLength = 21 + idLength;
+  const asPublic = body.subarray(21, headerLength);
+  const ecdh = crypto.createECDH("prime256v1");
+  ecdh.setPrivateKey(identity.privateKey);
+  const sharedSecret = ecdh.computeSecret(asPublic);
+  const keyInfo = Buffer.concat([Buffer.from("WebPush: info"), Buffer.from([0]), identity.publicKey, asPublic]);
+  const ikm = hkdf(sharedSecret, identity.auth, keyInfo, 32);
+  const cekInfo = Buffer.concat([Buffer.from("Content-Encoding: aes128gcm"), Buffer.from([0])]);
+  const nonceInfo = Buffer.concat([Buffer.from("Content-Encoding: nonce"), Buffer.from([0])]);
+  const cek = hkdf(ikm, salt, cekInfo, 16);
+  const nonce = hkdf(ikm, salt, nonceInfo, 12);
+  const decipher = crypto.createDecipheriv("aes-128-gcm", cek, nonce);
+  decipher.setAuthTag(body.subarray(body.length - 16));
+  const plaintext = Buffer.concat([decipher.update(body.subarray(headerLength, body.length - 16)), decipher.final()]);
+  assert.strictEqual(plaintext[plaintext.length - 1], 2);
+  return JSON.parse(plaintext.subarray(0, -1).toString("utf8"));
+}
+
+/* ---------- Fixtures (spiegelen de client-tests in runtime.test.js) ---------- */
+const kidFixture = {
+  id: "kid_test1234", key: "kidA", entryKey: "kidA", type: "kid", naam: "Kind A",
+  inlegKey: "inlegKidA", doelKey: "doelKidA", csvKey: "kidA", doel: 1000, inleg: 10,
+  doelActief: true, eindJaar: 2038, eindMaand: 1, einddatumActief: true, liquide: false,
+  createdAt: 0, updatedAt: 0,
+};
+const config = {
+  people: [
+    {key: "personA", naam: "Alex", entryKey: "bufferA", inlegKey: "inlegA", csvKey: "bufferA"},
+    {key: "personB", naam: "Sam", entryKey: "bufferB", inlegKey: "inlegB", csvKey: "bufferB"},
+  ],
+  kids: [kidFixture],
+  pots: [],
+  settings: {
+    rendement: 5, inlegA: 100, inlegB: 50, inlegBux: 20, inlegIng: 30, inlegKidA: 10,
+    bufferDoel: 1000, autoPilot: true, autoDag: 6, vastlegUur: 17,
+    kindDoel: 1000, doelKidA: 1000, kindRente: 1.5,
+    hypoOrigineel: 200000, hypoRest: 100000, hypoMaandlast: 1000, hypoRente: 3,
+    hypoStartJaar: 2020, hypoAuto: false, hypoMijlpaal: 0,
+  },
+  presentation: {milestoneAmounts: [1200, 5000]},
+};
+const family = {people: config.people, kids: config.kids, pots: config.pots};
+const jan = {id: "one", jaar: 2025, maand: 1, bufferA: 100, bufferB: 50, spaar: 200, bux: 300, ing: 400, kidA: 25, updatedAt: 1};
+const feb = {id: "two", jaar: 2025, maand: 2, bufferA: 200, bufferB: 100, spaar: 300, bux: 400, ing: 500, kidA: 50, updatedAt: 2};
+
+function nieuwState(entries = [jan, feb]) {
+  return {
+    entries: entries.map(e => ({...e})),
+    settings: {...config.settings},
+    settingsUpdatedAt: 2,
+    vooruit: null,
+    verwijderd: {},
+    releases: [],
+    releasesUpdatedAt: 0,
+  };
+}
+
+/* ---------- Unittests rekenkern ---------- */
+function testRekenkern() {
+  assert.strictEqual(entryTotal(feb, family), 1550);
+  const next = expectedNext(feb, config.settings, 2025, 3, family);
+  assert.strictEqual(next.bufferA, 300);
+  assert.strictEqual(next.bufferB, 150);
+  assert.strictEqual(next.kidA, 60);
+  assert.strictEqual(next.bux, 420);
+  assert.strictEqual(next.ing, 530);
+  assert.strictEqual(next.spaar, 300);
+  assert.strictEqual(hypoLooptijdMaanden({hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0}), 12);
+  assert.strictEqual(hypoRestAutomatisch({hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0, hypoStartJaar: 2020, hypoRest: 1200}, 2020, 12), 100);
+  assert.strictEqual(hypoRestAutomatisch({hypoOrigineel: 1200, hypoMaandlast: 100, hypoRente: 0, hypoStartJaar: 2020, hypoRest: 1200}, 2021, 1), 0);
+  assert.strictEqual(hypoMijlpaal(config.settings), 0.5);
+  assert.strictEqual(hypoMijlpaal({...config.settings, hypoRest: 0}), 1);
+
+  const items = mijlpalenVoorMaand([jan, feb], family, config.settings, config.presentation);
+  assert.deepStrictEqual(items, [
+    "Noodbuffer voor een kwart gevuld.",
+    "Totaal vermogen door de €1.2.000.",
+  ]);
+  assert.deepStrictEqual(mijlpalenVoorMaand([jan], family, config.settings, config.presentation), [], "eerste maand heeft geen mijlpalen");
+}
+
+/* ---------- Planner met nep-klok en nep-push ---------- */
+function makeHarness({state, settings, now, plannerFile}) {
+  const dataDir = fs.mkdtempSync("/tmp/finhub-planner-test-");
+  if (plannerFile) fs.writeFileSync(path.join(dataDir, "planner.json"), JSON.stringify(plannerFile));
+  let stored = {...state, settings: {...(state.settings || {}), ...(settings || {})}};
+  const sent = [];
+  const push = {sendToAll: async payload => { sent.push(payload); return {verzonden: 1, mislukt: 0, overgeslagen: 0, details: []}; }};
+  const planner = createPlanner({
+    dataDir,
+    loadState: () => stored,
+    saveState: value => { stored = value; },
+    dagSnapshot: () => {},
+    loadRuntimeConfig: () => ({...config, settings: {...config.settings, ...(settings || {})}}),
+    push,
+    now: () => now,
+    vastlegUur: 17,
+  });
+  return {planner, sent, getState: () => stored, dataDir, plannerFile: path.join(dataDir, "planner.json")};
+}
+
+async function testPlanner() {
+  // Vóór de vastlegdag gebeurt er niets.
+  {
+    const h = makeHarness({state: nieuwState(), now: new Date(2025, 2, 5, 18, 0)});
+    await h.planner.tick();
+    assert.strictEqual(h.getState().entries.length, 2, "vóór de vastlegdag geen vastlegging");
+    assert.strictEqual(h.sent.length, 0);
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
+  // Op de vastlegdag vóór het meldtijdstip: wel vastleggen, nog geen push.
+  {
+    const h = makeHarness({state: nieuwState(), now: new Date(2025, 2, 6, 16, 0)});
+    await h.planner.tick();
+    assert.strictEqual(h.getState().entries.length, 3, "autoPilot legt de maand zelf vast");
+    const maart = h.getState().entries[2];
+    assert.strictEqual(maart.jaar, 2025);
+    assert.strictEqual(maart.maand, 3);
+    assert.strictEqual(maart.bufferA, 300);
+    assert.strictEqual(maart.kidA, 60);
+    assert.ok(maart.id && maart.updatedAt > 0);
+    assert.strictEqual(h.sent.length, 0, "vóór het meldtijdstip nog geen push");
+    // Om 18:00 volgt de push anyway.
+    const h2 = makeHarness({state: h.getState(), now: new Date(2025, 2, 6, 18, 0)});
+    await h2.planner.tick();
+    assert.strictEqual(h2.sent.length, 2, "vastleg- en mijlpaalpush op het meldtijdstip");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+    fs.rmSync(h2.dataDir, {recursive: true, force: true});
+  }
+  // Op de vastlegdag na het meldtijdstip: vastleggen + pushes, maar slechts één keer per maand.
+  {
+    const h = makeHarness({state: nieuwState(), now: new Date(2025, 2, 6, 18, 0)});
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 2);
+    const [vastleg, mijlpaal] = h.sent;
+    assert.strictEqual(vastleg.id, "vastleg:2025-03");
+    assert.strictEqual(vastleg.tag, "finhub-vastleg");
+    assert.ok(vastleg.body.includes("maart 2025"), "vastleg-body noemt de maand");
+    assert.ok(vastleg.body.includes("1.760"), "vastleg-body noemt het totaal");
+    assert.strictEqual(mijlpaal.id, "mijlpaal:2025-03");
+    assert.strictEqual(mijlpaal.titel, `🎉 Mijlpaal · ${MAANDEN[2]} 2025`);
+    assert.ok(mijlpaal.body.includes("Op één na grootste maandverhoging ooit (+" + eur(210) + ")."), "record zit in de mijlpaalpush");
+    assert.ok(mijlpaal.body.includes("🏠 " + HYPO_TEKSTEN[0.5]), "hypotheekmijlpaal zit in de push");
+    assert.strictEqual(h.getState().settings.hypoMijlpaal, 0.5, "hypotheekmijlpaal wordt gemarkeerd");
+    const planner = JSON.parse(fs.readFileSync(h.plannerFile, "utf8"));
+    assert.strictEqual(planner.vastlegPush, "2025-03");
+    assert.strictEqual(planner.mijlpaalPush, "2025-03");
+    assert.strictEqual(planner.hypoMijlpaal, 0.5);
+
+    // Zelfde maand, latere tick: geen nieuwe pushes.
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 2, "binnen dezelfde maand geen herhaling");
+    // De Volgende dag ook niet (oude planner stuurde elke dag opnieuw).
+    const h3 = makeHarness({state: h.getState(), now: new Date(2025, 2, 7, 18, 0), plannerFile: planner});
+    await h3.planner.tick();
+    assert.strictEqual(h3.sent.length, 0, "de dag erna geen nieuwe vastlegpush");
+    // Historie corrigeren trigger nooit een push.
+    const gecorrigeerd = h.getState();
+    gecorrigeerd.entries[2] = {...gecorrigeerd.entries[2], spaar: 9999, updatedAt: Date.now()};
+    const h4 = makeHarness({state: gecorrigeerd, now: new Date(2025, 2, 8, 18, 0), plannerFile: planner});
+    await h4.planner.tick();
+    assert.strictEqual(h4.sent.length, 0, "historie-correctie trigger geen push");
+    // Volgende maand wél weer een vastlegmoment.
+    const h5 = makeHarness({state: h4.getState(), now: new Date(2025, 3, 6, 18, 0), plannerFile: planner});
+    await h5.planner.tick();
+    assert.strictEqual(h5.getState().entries.length, 4, "april wordt vastgelegd");
+    assert.ok(h5.sent.some(p => p.id === "vastleg:2025-04"), "april heeft een eigen vastlegpush");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+    fs.rmSync(h3.dataDir, {recursive: true, force: true});
+    fs.rmSync(h4.dataDir, {recursive: true, force: true});
+    fs.rmSync(h5.dataDir, {recursive: true, force: true});
+  }
+  // Zonder autoPilot wordt niet vastgelegd, maar een bestaande maand krijgt wél een push.
+  {
+    const maart = {id: "three", jaar: 2025, maand: 3, bufferA: 300, bufferB: 150, spaar: 300, bux: 420, ing: 530, kidA: 60, updatedAt: 3};
+    const h = makeHarness({state: nieuwState([jan, feb, maart]), settings: {autoPilot: false}, now: new Date(2025, 2, 6, 18, 0)});
+    await h.planner.tick();
+    assert.strictEqual(h.getState().entries.length, 3, "zonder autoPilot geen vastlegging");
+    assert.strictEqual(h.sent.length, 2, "bestaande maand krijgt toch de maandpush");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
+  // Migratie van de oude dag-markering: geen dubbele push na de update.
+  {
+    const maart = {id: "three", jaar: 2025, maand: 3, bufferA: 300, bufferB: 150, spaar: 300, bux: 420, ing: 530, kidA: 60, updatedAt: 3};
+    const h = makeHarness({state: nieuwState([jan, feb, maart]), now: new Date(2025, 2, 6, 18, 0), plannerFile: {vastlegPush: "2025-03-06"}});
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 0, "oude dag-markering voorkomt een dubbele push");
+    const planner = JSON.parse(fs.readFileSync(h.plannerFile, "utf8"));
+    assert.strictEqual(planner.vastlegPush, "2025-03");
+    assert.strictEqual(planner.mijlpaalPush, "2025-03");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
+  // hypoAuto werkt de restschuld bij op de vastlegdag.
+  {
+    const h = makeHarness({state: nieuwState(), settings: {hypoAuto: true}, now: new Date(2025, 2, 6, 18, 0)});
+    await h.planner.tick();
+    const verwacht = Math.max(0, Math.round(hypoRestAutomatisch({...config.settings, hypoAuto: true}, 2025, 3)));
+    assert.notStrictEqual(verwacht, 100000);
+    assert.strictEqual(h.getState().settings.hypoRest, verwacht, "hypoRest wordt automatisch bijgewerkt");
+    fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
+}
+
+/* ---------- Integratie: release-pushes via de server ---------- */
+function request(port, route, method = "GET", body) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({host: "127.0.0.1", port, path: route, method,
+      headers: body ? {"Content-Type": "application/json"} : {}}, (res) => {
+      let data = "";
+      res.on("data", chunk => { data += chunk; });
+      res.on("end", () => resolve({status: res.statusCode, body: data}));
+    });
+    req.on("error", reject);
+    if (body) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
+async function testReleasePushViaServer() {
+  const dataDir = fs.mkdtempSync("/tmp/finhub-release-test-");
+  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+  const ontvangen = [];
+  const pushServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", chunk => chunks.push(chunk));
+    req.on("end", () => {
+      ontvangen.push({url: req.url, headers: req.headers, body: Buffer.concat(chunks)});
+      res.writeHead(201);
+      res.end();
+    });
+  });
+  await new Promise(resolve => pushServer.listen(0, "127.0.0.1", resolve));
+  const pushPort = pushServer.address().port;
+  const port = 18423;
+  const child = spawn(process.execPath, [path.join(root, "server.js")], {
+    env: {...process.env, HOST: "127.0.0.1", PORT: String(port), DATA_DIR: dataDir},
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    let ready = false;
+    for (let i = 0; i < 50; i++) {
+      try {
+        const health = await request(port, "/api/health");
+        if (health.status === 200) { ready = true; break; }
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(ready, "server start op loopback");
+    const identity = makeSubscription(`http://127.0.0.1:${pushPort}/push`);
+    const sub = await request(port, "/api/push-subscribe", "POST", {subscription: identity.subscription});
+    assert.strictEqual(sub.status, 200);
+
+    const verstuurState = async releases => {
+      const res = await request(port, "/api/state", "POST", {entries: [], releases, releasesUpdatedAt: Date.now()});
+      assert.strictEqual(res.status, 200);
+    };
+    const wachtOpPushes = async aantal => {
+      for (let i = 0; i < 40 && ontvangen.length < aantal; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    };
+
+    // Grote versie (v1.9): wél een push.
+    await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
+    await wachtOpPushes(1);
+    assert.strictEqual(ontvangen.length, 1, "grote release geeft een push");
+    assert.strictEqual(ontvangen[0].headers.urgency, "high");
+    assert.strictEqual(ontvangen[0].headers.ttl, "300");
+    const payload = decryptPayload(ontvangen[0], identity);
+    assert.strictEqual(payload.id, "release:v1.9");
+    assert.strictEqual(payload.titel, "🚀 Financiële Hub v1.9 uitgebracht");
+
+    // Dezelfde sync opnieuw: geen dubbele push.
+    await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 1, "bekende release pusht niet opnieuw");
+
+    // Kleine versie (v1.9.1): géén push.
+    await verstuurState([
+      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+    ]);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.strictEqual(ontvangen.length, 1, "kleine release geeft geen push");
+
+    // Volgende grote versie (v1.10): weer wél een push.
+    await verstuurState([
+      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+      {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
+    ]);
+    await wachtOpPushes(2);
+    assert.strictEqual(ontvangen.length, 2, "volgende grote release pusht weer");
+    assert.strictEqual(decryptPayload(ontvangen[1], identity).id, "release:v1.10");
+  } finally {
+    child.kill("SIGTERM");
+    await new Promise(resolve => pushServer.close(resolve));
+    fs.rmSync(dataDir, {recursive: true, force: true});
+  }
+}
+
+testRekenkern();
+testPlanner()
+  .then(testReleasePushViaServer)
+  .then(() => console.log("Planner- en mijlpaaltests: OK"))
+  .catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });

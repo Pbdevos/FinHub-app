@@ -13,7 +13,7 @@ const path = require("path");
 const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b54"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b55"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -56,20 +56,6 @@ function loadRuntimeConfig() {
     entries: Array.isArray(custom.entries) ? custom.entries : (base.entries || []),
     demo: readJson(DEMO_FILE, null),
   };
-}
-
-function entryTotal(entry, config) {
-  const people = config.people || [];
-  const kids = config.kids || [];
-  const pots = config.pots || [];
-  return [
-    ...people.map((person) => Number(entry[person.entryKey]) || 0),
-    ...kids.map((kid) => Number(entry[kid.key]) || 0),
-    ...pots.map((pot) => Number(entry[pot.entryKey]) || 0),
-    Number(entry.spaar) || 0,
-    Number(entry.bux) || 0,
-    Number(entry.ing) || 0,
-  ].reduce((total, value) => total + value, 0);
 }
 
 const MIME = {
@@ -140,6 +126,8 @@ function mergeDeleted(a, b) {
 }
 
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(String(version || ""));
+// Alleen grote versies (v1.7, v1.8) geven een push; kleine (v1.7.1) niet.
+const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 function normReleases(list) {
   const map = new Map();
   for (const raw of Array.isArray(list) ? list : []) {
@@ -196,8 +184,17 @@ function merge(incoming) {
   cur.verwijderdeKids = deletedKids;
   cur.potsUpdatedAt = Math.max(Number(cur.potsUpdatedAt) || 0, Number(incoming.potsUpdatedAt) || 0, ...pots.map(pot => pot.updatedAt || 0));
   cur.kidsUpdatedAt = Math.max(Number(cur.kidsUpdatedAt) || 0, Number(incoming.kidsUpdatedAt) || 0, ...kids.map(kid => kid.updatedAt || 0));
+  const oudeReleaseVersies = new Set((cur.releases || []).map(release => release.versie));
   cur.releases = mergeReleases(cur.releases, incoming.releases);
   cur.releasesUpdatedAt = Math.max(Number(cur.releasesUpdatedAt) || 0, Number(incoming.releasesUpdatedAt) || 0, ...cur.releases.map(r => r.tijd || 0));
+  for (const release of cur.releases) {
+    if (oudeReleaseVersies.has(release.versie) || !isGroteRelease(release.versie)) continue;
+    Promise.resolve(push.sendToAll({id:`release:${release.versie}`,
+      titel:`🚀 Financiële Hub ${release.versie} uitgebracht`, body:release.tekst,
+      tag:`release-${release.versie}`, priority:"high", urgency:"high", ttl:300}))
+      .then((r) => console.log("[push] release " + release.versie + ": " + r.verzonden + " verstuurd, " + r.mislukt + " mislukt"))
+      .catch((e) => console.log("[push] release " + release.versie + " mislukt: " + e.message));
+  }
   const iv = incoming.vooruit;
   if (iv && iv.jaar && iv.maand) {
     if (!cur.vooruit || cur.vooruit.jaar !== iv.jaar || cur.vooruit.maand !== iv.maand
@@ -208,47 +205,21 @@ function merge(incoming) {
   return cur;
 }
 
-/* ---------- Planner: push op de vastlegdag om 17:00 lokale tijd ---------- */
-const MAANDEN_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
-const PLANNER_FILE = path.join(DATA_DIR, "planner.json");
-const VASTLEG_UUR = Number(process.env.VASTLEG_UUR || 17);
-
-function plannerTick() {
-  try {
-    const st = loadState();
-    if (!st) return;
-    const set = st.settings || {};
-    const autoDag = set.autoDag || 6;
-    const meldUur = Number(set.vastlegUur) || VASTLEG_UUR; // tijdstip staat in de app-instellingen
-    const nu = new Date();
-    const j = nu.getFullYear(), m = nu.getMonth() + 1, d = nu.getDate();
-    // dag 29-31: in kortere maanden geldt de laatste dag van de maand
-    const effDag = Math.min(autoDag, new Date(j, m, 0).getDate());
-    if (d < effDag || nu.getHours() < meldUur) return;
-    const vandaag = j + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-    let planner = {};
-    try { planner = JSON.parse(fs.readFileSync(PLANNER_FILE, "utf8")); } catch (e) {}
-    if (planner.vastlegPush === vandaag) return; // vandaag al gedaan
-    // Alleen een melding als de maand daadwerkelijk is doorgevoerd; anders
-    // afwachten (de app voert de maand automatisch door zodra iemand die dag
-    // de app opent) — de melding volgt dan vanzelf bij de volgende controle.
-    const entry = (st.entries || []).find((e) => e.jaar === j && e.maand === m);
-    if (!entry) return;
-    const naam = MAANDEN_NL[m - 1];
-    const payload = { titel: "Financiële Hub",
-      body: "✅ " + naam + " " + j + " is doorgevoerd — totaal " +
-        "€" + Math.round(entryTotal(entry, loadRuntimeConfig()))
-          .toLocaleString("nl-NL") + ".",
-      tag: "finhub-vastleg" };
-    Promise.resolve(push.sendToAll(payload))
-      .then((r) => {
-        console.log("[planner] vastleg-push: " + r.verzonden + " verstuurd, " + r.mislukt + " mislukt");
-        fs.writeFileSync(PLANNER_FILE, JSON.stringify({ vastlegPush: vandaag }));
-      })
-      .catch((e) => console.log("[planner] vastleg-push mislukt: " + e.message));
-  } catch (e) { /* plannerfouten mogen de server niet platleggen */ }
-}
-setInterval(plannerTick, 60 * 1000).unref?.();
+/* ---------- Planner: legt zelf vast en pusht op de vastlegdag ---------- */
+// De planner (planner.js) legt op de vastlegdag zelf de maand vast als autoPilot
+// aan staat en verstuurt daarna één keer per maand de vastleg- en mijlpaalpush.
+// Zo werken notificaties ook als er geen app open is; historie-correcties
+// triggeren nooit een nieuwe push.
+const planner = require("./planner.js")({
+  dataDir: DATA_DIR,
+  loadState,
+  saveState,
+  dagSnapshot,
+  loadRuntimeConfig,
+  push,
+  vastlegUur: Number(process.env.VASTLEG_UUR || 17),
+});
+setInterval(() => planner.tick(), 60 * 1000).unref?.();
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");

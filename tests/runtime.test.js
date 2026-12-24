@@ -51,7 +51,7 @@ assert.strictEqual(context.api.isReleaseMilestone("v1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("1.7"), false);
 assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.2"]');
 assert.ok(context.elements.get("app").innerHTML.includes("v1.7.2"));
-assert.ok(context.elements.get("app").innerHTML.includes("b54"));
+assert.ok(context.elements.get("app").innerHTML.includes("b55"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
 assert.strictEqual(context.api.getKids()[0].liquide, false, "kinderpot is standaard niet liquide");
@@ -65,12 +65,11 @@ assert.ok(!context.elements.get("app").innerHTML.includes("18e"));
 assert.ok(!context.elements.get("app").innerHTML.includes("Spaarrente kinderpotjes"));
 assert.ok(!context.elements.get("app").innerHTML.includes("toggleInfo('kids')"));
 assert.ok(context.elements.get("app").innerHTML.includes('class="sluit" onclick="toggleHypo()" aria-label="Hypotheek uitvouwen"'));
-context.window.__mijlpalenLaatsteMaand = null;
 context.navigator.onLine = true;
 context.api.setPushStatus("aan");
 context.fetchCalls.length = 0;
-context.api.pushNieuweMijlpalen();
-assert.strictEqual(context.fetchCalls.length, 1, "v1.7.2 release geeft een pushcall");
+context.render();
+assert.ok(!context.fetchCalls.some(args => String(args[0]).includes("/api/push")), "client verstuurt zelf geen pushes meer");
 context.navigator.onLine = false;
 const releaseContext = makeContext(config, {
   "finhub-releases": JSON.stringify([
@@ -245,7 +244,7 @@ assert.ok(settingsHtml.includes('id="inzicht-mediaan-vermogen"'));
 assert.ok(settingsHtml.includes('id="inzicht-mediaan-liquide"'));
 assert.ok(settingsHtml.includes('id="inzicht-mediaan-beleggingen"'));
 assert.ok(settingsHtml.includes("v1.7.2"));
-assert.ok(settingsHtml.includes("b54"));
+assert.ok(settingsHtml.includes("b55"));
 assert.ok(settingsHtml.includes('>Versie</span>'));
 assert.ok(settingsHtml.includes('title="Instellingen">⚙</button>'));
 assert.ok(!/settings-gear[^>]+title="[^"]*v1\.7\.2/.test(settingsHtml));
@@ -317,34 +316,18 @@ assert.strictEqual(restoredEmpty.api.getState().entries.length, 0);
 assert.strictEqual(restoredEmpty.api.getState().settings.bufferDoel, 123);
 assert.strictEqual(restoredEmpty.api.getState().settingsUpdatedAt, 7);
 
-async function testReleasePush() {
-  const releasePushContext = makeContext(config, {
+async function testClientVerstuurtGeenPushes() {
+  const releaseContext = makeContext(config, {
     "finhub-releases": JSON.stringify([{versie:"v1.7", tijd:2, tekst:"🚀 Financiële Hub v1.7 uitgebracht"}]),
   });
   await new Promise(resolve => setImmediate(resolve));
-  releasePushContext.navigator.onLine = true;
-  releasePushContext.window.__mijlpalenLaatsteMaand = null;
-  let attempts = 0;
-  const requests = [];
-  releasePushContext.fetch = async (route, options = {}) => {
-    attempts++;
-    requests.push({route, options});
-    return {ok:attempts > 1, json:async () => ({})};
-  };
-  releasePushContext.api.setPushStatus("aan");
-  await releasePushContext.api.pushNieuweMijlpalen();
-  assert.strictEqual(attempts, 1, "eerste push (v1.7) mislukt en stopt de batch");
-  assert.strictEqual(releasePushContext.storage.get("finhub-pushed"), undefined);
-  releasePushContext.api.setPushStatus("aan");
-  await releasePushContext.api.pushNieuweMijlpalen();
-  assert.strictEqual(attempts, 3, "retry verstuurt v1.7 en v1.7.2");
-  const payload = JSON.parse(requests[0].options.body);
-  assert.strictEqual(payload.id, "release:v1.7");
-  assert.strictEqual(payload.priority, "high");
-  assert.strictEqual(payload.urgency, "high");
-  assert.strictEqual(payload.ttl, 300);
-  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7"));
-  assert.ok(JSON.parse(releasePushContext.storage.get("finhub-pushed")).includes("release:v1.7.2"));
+  releaseContext.navigator.onLine = true;
+  releaseContext.api.setPushStatus("aan");
+  releaseContext.fetchCalls.length = 0;
+  releaseContext.render();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(!releaseContext.fetchCalls.some(args => String(args[0]).includes("/api/push")), "client verstuurt zelf geen pushes meer");
+  assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.2"]', "releases blijven vastgelegd voor de feed");
 }
 
 function request(port, route) {
@@ -378,7 +361,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b54");
+    assert.strictEqual(JSON.parse(health.body).build, "b55");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));
@@ -403,7 +386,7 @@ async function testServer() {
   }
 }
 
-testReleasePush().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
+testClientVerstuurtGeenPushes().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
