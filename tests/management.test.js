@@ -86,6 +86,35 @@ async function testClientManagement() {
   optionContext.setSavingsOption("kid", optionKid.id, "rente", 3);
   assert.strictEqual(optionContext.api.kidRente(optionContext.api.getState().settings, optionContext.api.getKids()[0]), 3);
 
+  const renameContext = makeContext(config);
+  const renamePotId = renameContext.api.getPots()[0].id;
+  renameContext.setSavingsOption("custom", renamePotId, "naam", "Neue Name <b>");
+  assert.strictEqual(renameContext.api.getPots()[0].naam, "Neue Name <b>");
+  assert.ok(renameContext.api.getPots()[0].updatedAt > customPot.updatedAt);
+  renameContext.setSavingsOption("custom", renamePotId, "naam", "");
+  assert.strictEqual(renameContext.api.getPots()[0].naam, "Neue Name <b>", "lege naam wordt genegeerd");
+  renameContext.setSavingsOption("custom", renamePotId, "kleur", "#FF5500");
+  assert.strictEqual(renameContext.api.getPots()[0].kleur, "#FF5500");
+  renameContext.setSavingsOption("custom", renamePotId, "kleur", "niet-een-kleur");
+  assert.strictEqual(renameContext.api.getPots()[0].kleur, "#FF5500", "ongeldige kleur wordt genegeerd");
+  renameContext.setSavingsEndDate("custom", renamePotId, "2032-06");
+  const datedPot = renameContext.api.getPots()[0];
+  assert.strictEqual(datedPot.eindJaar, 2032);
+  assert.strictEqual(datedPot.eindMaand, 6);
+  renameContext.setSavingsEndDate("custom", renamePotId, "on geldige datum");
+  assert.strictEqual(renameContext.api.getPots()[0].eindJaar, null);
+  assert.strictEqual(renameContext.api.getPots()[0].eindMaand, null);
+  renameContext.setSavingsEndDate("custom", renamePotId, "2033-12");
+  assert.strictEqual(renameContext.api.getPots()[0].eindJaar, 2033);
+  assert.strictEqual(renameContext.api.getPots()[0].eindMaand, 12);
+
+  const kidRenameContext = makeContext(config);
+  const kidRenameId = kidRenameContext.api.getKids()[0].id;
+  kidRenameContext.setSavingsOption("kid", kidRenameId, "naam", "Nieuw Kind");
+  assert.strictEqual(kidRenameContext.api.getKids()[0].naam, "Nieuw Kind");
+  kidRenameContext.setSavingsOption("kid", kidRenameId, "kleur", "#00FF88");
+  assert.strictEqual(kidRenameContext.api.getKids()[0].kleur, "#00FF88");
+
   context.setSavingsEdit("kid", kid.id, true);
   assert.ok(context.elements.get("app").innerHTML.includes(`id="doel-kid-${kid.id}"`));
   context.setSettings({[kid.doelKey]:1500});
@@ -93,6 +122,12 @@ async function testClientManagement() {
   assert.strictEqual(context.api.getKids()[0].doel, 1500);
   assert.ok(context.api.getState().kidsUpdatedAt > 0);
   context.setSavingsEdit("custom", customPot.id, true);
+  const editHtml = context.elements.get("app").innerHTML;
+  assert.ok(editHtml.includes(`id="naam-custom-${customPot.id}"`), "naamveld staat in bewerkmodus");
+  assert.ok(editHtml.includes("setSavingsOption") && editHtml.includes("'kleur'"), "kleurkiezer staat in bewerkmodus");
+  context.setSavingsOption("custom", customPot.id, "einddatumActief", true);
+  const editHtmlEnd = context.elements.get("app").innerHTML;
+  assert.ok(editHtmlEnd.includes(`id="einddatum-custom-${customPot.id}"`), "maandkiezer staat in bewerkmodus");
   context.setSettings({[customPot.doelKey]:900});
   assert.strictEqual(context.api.getState().settings[customPot.doelKey], 900);
   assert.strictEqual(context.api.getPots()[0].doel, 900);

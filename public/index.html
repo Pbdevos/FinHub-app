@@ -384,7 +384,7 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
 const APP_VERSION = "v1.7.1";
-const BUILD = "b48"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const BUILD = "b49"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+$/.test(version);
 let releaseEvents = []; // blijvende release-mijlpalen ("🚀 vX uitgebracht"), opgeslagen per toestel
 function laadReleases(){
@@ -995,9 +995,18 @@ function setSavingsOption(type, id, key, value){
   const isKid = type === "kid";
   const collection = isKid ? state.kids || [] : state.pots || [];
   const item = collection.find(candidate => candidate.id === id);
-  if(!item || !["doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente"].includes(key)) return;
+  if(!item || !["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente"].includes(key)) return;
   const timestamp = now();
-  if(key === "rente") item.rente = Math.max(0, Number(value) || 0);
+  if(key === "naam"){
+    const naam = String(value || "").trim().slice(0, 60);
+    if(!naam) return;
+    item.naam = naam;
+  }
+  else if(key === "kleur"){
+    if(!isHexColor(value)) return;
+    item.kleur = value;
+  }
+  else if(key === "rente") item.rente = Math.max(0, Number(value) || 0);
   else if(key === "eindJaar" || key === "eindMaand") item[key] = value === null || value === "" ? null : Number(value);
   else item[key] = value === true;
   item.updatedAt = timestamp;
@@ -1010,6 +1019,30 @@ function setSavingsOption(type, id, key, value){
   }
   state.settingsUpdatedAt = timestamp;
   saveLocal(state); pushSoon(); render();
+}
+function setSavingsEndDate(type, id, value){
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
+  if(!match){ setSavingsOption(type, id, "eindJaar", null); setSavingsOption(type, id, "eindMaand", null); return; }
+  const jaar = Number(match[1]), maand = Number(match[2]);
+  if(!validYear(jaar) || !validMonth(maand)) return;
+  const isKid = type === "kid";
+  const collection = isKid ? state.kids || [] : state.pots || [];
+  const item = collection.find(candidate => candidate.id === id);
+  if(!item) return;
+  const timestamp = now();
+  item.eindJaar = jaar; item.eindMaand = maand; item.updatedAt = timestamp;
+  if(isKid){
+    state.kidsUpdatedAt = timestamp;
+    state.kids = setKids(state.kids, state.verwijderdeKids);
+  }else{
+    state.potsUpdatedAt = timestamp;
+    state.pots = setCustomPots(state.pots, state.verwijderdePots);
+  }
+  state.settingsUpdatedAt = timestamp;
+  saveLocal(state); pushSoon(); render();
+}
+function savingsEndValue(item){
+  return item?.eindJaar && item?.eindMaand ? `${item.eindJaar}-${String(item.eindMaand).padStart(2, "0")}` : "";
 }
 function setKindEdit(key, value){ setSavingsEdit("kid", key, value); }
 function setPotFormVeld(key, value){
@@ -1031,6 +1064,12 @@ function togglePotForm(type = "custom"){
 function setPotFormKleur(kleur){
   potForm.kleur = isHexColor(kleur) ? kleur : "";
   render();
+}
+function setPotFormEndDate(value){
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
+  if(!match){ potForm.eindJaar = ""; potForm.eindMaand = ""; return; }
+  potForm.eindJaar = match[1];
+  potForm.eindMaand = String(Number(match[2]));
 }
 function potFormError(form){
   const naam = form.naam.trim();
@@ -1519,6 +1558,14 @@ function render(){
               <button class="btn red" style="padding:.3rem .55rem;font-size:.72rem" onclick="${deleteFn}('${item.id}')">Verwijderen</button>
             </div>
             ${edit?`<div class="space" style="margin-top:.5rem">
+              <div><label for="naam-${item.type}-${item.id}">Naam</label>
+                <input id="naam-${item.type}-${item.id}" type="text" maxlength="60" value="${esc(item.naam)}" onchange="setSavingsOption('${item.type}','${item.id}','naam',this.value)"></div>
+              <div>
+                <span class="muted" style="font-size:.78rem;font-weight:600">Kleur</span>
+                <div class="pillrow" style="margin-top:.3rem;align-items:center">
+                  ${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${item.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setSavingsOption('${item.type}','${item.id}','kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${item.kleur===kleur}"></button>`).join("")}
+                </div>
+              </div>
               <div class="flexrow" style="justify-content:space-between;gap:.5rem">
                 <span class="muted" style="font-size:.78rem">Vast geld-einddoel</span>
                 <button class="toggle ${goalActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','doelActief',${!goalActive})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${goalActive}"><span></span></button>
@@ -1529,15 +1576,8 @@ function render(){
                 <span class="muted" style="font-size:.78rem">Einddatum</span>
                 <button class="toggle ${endActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','einddatumActief',${!endActive})" aria-label="Einddatum aan/uit" aria-pressed="${endActive}"><span></span></button>
               </div>
-              ${endActive?`<div class="grid g2">
-                <div><label for="eindmaand-${item.type}-${item.id}">Eindmaand</label>
-                  <select id="eindmaand-${item.type}-${item.id}" onchange="setSavingsOption('${item.type}','${item.id}','eindMaand',Number(this.value)||null)">
-                    <option value="0" ${!item.eindMaand?"selected":""}>Kies</option>
-                    ${MAANDEN.map((maand,index)=>`<option value="${index+1}" ${item.eindMaand===index+1?"selected":""}>${maand}</option>`).join("")}
-                  </select></div>
-                <div><label for="eindjaar-${item.type}-${item.id}">Eindjaar</label>
-                  <input id="eindjaar-${item.type}-${item.id}" type="number" min="1900" max="9999" step="1" value="${item.eindJaar??""}" onchange="setSavingsOption('${item.type}','${item.id}','eindJaar',Number(this.value)||null)"></div>
-              </div>`:""}
+              ${endActive?`<div><label for="einddatum-${item.type}-${item.id}">Einddatum</label>
+                <input id="einddatum-${item.type}-${item.id}" type="month" value="${savingsEndValue(item)}" onchange="setSavingsEndDate('${item.type}','${item.id}',this.value)"></div>`:""}
               <div><label for="rente-${item.type}-${item.id}">Jaarrente (%)</label>
                 <input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))"></div>
               <div><label for="inleg-${item.type}-${item.id}">Maandelijkse inleg</label>
@@ -1573,15 +1613,8 @@ function render(){
           <span class="muted" style="font-size:.8rem">Einddatum</span>
           <button class="toggle ${potForm.einddatumActief?"on":""}" onclick="setPotFormOptie('einddatumActief',${!potForm.einddatumActief})" aria-label="Einddatum aan/uit" aria-pressed="${potForm.einddatumActief}"><span></span></button>
         </div>
-        ${potForm.einddatumActief?`<div class="grid g2">
-          <div><label for="nieuw-pot-eindmaand">Eindmaand</label>
-            <select id="nieuw-pot-eindmaand" onchange="setPotFormVeld('eindMaand',Number(this.value)||null)">
-              <option value="0" ${!potForm.eindMaand?"selected":""}>Kies</option>
-              ${MAANDEN.map((maand,index)=>`<option value="${index+1}" ${Number(potForm.eindMaand)===index+1?"selected":""}>${maand}</option>`).join("")}
-            </select></div>
-          <div><label for="nieuw-pot-eindjaar">Eindjaar</label>
-            <input id="nieuw-pot-eindjaar" type="number" min="1900" max="9999" step="1" value="${esc(potForm.eindJaar)}" oninput="setPotFormVeld('eindJaar',this.value)"></div>
-        </div>`:""}
+        ${potForm.einddatumActief?`<div><label for="nieuw-pot-einddatum">Einddatum</label>
+          <input id="nieuw-pot-einddatum" type="month" value="${potForm.eindJaar && potForm.eindMaand ? `${potForm.eindJaar}-${String(potForm.eindMaand).padStart(2, "0")}` : ""}" onchange="setPotFormEndDate(this.value)"></div>`:""}
       </div>
       <p class="muted" style="font-size:.72rem;margin-top:.5rem">Je kunt een geld-doel en een einddatum afzonderlijk gebruiken of allebei combineren.</p>
       <div style="margin-top:.7rem">
