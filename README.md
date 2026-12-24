@@ -21,7 +21,7 @@ Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig f
 ## Automatisch waar het kan, persoonlijk waar het moet
 
 - **Stel het eenmalig in, daarna updaten de financiën zichzelf.** Met vaste maandelijkse inleg en automatische vastlegging werkt Financiële Hub de standen voor je bij.
-- **Zie ontwikkelingen direct.** Pushnotificaties brengen belangrijke ontwikkelingen en mijlpalen naar je toe—een mooi moment om ze te vieren.
+- **Meldingen, ook als de app dicht is.** De server legt op de vastlegdag (standaard de 6e) zelf de maand vast wanneer autoPilot aan staat en stuurt dan één melding met de maandstand en de mijlpalen. Mijlpalen worden alleen op dat vastlegmoment vastgesteld: het corrigeren van de historie zorgt niet opnieuw voor een melding. Grote app-updates (zoals v1.7 of v1.8) geven wel een aparte melding, kleine updates (v1.7.1) niet.
 - **Eenvoudig instellen, altijd corrigeerbaar.** Beheer via het tandwiel en tabblad Inleg de maandelijkse inleg en andere instellingen, corrigeer historie achteraf en plaats per maandopgave een eigen comment.
 
 **Klaar voor meer rust en overzicht?** Start met jullie eerste maand en zie wat Financiële Hub voor jullie doet.
