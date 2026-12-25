@@ -49,9 +49,9 @@ assert.strictEqual(context.api.isReleaseMilestone("v1.6.3"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7.1"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1"), false);
 assert.strictEqual(context.api.isReleaseMilestone("1.7"), false);
-assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.3"]');
-assert.ok(context.elements.get("app").innerHTML.includes("v1.7.3"));
-assert.ok(context.elements.get("app").innerHTML.includes("b55"));
+assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.4"]');
+assert.ok(context.elements.get("app").innerHTML.includes("v1.7.4"));
+assert.ok(context.elements.get("app").innerHTML.includes("b56"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
 assert.strictEqual(context.api.getKids()[0].liquide, false, "kinderpot is standaard niet liquide");
@@ -77,25 +77,20 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.7.3"]');
-assert.ok(releaseContext.elements.get("app").innerHTML.includes("v1.7.3 uitgebracht"));
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.7.4"]');
+assert.ok(releaseContext.elements.get("app").innerHTML.includes("v1.7.4 uitgebracht"));
 const kerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 24);
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[0].style.color, "#ffffff");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[0].style.opacity, "1");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[1].style.color, "#7dd3fc");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children[2].style.color, "#4ade80");
 const pageSource = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
-assert.ok(pageSource.includes("radial-gradient(circle,#fff"));
-assert.ok(pageSource.includes("linear-gradient(135deg,#000 0%,#020617 38%,#082f49 72%,#172554 100%)"));
 assert.ok(pageSource.includes("body.kerst .card{"));
+assert.ok(pageSource.includes("body.kerst{"));
 assert.ok(!pageSource.includes("kerst-decoratie"));
 assert.ok(!pageSource.includes("🎄"));
 assert.ok(!pageSource.includes("⛄"));
+assert.ok(!pageSource.includes("kerst-sneeuw"));
+assert.ok(!pageSource.includes("sneeuwvlok"));
 kerstContext.toggleKerst();
 assert.strictEqual(kerstContext.api.isKerstModus(), false);
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 0);
 assert.strictEqual(kerstContext.storage.get("finhub-kerst"), "0");
 const overviewHtml = context.elements.get("app").innerHTML;
 assert.ok(overviewHtml.length > 1000, "render genereert HTML");
@@ -156,6 +151,12 @@ assert.ok(projection.length > 12);
 assert.ok(Number.isFinite(projection[0].forecast));
 const projectionWithStorting = context.api.potVooruit(config.entries[1], { ...config.settings, stortingSim: true });
 assert.strictEqual(projectionWithStorting[1].spaarFc - projection[1].spaarFc, 100);
+// Buffer-overflow: als de inleg de buffer net vols maakt, moet de rest naar spaar gaan
+const overflowEntry = { ...config.entries[1], bufferA: 950, bufferB: 0, spaar: 0 };
+const overflowSettings = { ...config.settings, bufferDoel: 1000, inlegA: 100, inlegB: 0, inlegBux: 0, inlegIng: 0, rendement: 0 };
+const overflowProjection = context.api.potVooruit(overflowEntry, overflowSettings);
+assert.strictEqual(overflowProjection[1].bufferFc, 1000, "buffer wordt aangevuld tot doel");
+assert.strictEqual(overflowProjection[1].spaarFc, 50, "overflow van 50 gaat naar spaar en gaat niet verloren");
 const csv = context.api.toCsv(config.entries);
 assert.ok(csv.startsWith("jaar;maand;bufferA;bufferB;spaar;bux;ing;kidA"));
 const parsed = context.api.parseCsv(csv);
@@ -238,8 +239,8 @@ assert.ok(context.elements.get("app").innerHTML.match(/<input id="stortingkeren"
 context.setTab("instellingen");
 const settingsHtml = context.elements.get("app").innerHTML;
 assert.ok(settingsHtml.includes("settings-gear"));
-assert.ok(settingsHtml.includes("v1.7.3"));
-assert.ok(settingsHtml.includes("b55"));
+assert.ok(settingsHtml.includes("v1.7.4"));
+assert.ok(settingsHtml.includes("b56"));
 assert.ok(settingsHtml.includes('>Versie</span>'));
 assert.ok(settingsHtml.includes('title="Instellingen">⚙</button>'));
 assert.ok(settingsHtml.includes("Mijn gegevens"));
@@ -327,7 +328,7 @@ async function testClientVerstuurtGeenPushes() {
   releaseContext.render();
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(!releaseContext.fetchCalls.some(args => String(args[0]).includes("/api/push")), "client verstuurt zelf geen pushes meer");
-  assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.3"]', "releases blijven vastgelegd voor de feed");
+  assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.4"]', "releases blijven vastgelegd voor de feed");
 
   const commentContext = makeContext(config);
   commentContext.navigator.onLine = true;
@@ -376,7 +377,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b55");
+    assert.strictEqual(JSON.parse(health.body).build, "b56");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));
