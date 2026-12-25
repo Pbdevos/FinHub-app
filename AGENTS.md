@@ -50,7 +50,7 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Inzichten, Hypotheek, Historie- en Projectie-grafiek zijn inklapbaar** via `sectieKop()`;
   de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
 - Voorkeuren worden bewaard in localStorage: `finhub-ui-inzichten`, `finhub-ui-hypo`,
-  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`.
+  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`, `finhub-ui-buffer`.
 - Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
 - Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
@@ -71,7 +71,15 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   druppel = liquide, dicht slot = niet liquide. Zichtbaar op kaarten, compactste rijen én
   de vaste potten (noodbuffer/spaargeld = liquide, beleggingen = niet liquide). Geen emoji.
 - **Vaste potten compact**: de drie vaste kaarten hebben class `vaste-pot` (minder padding,
-  kleinere `.big`, strakkere rijen); inhoud blijft gelijk, niet verder uithollen.
+  kleinere `.big`, strakkere rijen); niet verder uithollen.
+- **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
+  individuele persoonsrijen. De informatieknop en -notitie zijn bewust weg. Mobiel start
+  ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
+- **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
+  bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
+  maandelijkse aanvulling uit de bufferinleg.
+- **Inlegtab**: beide noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`), nooit
+  de persoonlijke profielkleur of een themakleur.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
