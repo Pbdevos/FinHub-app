@@ -89,9 +89,7 @@ async function testClient() {
   assert.ok(mixedHtml.includes("noodbuffer + spaargeld + 1 spaarpotje"));
   const liquidPot = mixedContext.api.getPots().find(pot => pot.id === "testpot1");
   const fixedPot = mixedContext.api.getPots().find(pot => pot.id === "testpot2");
-  mixedContext.toggleSavingsManage("custom", liquidPot.id);
   mixedContext.setSavingsEdit("custom", liquidPot.id, true);
-  mixedContext.toggleSavingsManage("custom", fixedPot.id);
   mixedContext.setSavingsEdit("custom", fixedPot.id, true);
   const toggleHtml = mixedContext.elements.get("app").innerHTML;
   assert.ok(toggleHtml.includes(`onclick="setSavingsOption('custom','${liquidPot.id}','liquide',false)" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="true"`));
