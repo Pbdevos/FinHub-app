@@ -57,10 +57,18 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 
 ## Potkaarten (afspraak met de eigenaar)
 - De **beheer-knop (⚙ + woord "beheer")** staat in de **bovenrij**, links naast het
-  inklap-pijltje. Geen losse ✕ in de kop: **verwijderen zit in het bewerkformulier**
-  (onderin, rode knop) en gaat **altijd** via een bevestigingsdialog (`confirm`).
-- Het bewerkformulier is **uniform**: elke optie is een `optieRij()` (label links, bediening
-  rechts, subtle scheidingslijn). Modern, strak, simpel — geen gemengde layouts.
+  inklap-pijltje. Die opent een **pop-up met blurry achtergrond** (`renderBeheerPopup`,
+  hergebruik van `welcome-overlay`/`welcome-card`).
+- De pop-up werkt met een **draft**: velden wijzigen alleen het concept
+  (`setBeheerVeld`); onderin staan **grijze "Annuleren"** (`sluitBeheer`, wijzigt niets) en
+  **groene "Toepassen"** (`pasBeheerToe`, past alles toe). Verwijderen staat ook in de
+  pop-up en gaat **altijd** via een bevestigingsdialog (`confirm`).
+- Het formulier is **uniform**: elke optie is een `optieRij()` (label links, bediening
+  rechts, subtle scheidingslijn). De **einddatum** (`input[type=month]`) heeft eigen styling
+  per thema zodat hij er niet uit springt.
+- Het **inklap-pijltje is kaal** (class `sluit`, geen rondje/`.ibtn`).
+- **Slot-iconen**: 🔓 = liquide, 🔒 = niet liquide (`slotIcoon()`), zichtbaar op kaarten én
+  op de compactste rijen.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
