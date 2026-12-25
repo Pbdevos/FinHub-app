@@ -95,7 +95,7 @@ async function testClient() {
   const liquidCard = mixedHtml.match(/<div class="muted">Liquide<\/div>[\s\S]*?<div class="big">([^<]+)/);
   const expectedLiquid = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(700);
   assert.strictEqual(liquidCard[1], expectedLiquid, "het getoonde liquide bedrag bevat het liquide potje en niet het vaste potje");
-  assert.ok(mixedHtml.includes("noodbuffer + spaargeld + 1 spaarpotje"));
+  assert.ok(!mixedHtml.includes("noodbuffer + spaargeld + 1 spaarpotje"), "de liquiditeitsuitleg is verwijderd");
   const liquidPot = mixedContext.api.getPots().find(pot => pot.id === "testpot1");
   const fixedPot = mixedContext.api.getPots().find(pot => pot.id === "testpot2");
   assert.ok(mixedHtml.includes('aria-label="Liquide"') && mixedHtml.includes('aria-label="Niet liquide"'), "druppel- en slot-icoon zichtbaar op de kaarten");
