@@ -14,7 +14,7 @@ const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDelet
 const {MAANDEN} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b57"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b56"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
