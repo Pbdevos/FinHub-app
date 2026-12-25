@@ -67,8 +67,11 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   rechts, subtle scheidingslijn). De **einddatum** (`input[type=month]`) heeft eigen styling
   per thema zodat hij er niet uit springt.
 - Het **inklap-pijltje is kaal** (class `sluit`, geen rondje/`.ibtn`).
-- **Slot-iconen**: 🔓 = liquide, 🔒 = niet liquide (`slotIcoon()`), zichtbaar op kaarten én
-  op de compactste rijen.
+- **Liquiditeit-iconen**: grijze SVG's (`slotIcoon(liquide)`), **vóór de naam** geplaatst:
+  druppel = liquide, dicht slot = niet liquide. Zichtbaar op kaarten, compactste rijen én
+  de vaste potten (noodbuffer/spaargeld = liquide, beleggingen = niet liquide). Geen emoji.
+- **Vaste potten compact**: de drie vaste kaarten hebben class `vaste-pot` (minder padding,
+  kleinere `.big`, strakkere rijen); inhoud blijft gelijk, niet verder uithollen.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
