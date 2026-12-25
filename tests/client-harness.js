@@ -81,6 +81,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     inzichtBenchmark, gezondheidSignaal, signedEur, collapseIcon, toggleSavingsManage, toggleSavingsInfo,
     isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus, getThema: () => thema,
     groteVersie, getNotesOpen: () => notesOpen, getReleaseNotes: () => RELEASE_NOTES,
+    familieGegevens, GEZIN_ICONEN,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;
