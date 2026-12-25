@@ -127,7 +127,6 @@
   .savings-card-header{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
   .savings-title{min-width:0;overflow-wrap:anywhere}
   .savings-actions{display:flex;align-items:center;gap:.35rem;flex:none}
-  .savings-manage-button{border-radius:9999px;padding:.3rem .65rem;font-size:.72rem;display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
   .savings-detail-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.35rem;font-size:.8rem}
   .savings-detail-row span{color:var(--slate-500)}
   .savings-detail-row b{font-size:.85rem;text-align:right}
@@ -1599,8 +1598,6 @@ let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, potjesComp
 let openPotjes = {};
 let pensioenEdit = false;
 let savingsEdit = {};
-let savingsManage = {};
-let savingsInfo = {};
 let potFormOpen = false, potSaving = false;
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
@@ -1678,18 +1675,6 @@ function savingsStateKey(type, id){ return `${type}:${id}`; }
 function setSavingsEdit(type, id, value){
   const key = savingsStateKey(type, id);
   savingsEdit[key] = value;
-  if(value) savingsManage[key] = true;
-  render();
-}
-function toggleSavingsManage(type, id){
-  const key = savingsStateKey(type, id);
-  savingsManage[key] = !savingsManage[key];
-  if(!savingsManage[key]) savingsEdit[key] = false;
-  render();
-}
-function toggleSavingsInfo(type, id){
-  const key = savingsStateKey(type, id);
-  savingsInfo[key] = !savingsInfo[key];
   render();
 }
 function savingsCollection(type){
@@ -1955,7 +1940,7 @@ async function verwijderSavingsItem(type, id){
     demoState.family[collectionKey] = collection.filter(candidate => candidate.id !== id);
     demoState.settingsUpdatedAt = timestamp;
     const stateKey = savingsStateKey(type, id);
-    savingsManage[stateKey] = false; savingsEdit[stateKey] = false;
+    savingsEdit[stateKey] = false; delete openPotjes[stateKey];
     msg = `${isKid ? "Kinderpotje" : "Spaarpot"} verwijderd uit de demo; deze wijziging is tijdelijk.`;
     render(); return;
   }
@@ -2314,7 +2299,7 @@ function render(){
     return `${basis} (doel gehaald).`;
   };
   const savingsInfoLines = item => {
-    const lines = [`Rente: ${item.rente}% per jaar.`];
+    const lines = [];
     if(item.einddatumActief && item.doelActief && item.doel > 0 && item.heeftHistorie && !item.doelGehaald){
       if(item.benodigd === null) lines.push("Benodigde inleg is niet te berekenen.");
       else lines.push(`Nodig voor doel op einddatum: ${eur(item.benodigd)}/mnd.`);
@@ -2323,15 +2308,14 @@ function render(){
   };
   const savingsCard = (item, compact=false) => {
     const key = savingsStateKey(item.type, item.id);
-    const manage = !!savingsManage[key];
-    const edit = manage && !!savingsEdit[key];
-    const info = !!savingsInfo[key];
+    const edit = !!savingsEdit[key];
     const goalActive = item.doelActief !== false;
     const hasGoal = goalActive && item.doel > 0;
     const endActive = item.einddatumActief === true;
     const deleteFn = item.type === "kid" ? "verwijderKid" : "verwijderPot";
     const goalText = savingsGoalText(item);
     const endText = savingsEndText(item);
+    const statusLines = [goalText, endText, ...savingsInfoLines(item)].filter(Boolean);
     const endDifference = hasGoal && item.endBalance !== null ? item.endBalance - item.doel : 0;
     const warning = item.goalNaEind || (hasGoal && item.heeftHistorie && item.endBalance !== null && endDifference < -.5) || (hasGoal && item.heeftHistorie && !item.goalPoint && !item.doelGehaald) || (endActive && !savingsDate(item));
     const surplus = !warning && hasGoal && item.endBalance !== null && endDifference > .5;
@@ -2342,8 +2326,7 @@ function render(){
           <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span><span>${esc(item.naam)}</span></b>
           <span class="savings-actions">
             ${compact?`<button class="ibtn" onclick="togglePotRow('${item.type}','${item.id}')" aria-label="${esc(item.naam)} inklappen" aria-expanded="true">${collapseIcon(true)}</button>`:""}
-            <button class="ibtn ${info?"on":""}" onclick="toggleSavingsInfo('${item.type}','${item.id}')" aria-label="Informatie over ${esc(item.naam)}" aria-expanded="${info}" aria-controls="pot-info-${item.type}-${item.id}">i</button>
-            <button class="btn outline savings-manage-button" onclick="toggleSavingsManage('${item.type}','${item.id}')" aria-expanded="${manage}" aria-controls="pot-beheer-${item.type}-${item.id}"><span>Beheer</span><span class="collapse-icon" aria-hidden="true">${manage?"▲":"▼"}</span></button>
+            <button class="ibtn" onclick="${deleteFn}('${item.id}')" aria-label="${esc(item.naam)} verwijderen" title="Verwijderen (vraagt bevestiging)">✕</button>
           </span>
         </div>
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;margin:.4rem 0">
@@ -2358,14 +2341,14 @@ function render(){
         <div class="savings-detail-row"><span>${goalActive?"Doel":"Geen vast doel"}</span><b>${goalActive?eur(item.doel):"—"}</b></div>
         <div class="savings-detail-row"><span>Inleg</span><b>+${eur(item.inleg)}/mnd</b></div>
         ${endActive?`<div class="savings-detail-row"><span>Einddatum</span><b>${savingsDate(item)||"—"}</b></div>`:""}
-        ${goalText || endText?`<div class="${statusClass}">${goalText?`<div>${esc(goalText)}</div>`:""}${endText?`<div>${esc(endText)}</div>`:""}</div>`:""}
-        ${info?`<div class="infonote" id="pot-info-${item.type}-${item.id}">${savingsInfoLines(item).map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
-        ${manage?`<div id="pot-beheer-${item.type}-${item.id}" style="margin-top:.6rem">
-            <div class="flexrow" style="gap:.4rem;flex-wrap:wrap">
-              <button class="btn ${edit?"green":"outline"}" style="padding:.3rem .55rem;font-size:.72rem" onclick="setSavingsEdit('${item.type}','${item.id}',${!edit})">${edit?"Gereed":"Aanpassen"}</button>
-              <button class="btn red" style="padding:.3rem .55rem;font-size:.72rem" onclick="${deleteFn}('${item.id}')">Verwijderen</button>
-            </div>
-            ${edit?`<div class="space" style="margin-top:.5rem">
+        <div class="savings-detail-row"><span>Rente</span><b>${item.rente}%</b></div>
+        <div class="flexrow" style="justify-content:space-between;align-items:flex-start;gap:.5rem;margin-top:.5rem">
+          <div style="flex:1;min-width:0">
+            ${statusLines.length?`<div class="${statusClass}" style="margin-top:0">${statusLines.map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
+          </div>
+          <button class="ibtn ${edit?"on":""}" onclick="setSavingsEdit('${item.type}','${item.id}',${!edit})" aria-label="${edit?"Gereed":"Aanpassen"}" aria-pressed="${edit}" aria-expanded="${edit}" aria-controls="pot-beheer-${item.type}-${item.id}" title="${edit?"Gereed":"Aanpassen"}">⚙</button>
+        </div>
+        ${edit?`<div id="pot-beheer-${item.type}-${item.id}" class="space" style="margin-top:.5rem">
               <div><label for="naam-${item.type}-${item.id}">Naam</label>
                 <input id="naam-${item.type}-${item.id}" type="text" maxlength="60" value="${esc(item.naam)}" onchange="setSavingsOption('${item.type}','${item.id}','naam',this.value)"></div>
               <div>
@@ -2394,8 +2377,7 @@ function render(){
                 <input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))"></div>
               <div><label for="inleg-${item.type}-${item.id}">Maandelijkse inleg</label>
                 <input id="inleg-${item.type}-${item.id}" type="number" min="0" step="10" value="${item.inleg}" onchange="setSavingsAmount('${item.type}','${item.id}','inleg',this.value)"></div>
-            </div>`:""}
-          </div>`:""}
+        </div>`:""}
       </div>`;
   };
   // Compacte rij voor mobiel: naam, bedrag, percentage en mini-voortgangsbalk in één regel.
@@ -3514,7 +3496,7 @@ window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;
 window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormType = setPotFormType; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
-window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.toggleSavingsManage = toggleSavingsManage; window.toggleSavingsInfo = toggleSavingsInfo; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
+window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
 window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity; window.toggleKleurPicker = toggleKleurPicker;

@@ -55,6 +55,15 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
 
+## Potkaarten (afspraak met de eigenaar)
+- Elke uitgeklapte potkaart heeft **altijd een ✕ rechtsboven** om te verwijderen; verwijderen
+  gaat **altijd** via een bevestigingsdialog (`verwijderSavingsItem` met `confirm`).
+- **Aanpassen** gaat via een **tandwiel (⚙)** naast de statustekst — niet naast de ✕.
+  Het tandwiel opent direct het bewerkformulier (`setSavingsEdit`); er is geen aparte
+  Beheer- of info-knop meer (`savingsManage`/`savingsInfo` zijn verwijderd).
+- **Rente staat altijd klein** als detailrij; de overige info (benodigde inleg) zit in de
+  statustekst (`statusLines`).
+
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
 committen. In de broncode staat alleen de placeholder "Mijn familie".
