@@ -2952,12 +2952,12 @@ function render(){
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
         <div style="min-width:0">
-          <div class="muted" style="font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase">Financiële Hub</div>
-          <h1 style="margin:0;font-size:1.9rem;line-height:1.2;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap">
-            <span aria-hidden="true">${esc(gezin.icoon)}</span>
-            <span style="overflow-wrap:anywhere">${esc(gezin.label)}</span>
-          </h1>
-          ${demoMode?`<div style="margin-top:.15rem"><span style="color:var(--emerald);font-size:.85rem;font-weight:600">Demo-modus</span></div>`:""}
+          <h1 style="margin:0">Financiële Hub</h1>
+          <div class="flexrow" style="gap:.4rem;margin-top:.15rem;align-items:center">
+            ${demoMode
+              ? `<span style="color:var(--emerald);font-size:.85rem;font-weight:600">Demo-modus</span>`
+              : `<span class="muted" style="font-size:.85rem">${esc(gezin.icoon)} ${esc(gezin.label)}</span>`}
+          </div>
         </div>
         <div style="text-align:right;margin-top:.3rem">
           <div class="muted">Totaal vermogen</div>
