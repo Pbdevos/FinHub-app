@@ -73,6 +73,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
   vm.runInContext(clientSource, context, { timeout: 5000 });
   context.api = vm.runInContext(`({
     entryTotal, bufferTotal, kidsTotal, customPotTotal, customPotInleg, totalInleg, expectedNext, potVooruit, pensioenPrognose, pensioenGeboortejaarKey,
+    savingsHistorieActief, savingsValue,
     toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
     normEntry, normPot, normKid, mergeStates, mergePots, mergeKids, csvHeader, getState: () => state, getDemoState: () => demoState,
     potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],

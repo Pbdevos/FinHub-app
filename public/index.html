@@ -24,7 +24,14 @@
   .card h3{margin:0;font-size:1rem;font-weight:600;display:flex;align-items:center;gap:.5rem}
   .card .sub{color:var(--slate-500)}
   .grid{display:grid;gap:1rem}
-  @media(min-width:768px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}}
+  .vermogen-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+  .vermogen-blok{min-width:0;padding:.75rem}
+  .vermogen-blok .big{font-size:1.35rem;overflow-wrap:anywhere}
+  .vermogen-blok .muted{font-size:.72rem}
+  .vermogen-icoon{display:inline-flex;flex:none}
+  .vermogen-icoon .slot-icoon{width:1.1rem;height:1.1rem}
+  @media(min-width:768px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.vermogen-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}}
+  @media(max-width:767px){.vermogen-blok{padding:.65rem}.vermogen-blok .big{font-size:1.2rem}}
   .badge{display:inline-flex;align-items:center;border-radius:9999px;padding:.15rem .6rem;font-size:.7rem;font-weight:600;background:var(--slate-100);color:var(--slate-600);border:1px solid var(--slate-200)}
   .badge.ok{background:var(--emerald);color:#fff;border-color:var(--emerald)}
   .badge.amber{background:#fffbeb;border-color:#fde68a;color:#92400e}
@@ -523,6 +530,9 @@
   /* ---------- Welcome overlay (thema-aware) ---------- */
   .welcome-overlay{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
   .welcome-card{background:#fff;color:var(--slate-900);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);border:1px solid var(--slate-200)}
+  .detail-popup{max-width:44rem;max-height:90vh;overflow-y:auto;padding:0}
+  .detail-popup .card{border:0;box-shadow:none;padding:1.25rem}
+  @media(max-width:767px){.detail-popup{max-height:92vh}.detail-popup .card{padding:1rem}}
   .welcome-title{margin:0 0 .25rem;font-size:1.2rem}
   .welcome-sub{font-size:.85rem;margin:0 0 .5rem}
   .welcome-label{font-size:.8rem;font-weight:600;display:block;margin-top:.7rem}
@@ -689,6 +699,7 @@ function normPot(p){
     doel:amount(p?.doel), inleg:amount(p?.inleg), rente:rente ?? 0,
     doelActief:boolValue(p?.doelActief, true), ...endFields(p),
     liquide:boolValue(p?.liquide, true),
+    historieVoorAanmaak:boolValue(p?.historieVoorAanmaak, false),
     createdAt:Number(p?.createdAt) || 0, updatedAt:Number(p?.updatedAt) || 0,
   };
 }
@@ -716,6 +727,7 @@ function normKid(k){
     doel:k?.doel === undefined ? undefined : amount(k.doel), inleg:k?.inleg === undefined ? undefined : amount(k.inleg),
     rente:rente === null ? undefined : rente, doelActief:boolValue(k?.doelActief, true), ...endFields(k),
     liquide:boolValue(k?.liquide, false),
+    historieVoorAanmaak:boolValue(k?.historieVoorAanmaak, false),
     createdAt:Number(k?.createdAt) || 0, updatedAt:Number(k?.updatedAt) || 0,
   };
 }
@@ -796,6 +808,15 @@ const kidRente = (settings, kid) => amount(kid?.rente ?? settings?.kindRente ?? 
 const savingsDoel = (settings, item) => item.type === "kid" ? kidDoel(settings, item) : potDoel(settings, item);
 const savingsInleg = (settings, item) => item.type === "kid" ? kidInleg(settings, item) : potInleg(settings, item);
 const savingsRente = (settings, item) => item.type === "kid" ? kidRente(settings, item) : potRente(settings, item);
+const savingsHistorieActief = (item, entry) => {
+  if(!entry || !item || item.historieVoorAanmaak === true || !Number(item.createdAt)) return true;
+  const created = new Date(Number(item.createdAt));
+  if(Number.isNaN(created.getTime())) return true;
+  const entryMonth = monthIndex(entry.jaar, entry.maand);
+  return !Number.isFinite(entryMonth) || entryMonth >= created.getFullYear()*12 + created.getMonth();
+};
+const savingsValue = (item, entry) => item && savingsHistorieActief(item, entry) ? num(entry, item.entryKey || item.key) : 0;
+const savingsKeysForEntry = (items, entry) => items.filter(item => savingsHistorieActief(item, entry)).map(item => item.entryKey || item.key);
 function kiesVrijePotKleur(pots = [...potsFor(), ...kidsFor()]){
   const used = new Set([...FIXED_POT_COLORS, ...pots.map(pot => pot.kleur)].map(kleur => String(kleur).toLowerCase()));
   const available = POT_COLORS.filter(kleur => !used.has(kleur.toLowerCase()));
@@ -842,7 +863,7 @@ function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = 
   return goal > 0 ? Math.min(goal, next) : next;
 }
 function savingsPrognose(item, latest, settings){
-  const huidig = latest ? num(latest, item.entryKey) : 0;
+  const huidig = latest ? savingsValue(item, latest) : 0;
   const doel = savingsDoel(settings, item);
   const start = latest ? monthIndex(latest.jaar, latest.maand) : null;
   const end = savingsEndIndex(item);
@@ -872,16 +893,16 @@ function savingsPrognose(item, latest, settings){
   return {huidig, doel, inleg, rente:savingsRente(settings, item), goalPoint, endBalance, benodigd, maanden, eindIndex:end, heeftHistorie:Boolean(latest)};
 }
 const bufferTotal = (entry, family = REAL_FAM) => sumKeys(entry, peopleEntryKeys(family));
-const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidKeys(family));
-const customPotTotal = (entry, family = REAL_FAM) => sumKeys(entry, potKeys(family));
+const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, savingsKeysForEntry(kidsFor(family), entry));
+const customPotTotal = (entry, family = REAL_FAM) => sumKeys(entry, savingsKeysForEntry(potsFor(family), entry));
 const liquideSavingsTotal = (entry, family = REAL_FAM) => {
-  const pots = potsFor(family).filter(pot => pot.liquide === true).map(pot => pot.entryKey);
-  const kids = kidsFor(family).filter(kid => kid.liquide === true).map(kid => kid.key);
+  const pots = savingsKeysForEntry(potsFor(family).filter(pot => pot.liquide === true), entry);
+  const kids = savingsKeysForEntry(kidsFor(family).filter(kid => kid.liquide === true), entry);
   return sumKeys(entry, [...pots, ...kids]);
 };
-const nietLiquideKidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, kidsFor(family).filter(kid => kid.liquide !== true).map(kid => kid.key));
+const nietLiquideKidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, savingsKeysForEntry(kidsFor(family).filter(kid => kid.liquide !== true), entry));
 const nietLiquideSavingsTotal = (entry, family = REAL_FAM) => {
-  const pots = potsFor(family).filter(pot => pot.liquide !== true).map(pot => pot.entryKey);
+  const pots = savingsKeysForEntry(potsFor(family).filter(pot => pot.liquide !== true), entry);
   return sumKeys(entry, pots) + nietLiquideKidsTotal(entry, family);
 };
 const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
@@ -1201,10 +1222,10 @@ function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
   kidsFor(family).forEach((kid) => {
-    result[kid.key] = nextSavingsAmount(num(vorige, kid.key), kid, settings, monthIndex(jaar, maand), false);
+    result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, monthIndex(jaar, maand), false);
   });
   potsFor(family).forEach((pot) => {
-    result[pot.entryKey] = nextSavingsAmount(num(vorige, pot.entryKey), pot, settings, monthIndex(jaar, maand), false);
+    result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, monthIndex(jaar, maand), false);
   });
   return result;
 }
@@ -1253,10 +1274,10 @@ function potVooruit(start, settings, family = REAL_FAM){
   const inlegTotaal = peopleInleg(settings, family);
   let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
       belegd = num(start, "bux") + num(start, "ing");
-  const kidAmounts = kidsFor(family).map((kid) => num(start, kid.key));
+  const kidAmounts = kidsFor(family).map((kid) => savingsValue(kid, start));
   const kidOpgenomen = kidAmounts.map(() => false);
   const customPots = potsFor(family);
-  const potAmounts = customPots.map((pot) => num(start, pot.entryKey));
+  const potAmounts = customPots.map((pot) => savingsValue(pot, start));
   const potOpgenomen = customPots.map(() => false);
   const opnSpaar = settings.opnameSim !== false
     ? ((settings.opnameSpaarKeren||0) * (settings.opnameSpaarBedrag||0)) / 12 : 0;
@@ -1647,7 +1668,7 @@ let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
 let potFormOpen = false, potSaving = false;
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
-  return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid};
+  return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid, historieVoorAanmaak:false};
 }
 let potForm = nieuwPotForm();
 let updateMeer = 3; // aantal zichtbare update-rijen (start 3, +10 per klik)
@@ -1732,6 +1753,7 @@ function toonBeheer(type, id){
     naam:item.naam, kleur:item.kleur, doel:item.doel, inleg:item.inleg, rente:item.rente,
     doelActief:item.doelActief, einddatumActief:item.einddatumActief,
     einddatum:savingsEndValue(item), liquide:item.liquide === true,
+    historieVoorAanmaak:item.historieVoorAanmaak === true,
   };
   render();
 }
@@ -1749,6 +1771,7 @@ function pasBeheerToe(){
   setSavingsOption(type, id, "doelActief", d.doelActief);
   setSavingsOption(type, id, "einddatumActief", d.einddatumActief);
   setSavingsOption(type, id, "liquide", d.liquide);
+  setSavingsOption(type, id, "historieVoorAanmaak", d.historieVoorAanmaak);
   setSavingsOption(type, id, "rente", Number(d.rente) || 0);
   setSavingsAmount(type, id, "doel", d.doel);
   setSavingsAmount(type, id, "inleg", d.inleg);
@@ -1786,7 +1809,7 @@ function wijzigSavingsItem(type, id, wijziging){
   return item;
 }
 function setSavingsOption(type, id, key, value){
-  if(!["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente", "liquide"].includes(key)) return;
+  if(!["naam", "kleur", "doelActief", "einddatumActief", "eindJaar", "eindMaand", "rente", "liquide", "historieVoorAanmaak"].includes(key)) return;
   if(key === "naam" && !String(value || "").trim()) return;
   if(key === "kleur" && !isHexColor(value)) return;
   wijzigSavingsItem(type, id, item => {
@@ -1871,15 +1894,16 @@ function formSavingsValues(form){
     doelActief:form.doelActief === true, einddatumActief:form.einddatumActief === true,
     eindJaar:form.eindJaar === "" ? null : Number(form.eindJaar),
     eindMaand:form.eindMaand === "" ? null : Number(form.eindMaand),
-    liquide:form.liquide === true,
+    liquide:form.liquide === true, historieVoorAanmaak:form.historieVoorAanmaak === true,
   };
 }
 function savingsPayload(item, automatisch){
   return {
-    id:item.id, naam:item.naam, doel:item.doel ?? 0, inleg:item.inleg ?? 0, rente:item.rente ?? 0,
+    id:item.id, createdAt:item.createdAt, updatedAt:item.updatedAt,
+    naam:item.naam, doel:item.doel ?? 0, inleg:item.inleg ?? 0, rente:item.rente ?? 0,
     doelActief:item.doelActief !== false, einddatumActief:item.einddatumActief === true,
     eindJaar:item.eindJaar ?? null, eindMaand:item.eindMaand ?? null,
-    liquide:item.liquide === true,
+    liquide:item.liquide === true, historieVoorAanmaak:item.historieVoorAanmaak === true,
     automatisch, kleur:automatisch ? undefined : item.kleur,
   };
 }
@@ -2090,6 +2114,8 @@ function renderBeheerPopup(item, d){
         ${optieRij("Einddatum actief", `<button class="toggle ${d.einddatumActief?"on":""}" onclick="setBeheerVeld('einddatumActief',${!d.einddatumActief})" aria-label="Einddatum aan/uit" aria-pressed="${d.einddatumActief}"><span></span></button>`)}
         ${d.einddatumActief?optieRij(`<label for="einddatum-${type}-${id}">Einddatum</label>`, `<input id="einddatum-${type}-${id}" type="month" value="${d.einddatum}" onchange="setBeheerVeld('einddatum',this.value)">`):""}
         ${optieRij("Liquide geld", `<button class="toggle ${d.liquide?"on":""}" onclick="setBeheerVeld('liquide',${!d.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${d.liquide}"><span></span></button>`)}
+        ${optieRij("Eerdere historie toevoegen", `<button class="toggle ${d.historieVoorAanmaak?"on":""}" onclick="setBeheerVeld('historieVoorAanmaak',${!d.historieVoorAanmaak})" aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="${d.historieVoorAanmaak}"><span></span></button>`)}
+        <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Bestaande maanden vóór de aanmaakmaand meetellen.</p>
         ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.1" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}
         ${optieRij(`<label for="inleg-${type}-${id}">Inleg per maand</label>`, `<input id="inleg-${type}-${id}" type="number" min="0" step="10" value="${d.inleg}" onchange="setBeheerVeld('inleg',this.value)">`)}
       </div>
@@ -2190,7 +2216,7 @@ function render(){
       buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids:kidsTotal(e, FAM),
       totaal:entryTotal(e, FAM),
     };
-    potsFor(FAM).forEach(pot => { row[pot.key] = num(e, pot.entryKey); });
+    potsFor(FAM).forEach(pot => { row[pot.key] = savingsHistorieActief(pot, e) ? num(e, pot.entryKey) : null; });
     return row;
   });
 
@@ -2216,8 +2242,8 @@ function render(){
   const overwaardeNu = HYP.woz - HYP.resterend;
   const totaalVermogenNu = totaalNu + overwaardeNu;
   const benchmark = inzichtBenchmark(s);
-  const liquidePotsCount = potsFor(FAM).filter(pot => pot.liquide === true).length;
-  const liquideKidsCount = kidsFor(FAM).filter(kid => kid.liquide === true).length;
+  const liquidePotsCount = potsFor(FAM).filter(pot => pot.liquide === true && savingsHistorieActief(pot, latest)).length;
+  const liquideKidsCount = kidsFor(FAM).filter(kid => kid.liquide === true && savingsHistorieActief(kid, latest)).length;
   const liquideOmschrijving = ["noodbuffer", "spaargeld"]
     .concat(liquidePotsCount ? [`${liquidePotsCount} spaarpotje${liquidePotsCount === 1 ? "" : "s"}`] : [])
     .concat(liquideKidsCount ? [`${liquideKidsCount} kinderpotje${liquideKidsCount === 1 ? "" : "s"}`] : [])
@@ -2250,6 +2276,7 @@ function render(){
       type, id:item.id, key:item.key, entryKey:item.entryKey, inlegKey:item.inlegKey, doelKey:item.doelKey,
       naam:item.naam, kleur:item.kleur, huidig:p.huidig, doel:p.doel, inleg:p.inleg, rente:p.rente,
       doelActief:goalActive, liquide:item.liquide === true, einddatumActief:item.einddatumActief === true,
+      createdAt:item.createdAt, historieVoorAanmaak:item.historieVoorAanmaak === true,
       eindJaar:item.eindJaar, eindMaand:item.eindMaand,
       goalPoint:p.goalPoint && p.goalPoint !== "al" ? p.goalPoint : null,
       goalNaEind:Boolean(p.goalPoint && p.goalPoint !== "al" && p.eindIndex !== null && monthIndex(p.goalPoint.jaar, p.goalPoint.maand) > p.eindIndex),
@@ -2268,13 +2295,13 @@ function render(){
     const e = sorted[i], p = sorted[i-1], out = [];
     const crossing = (was,nw,t)=> was < t && nw >= t;
     for(const kid of kidsFor(FAM)){
-      const was = mPct(p[kid.key], kindDoelVan(kid)), nw = mPct(e[kid.key], kindDoelVan(kid));
+      const was = mPct(savingsValue(kid, p), kindDoelVan(kid)), nw = mPct(savingsValue(kid, e), kindDoelVan(kid));
       for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Potje van ${kid.naam} voor ${l} gevuld.`);
       if(crossing(was,nw,1)) out.push(`Potje van ${kid.naam} is vol — doel gehaald!`);
     }
     for(const pot of potsFor(FAM)){
       const doel = potDoel(s, pot);
-      const was = mPct(num(p, pot.entryKey), doel), nw = mPct(num(e, pot.entryKey), doel);
+      const was = mPct(savingsValue(pot, p), doel), nw = mPct(savingsValue(pot, e), doel);
       for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Spaarpot ${pot.naam} voor ${l} gevuld.`);
       if(crossing(was,nw,1)) out.push(`Spaarpot ${pot.naam} is vol — doel gehaald!`);
     }
@@ -2523,6 +2550,11 @@ function render(){
           <span class="muted" style="font-size:.8rem">Meetellen als liquide geld</span>
           <button class="toggle ${potForm.liquide?"on":""}" onclick="setPotFormOptie('liquide',${!potForm.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${potForm.liquide}"><span></span></button>
         </div>
+        <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+          <span class="muted" style="font-size:.8rem">Eerdere historie toevoegen</span>
+          <button class="toggle ${potForm.historieVoorAanmaak?"on":""}" onclick="setPotFormOptie('historieVoorAanmaak',${!potForm.historieVoorAanmaak})" aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="${potForm.historieVoorAanmaak}"><span></span></button>
+        </div>
+        <p class="muted" style="font-size:.72rem">Bestaande maanden vóór de aanmaakmaand meetellen.</p>
       </div>
       <p class="muted" style="font-size:.72rem;margin-top:.5rem">In de projectie wordt een algemeen potje bij zijn geld-doel of op zijn einddatum eenmalig opgenomen; daarna stopt de inleg. Kinderpotjes gebruiken een richtdoel en worden op hun einddatum eenmalig opgenomen. Een geld-doel en einddatum kun je afzonderlijk of gecombineerd gebruiken.</p>
       <div style="margin-top:.7rem">
@@ -2658,11 +2690,21 @@ function render(){
 
     ${customPotsKaart}
 
-    <div class="grid g4">
-      <div class="card stat"><div class="muted">Liquide</div><div class="big">${eur(liquideNu)}</div><div class="muted">${liquideOmschrijving}</div></div>
-      <div class="card stat"><div class="muted">Niet liquide</div><div class="big">${eur(nietLiquideNu)}</div><div class="muted">Beleggingen en spaarpotjes voor later</div></div>
-      <div class="card stat"><div class="muted">Overwaarde woning (niet-liquide)</div><div class="big" style="color:var(--emerald)">${eur(overwaardeNu)}</div><div class="muted">WOZ ${eur(HYP.woz)} (peildatum ${HYP.wozPeildatum || "onbekend"}) minus hypotheek</div></div>
-      <div class="card stat"><div class="muted">Totaal vermogen</div><div class="big" style="color:var(--emerald)">${eur(totaalVermogenNu)}</div><div class="muted">incl. overwaarde</div></div>
+    <div class="grid vermogen-grid">
+      <div class="card stat vermogen-blok">
+        <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.35rem"><div class="muted">Liquide</div><span class="vermogen-icoon">${slotIcoon(true)}</span></div>
+        <div class="big">${eur(liquideNu)}</div><div class="muted">${liquideOmschrijving}</div>
+      </div>
+      <div class="card stat vermogen-blok">
+        <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.35rem"><div class="muted">Niet liquide</div><span class="vermogen-icoon">${slotIcoon(false)}</span></div>
+        <div class="big">${eur(nietLiquideNu)}</div><div class="muted">Beleggingen en spaarpotjes voor later</div>
+      </div>
+      <div class="card stat vermogen-blok">
+        <div class="muted">Totaal vermogen exclusief overwaarde</div><div class="big">${eur(totaalNu)}</div><div class="muted">Financiële tegoeden</div>
+      </div>
+      <div class="card stat vermogen-blok">
+        <div class="muted">Totaal vermogen inclusief overwaarde</div><div class="big" style="color:var(--emerald)">${eur(totaalVermogenNu)}</div><div class="muted">Overwaarde: ${eur(overwaardeNu)}</div>
+      </div>
     </div>
 
     <div class="card" style="margin:.5rem 0">
@@ -2867,6 +2909,10 @@ function render(){
   const detailIsVooruit = !!(komende && detailEntry && detailEntry.id===komende.id);
   const detailIdx = detailEntry && !detailIsVooruit ? sorted.indexOf(detailEntry) : -1;
   const detailMijlpalen = detailIdx>0 ? mijlPerMaand[detailIdx] : [];
+  const detailPotjes = POTJES.filter(p => {
+    const item = p.type === "kid" ? kidsFor(FAM).find(kid => kid.key === p.key) : p.type === "custom" ? potsFor(FAM).find(pot => pot.entryKey === p.key) : null;
+    return !item || savingsHistorieActief(item, detailEntry);
+  });
 
   // verschil t.o.v. vorige maand (voor de historie-lijst)
   const deltaMap = {};
@@ -2962,14 +3008,14 @@ function render(){
       <div class="space" style="margin-top:.8rem">
         ${detailEdit ? `
           <p class="muted">Pas de bedragen aan en tik daarna op <b>Opslaan</b> hieronder.</p>
-          ${POTJES.map(p=>`
+          ${detailPotjes.map(p=>`
           <div class="flexrow" style="justify-content:space-between;gap:.75rem">
             <label class="flexrow" style="gap:.4rem"><span class="dot" style="width:.5rem;height:.5rem;background:${p.kleur}"></span>${esc(p.label)}</label>
             <input type="number" inputmode="numeric" id="ed-${p.key}" value="${num(detailEntry,p.key)}" style="width:7.5rem;text-align:right;flex:none">
           </div>`).join("")}
           <button class="btn green" style="width:100%;padding:.7rem" onclick="saveDetail()">Opslaan</button>
         ` : `
-          ${POTJES.map(p=>`
+          ${detailPotjes.map(p=>`
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
             <span class="flexrow" style="gap:.4rem"><span class="dot" style="background:${p.kleur}"></span>${esc(p.label)}</span>
             <span style="font-weight:600;white-space:nowrap">${eur(num(detailEntry,p.key))}</span>
@@ -3016,6 +3062,14 @@ function render(){
       </div>
     </div>`;
 
+  const detailPopup = !detailEntry ? "" : `
+    <div class="welcome-overlay" onclick="if(event.target===this)closeDetail()">
+      <div class="welcome-card detail-popup" role="dialog" aria-modal="true" aria-label="Maanddetails ${MAANDEN[detailEntry.maand-1]} ${detailEntry.jaar}">
+        ${detailKaart}
+        ${msg?`<div class="msg" style="margin:0 1.25rem 1.25rem">${esc(msg)}</div>`:""}
+      </div>
+    </div>`;
+
   const historie = `
     ${history.length>1 ? `
     <div class="card" style="margin-bottom:.5rem">
@@ -3036,7 +3090,7 @@ function render(){
       </div>
       <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>` : ""}
     </div>` : ""}
-    ${detailId ? detailKaart : geschiedenisLijst}
+    ${geschiedenisLijst}
     ${msg?`<div class="msg">${msg}</div>`:""}`;
 
   // Komende inleg: staat altijd klaar, buiten de historie om
@@ -3060,7 +3114,7 @@ function render(){
   const inleg = `
     ${inlegKaart}
     ${vastlegKaart}
-    ${(detailId && komende && detailId===komende.id) ? `<div style="margin-top:.75rem">${detailKaart}</div>` : komendeMaandKaart}
+    ${komendeMaandKaart}
     ${msg?`<div class="msg">${msg}</div>`:""}`;
 
   const gezin = familieGegevens(s);
@@ -3071,6 +3125,7 @@ function render(){
     ${notesOpen ? renderReleaseNotes() : ""}
     ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
+    ${detailPopup}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
         <div style="min-width:0">
@@ -3222,7 +3277,7 @@ function render(){
 }
 
 /* ==================== Acties ==================== */
-function setTab(t){ tab = t; msg = ""; render(); }
+function setTab(t){ tab = t; detailId = null; detailEdit = false; msg = ""; render(); }
 function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
