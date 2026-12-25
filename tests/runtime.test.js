@@ -147,12 +147,12 @@ assert.strictEqual(gezinLeeg.label, "Testfamilie", "lege naam valt terug op conf
 assert.strictEqual(gezinLeeg.icoon, "🏠");
 assert.ok(context.api.GEZIN_ICONEN.includes("🦊"));
 const overzichtHtml = context.elements.get("app").innerHTML;
-assert.ok(overzichtHtml.includes(">Testfamilie</span>"), "familienaam staat groot in de header");
-assert.ok(overzichtHtml.includes("Financiële Hub</div>"), "appnaam is klein boven de familienaam");
+assert.ok(overzichtHtml.includes('<h1 style="margin:0">Financiële Hub</h1>'), "appnaam is de grote h1");
+assert.ok(overzichtHtml.includes("🏠 Testfamilie"), "familienaam met icoon staat klein onder de appnaam");
 context.setSettings({familyLabel:"Familie de Vos", familyIcon:"🦊"});
 assert.strictEqual(context.api.getState().settings.familyLabel, "Familie de Vos");
 assert.strictEqual(context.api.getState().settings.familyIcon, "🦊");
-assert.ok(context.elements.get("app").innerHTML.includes(">Familie de Vos</span>"), "header volgt de nieuwe familienaam");
+assert.ok(context.elements.get("app").innerHTML.includes("🦊 Familie de Vos"), "header volgt de nieuwe familienaam en icoon");
 const overviewHtml = context.elements.get("app").innerHTML;
 assert.ok(overviewHtml.length > 1000, "render genereert HTML");
 assert.ok(overviewHtml.includes("Inzichten"));

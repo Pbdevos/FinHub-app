@@ -39,8 +39,9 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
 ## Gezinsnaam en icoon
 De familienaam en het icoon in de header staan in de gesynchroniseerde settings
 (`familyLabel`/`familyIcon`), met `CONFIG.familyLabel` uit de runtime-config als fallback.
-Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De header toont de
-familienaam groot met icoon; "Financiële Hub" is klein erboven. Zie `familieGegevens()`.
+Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De header toont
+"Financiële Hub" als grote titel met daaronder klein de familienaam met icoon (bewust zo
+gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
