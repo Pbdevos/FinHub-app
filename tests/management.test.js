@@ -165,11 +165,14 @@ async function testClientManagement() {
   assert.ok(context.api.getState().kidsUpdatedAt > 0);
   context.setSavingsEdit("custom", customPot.id, true);
   const editHtml = context.elements.get("app").innerHTML;
-  assert.ok(editHtml.includes(`id="naam-custom-${customPot.id}"`), "naamveld staat in bewerkmodus");
-  assert.ok(editHtml.includes("setSavingsOption") && editHtml.includes("'kleur'"), "kleurkiezer staat in bewerkmodus");
-  context.setSavingsOption("custom", customPot.id, "einddatumActief", true);
+  assert.ok(editHtml.includes(`id="naam-custom-${customPot.id}"`), "naamveld staat in de beheer-pop-up");
+  assert.ok(editHtml.includes("setBeheerVeld") && editHtml.includes("'kleur'"), "kleurkiezer staat in de pop-up");
+  assert.ok(editHtml.includes("welcome-overlay"), "beheer opent als pop-up met blurry achtergrond");
+  assert.ok(editHtml.includes("Annuleren") && editHtml.includes("Toepassen"), "annuleren en toepassen onderin");
+  context.setBeheerVeld("einddatumActief", true);
   const editHtmlEnd = context.elements.get("app").innerHTML;
-  assert.ok(editHtmlEnd.includes(`id="einddatum-custom-${customPot.id}"`), "maandkiezer staat in bewerkmodus");
+  assert.ok(editHtmlEnd.includes(`id="einddatum-custom-${customPot.id}"`), "maandkiezer staat in de pop-up");
+  context.sluitBeheer();
   context.setSavingsAmount("custom", customPot.id, "doel", 900);
   assert.strictEqual(context.api.getState().settings[customPot.doelKey], 900);
   assert.strictEqual(context.api.getPots()[0].doel, 900);
