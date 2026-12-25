@@ -184,6 +184,7 @@ uiContext.setTab("projectie");
 uiContext.toggleProjChart();
 assert.strictEqual(uiContext.api.isProjChartOpen(), false);
 assert.strictEqual(uiContext.storage.get("finhub-ui-projchart"), "0");
+assert.ok(uiContext.elements.get("app").innerHTML.includes("header-totaal-rij"), "totaal/YTD-rij heeft een class zodat YTD op mobiel eronder kan");
 const overviewHtml = context.elements.get("app").innerHTML;
 assert.ok(overviewHtml.length > 1000, "render genereert HTML");
 assert.ok(overviewHtml.includes("Inzichten"));

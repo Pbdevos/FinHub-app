@@ -39,6 +39,8 @@
     .header{gap:.35rem}
     .header h1{font-size:1.4rem}
     .header .header-totaal{font-size:1.3rem}
+    .header .header-totaal-rij{flex-direction:column;align-items:flex-end;gap:0}
+    .sync{font-size:.62rem;padding:.12rem .45rem;gap:.25rem}
   }
   h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0}
   .muted{color:var(--slate-500);font-size:.85rem;margin:0}
@@ -3000,7 +3002,7 @@ function render(){
         </div>
         <div style="text-align:right">
           <div class="muted" style="font-size:.72rem">Totaal vermogen</div>
-          <div class="flexrow" style="gap:.45rem;justify-content:flex-end;align-items:baseline;flex-wrap:wrap">
+          <div class="flexrow header-totaal-rij" style="gap:.45rem;justify-content:flex-end;align-items:baseline;flex-wrap:wrap">
             <div class="big header-totaal">${eur(totaalNu)}</div>
             ${ytdDelta!==null?`<div style="font-size:.72rem;font-weight:700;flex:none;color:${ytdDelta>=0?"var(--emerald)":"var(--red)"}">${ytdDelta>=0?"+":""}${eur(ytdDelta)} YTD</div>`:""}
           </div>
