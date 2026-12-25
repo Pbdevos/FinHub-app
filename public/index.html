@@ -222,8 +222,8 @@
     --slate-700:#dbeafe; --slate-600:#bfdbfe; --slate-500:#93c5fd; --slate-400:#60a5fa;
     --slate-300:#2b4d7a; --slate-200:#24466e; --slate-100:#16294d; --slate-50:#0d1b33;
     --emerald:#34d399; --red:#f87171;
-    color-scheme:dark;color:#dbeafe;background-color:#0b1226;
-    background-image:linear-gradient(180deg,#0b1226 0%,#101c3a 55%,#0b1226 100%);
+    color-scheme:dark;color:#dbeafe;background-color:#081226;
+    background-image:linear-gradient(180deg,#081226 0%,#0e1f45 55%,#081226 100%);
     background-attachment:fixed;
   }
   body.kerst h1{color:#fde68a}
@@ -289,24 +289,32 @@
   #kerst-sterren{display:none}
   body.kerst #kerst-sterren{display:block;position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;
     background-image:
-      radial-gradient(1.5px 1.5px at 25px 35px,#ffffff,transparent),
-      radial-gradient(1px 1px at 80px 130px,rgba(255,255,255,.85),transparent),
-      radial-gradient(1.2px 1.2px at 150px 60px,rgba(255,255,255,.9),transparent),
-      radial-gradient(1px 1px at 200px 180px,rgba(255,255,255,.7),transparent),
-      radial-gradient(1.8px 1.8px at 110px 220px,#ffffff,transparent),
-      radial-gradient(1px 1px at 240px 100px,rgba(255,255,255,.8),transparent);
-    background-size:260px 260px,320px 320px,280px 280px,360px 360px,300px 300px,340px 340px;
-    animation:kerst-twinkle 6s ease-in-out infinite alternate}
+      radial-gradient(2px 2px at 25px 35px,#ffffff,transparent),
+      radial-gradient(1.4px 1.4px at 80px 130px,rgba(255,255,255,.9),transparent),
+      radial-gradient(1.7px 1.7px at 150px 60px,#ffffff,transparent),
+      radial-gradient(1.3px 1.3px at 200px 180px,rgba(255,255,255,.8),transparent),
+      radial-gradient(2.4px 2.4px at 110px 220px,#ffffff,transparent),
+      radial-gradient(1.4px 1.4px at 240px 100px,rgba(255,255,255,.85),transparent),
+      radial-gradient(1.6px 1.6px at 45px 175px,rgba(255,255,255,.9),transparent),
+      radial-gradient(1.2px 1.2px at 185px 25px,#ffffff,transparent),
+      radial-gradient(1.8px 1.8px at 90px 85px,rgba(255,255,255,.85),transparent),
+      radial-gradient(1.3px 1.3px at 220px 205px,rgba(255,255,255,.8),transparent);
+    background-size:200px 200px,240px 240px,220px 220px,260px 260px,230px 230px,250px 250px,210px 210px,270px 270px,240px 240px,260px 260px;
+    animation:kerst-twinkle 6s ease-in-out infinite alternate;
+    filter:drop-shadow(0 0 2px rgba(255,255,255,.45))}
   body.kerst #kerst-sterren::after{content:"";position:absolute;inset:0;
     background-image:
-      radial-gradient(1.3px 1.3px at 60px 90px,rgba(255,255,255,.95),transparent),
-      radial-gradient(1px 1px at 170px 40px,rgba(255,255,255,.75),transparent),
-      radial-gradient(1.6px 1.6px at 130px 190px,#ffffff,transparent),
-      radial-gradient(1px 1px at 230px 140px,rgba(255,255,255,.8),transparent),
-      radial-gradient(1.2px 1.2px at 40px 210px,rgba(255,255,255,.85),transparent);
-    background-size:300px 300px,380px 380px,340px 340px,420px 420px,360px 360px;
+      radial-gradient(1.8px 1.8px at 60px 90px,#ffffff,transparent),
+      radial-gradient(1.3px 1.3px at 170px 40px,rgba(255,255,255,.85),transparent),
+      radial-gradient(2.2px 2.2px at 130px 190px,#ffffff,transparent),
+      radial-gradient(1.4px 1.4px at 230px 140px,rgba(255,255,255,.85),transparent),
+      radial-gradient(1.6px 1.6px at 40px 210px,rgba(255,255,255,.9),transparent),
+      radial-gradient(1.2px 1.2px at 200px 75px,#ffffff,transparent),
+      radial-gradient(1.7px 1.7px at 100px 140px,rgba(255,255,255,.85),transparent),
+      radial-gradient(1.3px 1.3px at 25px 120px,rgba(255,255,255,.8),transparent);
+    background-size:240px 240px,280px 280px,260px 260px,300px 300px,270px 270px,290px 290px,250px 250px,280px 280px;
     animation:kerst-twinkle 9s ease-in-out infinite alternate-reverse}
-  @keyframes kerst-twinkle{from{opacity:.35}to{opacity:.95}}
+  @keyframes kerst-twinkle{from{opacity:.5}to{opacity:1}}
   body.kerst .wrap{position:relative;z-index:1}
   #kerst-sneeuw{display:none}
   body.kerst #kerst-sneeuw{display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
