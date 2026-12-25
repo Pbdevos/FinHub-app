@@ -531,6 +531,11 @@
   .welcome-btn-secondary{width:100%;padding:.6rem;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:var(--slate-700);font-size:.9rem;font-weight:600;cursor:pointer;margin-top:.5rem}
   .welcome-identity-btn{display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--slate-200);border-radius:.7rem;background:transparent;color:var(--slate-900);cursor:pointer;font-size:.95rem;font-weight:600;text-align:left;width:100%}
   .welcome-color-dot{width:1.8rem;height:1.8rem;border-radius:9999px;cursor:pointer;padding:0}
+  .gezin-icoon-trigger{width:2.6rem;height:2.6rem;flex:none;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:inherit;font-size:1.35rem;cursor:pointer;padding:0;line-height:1}
+  .gezin-icoon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.6rem,1fr));gap:.4rem;max-height:60vh;overflow-y:auto;margin-top:.75rem;padding:.15rem}
+  .gezin-icoon-option{width:100%;aspect-ratio:1;border:1px solid var(--slate-200);border-radius:.55rem;background:transparent;color:inherit;font-size:1.35rem;cursor:pointer;padding:.35rem;line-height:1}
+  .gezin-icoon-option:hover{background:var(--slate-50)}
+  .gezin-icoon-option[aria-pressed="true"]{border-color:var(--slate-900);background:var(--slate-50)}
   .dark .welcome-card{background:#1e293b;color:#e2e8f0;border-color:#334155}
   .dark .welcome-input{background:#0f172a;color:#e2e8f0;border-color:#334155}
   .dark .welcome-btn-primary{background:#475569;color:#fff}
@@ -577,7 +582,12 @@ const DEFAULT_SETTINGS = {
 if (!Number(DEFAULT_SETTINGS.pensioenJaar)) DEFAULT_SETTINGS.pensioenJaar = new Date().getFullYear() + 40;
 if (!Number(DEFAULT_SETTINGS.hypoStartJaar)) DEFAULT_SETTINGS.hypoStartJaar = new Date().getFullYear();
 const DEFAULT_ENTRIES = CONFIG.entries || [];
-const GEZIN_ICONEN = ["🦊","🏠","❤️","👪","🌟","🐻","🐼","🦁","🐯","🐨","🌈","🍀"];
+const GEZIN_ICONEN = [
+  "🦊","🏠","❤️","👪","🌟","🐻","🐼","🦁","🐯","🐨",
+  "🌈","🍀","🐶","🐱","🐭","🐹","🐰","🐸","🐵","🐔",
+  "🐧","🐦","🦄","🐝","🦋","🐢","🐙","🦀","🐬","🐳",
+  "🌸","🌻","🌹","🌳","🔥","💧","❄️","🎁","⚽","🎨",
+];
 const ICOON_RE = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u;
 // Familienaam en icoon staan in de gesynchroniseerde settings (prive data/ op de server),
 // met de runtime-config als fallback. Een eventueel emoji-voorvoegsel in de oude
@@ -1629,7 +1639,8 @@ let thema = "licht", dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
 let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, potjesCompact = false;
-let bufferOpen = true;
+let bufferOpen = true, beleggingenOpen = true;
+let gezinIcoonOpen = false;
 let openPotjes = {};
 let pensioenEdit = false;
 let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
@@ -2087,6 +2098,22 @@ function renderBeheerPopup(item, d){
         <button class="btn outline" style="flex:1" onclick="sluitBeheer()">Annuleren</button>
         <button class="btn green" style="flex:1" onclick="pasBeheerToe()">Toepassen</button>
       </div>
+    </div>
+  </div>`;
+}
+
+function renderGezinIcoonPopup(gezin){
+  return `<div class="welcome-overlay" onclick="if(event.target===this)sluitGezinIcoon()">
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Familieicoon kiezen">
+      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+        <h2 class="welcome-title">Kies een familieicoon</h2>
+        <button type="button" class="sluit" onclick="sluitGezinIcoon()" aria-label="Sluiten">✕</button>
+      </div>
+      <p class="muted welcome-sub">Kies het icoon dat bij jullie familienaam past.</p>
+      <div class="gezin-icoon-grid">
+        ${GEZIN_ICONEN.map(icoon=>`<button type="button" class="gezin-icoon-option" onclick="kiesGezinIcoon('${icoon}')" aria-label="Icoon ${icoon}" aria-pressed="${gezin.icoon===icoon}">${icoon}</button>`).join("")}
+      </div>
+      <button type="button" class="welcome-btn-secondary" onclick="sluitGezinIcoon()">Sluiten</button>
     </div>
   </div>`;
 }
@@ -2615,15 +2642,17 @@ function render(){
         ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
       </div>
       <div class="card vaste-pot">
-        <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen ${ibtn("belegd")}
-          <span class="badge" style="margin-left:auto">pensioenpot</span></h3>
+        <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen
+          <span style="margin-left:auto">${ibtn("belegd")}</span>
+          <button class="sluit" onclick="toggleBeleggingen()" aria-label="Beleggingen ${beleggingenOpen?"inklappen":"uitvouwen"}" aria-expanded="${beleggingenOpen}" aria-controls="beleggingen-details">${collapseIcon(beleggingenOpen)}</button>
+        </h3>
         <div class="big" style="color:var(--orange);margin-top:.35rem">${eur(belegdNu)}</div>
-        <div style="margin-top:.35rem">
+        ${beleggingenOpen ? `<div id="beleggingen-details" style="margin-top:.35rem">
           ${[["BUX",latest?latest.bux:0,s.inlegBux],["ING",latest?latest.ing:0,s.inlegIng]].map(b=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--orange)"></span><b>${b[0]}</b></span>
             <span>+${eur(b[2])}/m <b>${eur(b[1])}</b></span></div>`).join("")}
-        </div>
-        ${infonote("belegd","Beleggingen voor later · de pensioenindicatie gebruikt de stand in "+s.pensioenJaar+".")}
+        </div>` : ""}
+        ${infonote("belegd","Dit is jullie pensioenpot voor later. De pensioenindicatie gebruikt de stand in "+s.pensioenJaar+".")}
       </div>
     </div>
 
@@ -3040,6 +3069,7 @@ function render(){
   document.getElementById("app").innerHTML = `
     ${welcomeStap > 0 ? renderWelcomeOverlay(s) : ""}
     ${notesOpen ? renderReleaseNotes() : ""}
+    ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
@@ -3078,13 +3108,17 @@ function render(){
         <div>
           <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Gezin</div>
           <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
-            <label style="font-size:.75rem" for="gezin-naam">Familienaam</label>
-            <input id="gezin-naam" type="text" maxlength="60" value="${esc(gezin.label)}" placeholder="Bijv. Familie de Vos" aria-label="Familienaam" onchange="setSettings({familyLabel:this.value.trim(),familyIcon:'${gezin.icoon}'})" style="font-weight:600">
-            <label style="font-size:.75rem;display:block;margin-top:.55rem">Icoon</label>
-            <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
-              ${GEZIN_ICONEN.map(i=>`<button type="button" onclick="setSettings({familyIcon:'${i}'})" aria-label="Icoon ${i}" aria-pressed="${gezin.icoon===i}" style="width:2rem;height:2rem;border-radius:.5rem;border:2px solid ${gezin.icoon===i?'var(--slate-900)':'var(--slate-200)'};background:transparent;font-size:1.1rem;cursor:pointer;padding:0;line-height:1">${i}</button>`).join("")}
+            <div class="flexrow" style="gap:.55rem;align-items:flex-end;flex-wrap:wrap">
+              <div style="flex:1;min-width:10rem">
+                <label style="font-size:.75rem;display:block;margin-bottom:.2rem" for="gezin-naam">Familienaam</label>
+                <input id="gezin-naam" type="text" maxlength="60" value="${esc(gezin.label)}" placeholder="Bijv. Familie de Vos" aria-label="Familienaam" onchange="setSettings({familyLabel:this.value.trim(),familyIcon:'${gezin.icoon}'})" style="width:100%;min-width:0;font-weight:600">
+              </div>
+              <div style="flex:none">
+                <span style="font-size:.75rem;display:block;margin-bottom:.2rem">Icoon</span>
+                <button id="gezin-icoon" type="button" class="gezin-icoon-trigger" onclick="toggleGezinIcoon()" aria-label="Familieicoon kiezen" aria-haspopup="dialog" aria-expanded="${gezinIcoonOpen}">${esc(gezin.icoon)}</button>
+              </div>
             </div>
-            <div class="muted" style="font-size:.72rem;margin-top:.45rem">Dit is zichtbaar voor iedereen in jullie gezin en synchroniseert tussen jullie apparaten.</div>
+            <div class="muted" style="font-size:.72rem;margin-top:.45rem">Tik op het icoon voor meer keuzes. Dit is zichtbaar voor iedereen en synchroniseert tussen jullie apparaten.</div>
           </div>
         </div>
 
@@ -3100,12 +3134,18 @@ function render(){
           return `<div>
           <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem">Mijn gegevens</div>
           <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
-            <div class="flexrow" style="gap:.55rem;align-items:center">
-              <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex">
+            <div class="flexrow" style="gap:.55rem;align-items:flex-end;flex-wrap:wrap">
+              <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex;margin-bottom:.1rem">
                 <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem">${esc(naam[0] || "?")}</span>
               </button>
-              <input type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="flex:1;min-width:0;font-weight:600">
-              <input type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:5.5rem;flex:none;text-align:center">
+              <div style="flex:1;min-width:8rem">
+                <label for="profiel-naam" style="font-size:.72rem;display:block;margin-bottom:.2rem">Naam</label>
+                <input id="profiel-naam" type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="width:100%;min-width:0;font-weight:600">
+              </div>
+              <div style="flex:none">
+                <label for="profiel-geboortejaar" style="font-size:.72rem;display:block;margin-bottom:.2rem">Geboortedatum (jaar)</label>
+                <input id="profiel-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:7rem;flex:none;text-align:center">
+              </div>
             </div>
             ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
               ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
@@ -3188,6 +3228,13 @@ function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
 function toggleSeries(k){ series[k] = !series[k]; render(); }
 function toggleInfo(k){ infoOpen[k] = !infoOpen[k]; render(); }
+function toggleGezinIcoon(){ gezinIcoonOpen = !gezinIcoonOpen; render(); }
+function sluitGezinIcoon(){ gezinIcoonOpen = false; render(); }
+function kiesGezinIcoon(icoon){
+  if(!GEZIN_ICONEN.includes(icoon)) return;
+  gezinIcoonOpen = false;
+  setSettings({familyIcon:icoon});
+}
 function toggleUpdatePaneel(){
   updatePaneelDicht = !updatePaneelDicht;
   try{ localStorage.setItem("finhub-updates-ingevouwd", updatePaneelDicht?"1":"0"); }catch(e){}
@@ -3207,6 +3254,7 @@ function handleUpdatePaneelKeydown(event){
 function meerUpdates(){ updateMeer += 10; render(); }
 function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; try{ localStorage.setItem("finhub-ui-hypo", hypoOpen?"1":"0"); }catch(e){} render(); }
 function toggleBuffer(){ bufferOpen = !bufferOpen; try{ localStorage.setItem("finhub-ui-buffer", bufferOpen?"1":"0"); }catch(e){} render(); }
+function toggleBeleggingen(){ beleggingenOpen = !beleggingenOpen; try{ localStorage.setItem("finhub-ui-beleggingen", beleggingenOpen?"1":"0"); }catch(e){} render(); }
 function toggleInzichten(){ inzichtenOpen = !inzichtenOpen; try{ localStorage.setItem("finhub-ui-inzichten", inzichtenOpen?"1":"0"); }catch(e){} render(); }
 function toggleHistChart(){ histChartOpen = !histChartOpen; try{ localStorage.setItem("finhub-ui-histchart", histChartOpen?"1":"0"); }catch(e){} render(); }
 function toggleProjChart(){ projChartOpen = !projChartOpen; try{ localStorage.setItem("finhub-ui-projchart", projChartOpen?"1":"0"); }catch(e){} render(); }
@@ -3533,10 +3581,11 @@ try{
   const ui = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const uiInzichten = ui("finhub-ui-inzichten"), uiHypo = ui("finhub-ui-hypo"),
     uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiPots = ui("finhub-ui-potjes"),
-    uiBuffer = ui("finhub-ui-buffer");
+    uiBuffer = ui("finhub-ui-buffer"), uiBeleggingen = ui("finhub-ui-beleggingen");
   inzichtenOpen = uiInzichten===null ? !mobiel : uiInzichten==="1";
   hypoOpen = uiHypo===null ? false : uiHypo==="1";
   bufferOpen = uiBuffer===null ? !mobiel : uiBuffer==="1";
+  beleggingenOpen = uiBeleggingen===null ? !mobiel : uiBeleggingen==="1";
   histChartOpen = uiHist===null ? !mobiel : uiHist==="1";
   projChartOpen = uiProj===null ? !mobiel : uiProj==="1";
   potjesCompact = uiPots===null ? mobiel : uiPots==="compact";
@@ -3576,9 +3625,9 @@ window.welcomeStapVolgende = welcomeStapVolgende; window.welcomeOpslaanEnDoorgaa
 window.toonReleaseNotes = toonReleaseNotes; window.sluitReleaseNotes = sluitReleaseNotes;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
-window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
+window.toggleInfo = toggleInfo; window.toggleGezinIcoon = toggleGezinIcoon; window.sluitGezinIcoon = sluitGezinIcoon; window.kiesGezinIcoon = kiesGezinIcoon; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
-window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer;
+window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
 </script>
 </body>

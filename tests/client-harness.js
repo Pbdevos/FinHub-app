@@ -84,7 +84,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     familieGegevens, GEZIN_ICONEN,
     isInzichtenOpen: () => inzichtenOpen, isHistChartOpen: () => histChartOpen,
     isProjChartOpen: () => projChartOpen, isPotjesCompact: () => potjesCompact,
-    isBufferOpen: () => bufferOpen,
+    isBufferOpen: () => bufferOpen, isBeleggingenOpen: () => beleggingenOpen,
+    isGezinIcoonOpen: () => gezinIcoonOpen,
     getBeheerPot: () => beheerPot, getBeheerDraft: () => beheerDraft,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
