@@ -151,10 +151,12 @@
   .slot-icoon svg{width:100%;height:100%;display:block}
   .dark .slot-icoon,body.kerst .slot-icoon,body.thema-ocean .slot-icoon{color:#9aa7b8}
   .vaste-pot{padding:.8rem}
-  .vaste-pot .big{font-size:1.35rem}
+  .vaste-pot .big{font-size:1.35rem;margin-top:.35rem}
   .vaste-pot .bar{margin:.45rem 0}
   .vaste-pot .row{padding:.35rem .6rem;margin:.25rem 0}
-  @media(max-width:767px){.vaste-pot{padding:.7rem}.vaste-pot .big{font-size:1.25rem}}
+  .vaste-pot-details{margin-top:.35rem}
+  .vaste-pot-note{margin:.35rem 0 0}
+  @media(max-width:767px){.vaste-potten{gap:.5rem}.vaste-pot{padding:.55rem .65rem}.vaste-pot .big{font-size:1.2rem;margin-top:.2rem}.vaste-pot .bar{margin:.3rem 0}.vaste-pot .row{padding:.25rem .55rem;margin:.2rem 0}.vaste-pot-details{margin-top:.2rem}.vaste-pot-note{margin-top:.2rem}}
   input[type=month]{padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff;color:var(--slate-900);font:inherit}
   .dark input[type=month]{background:#0f172a;color:#e2e8f0;border-color:#334155;color-scheme:dark}
   body.kerst input[type=month]{background:#0a1730;color:#dbeafe;border-color:#24466e}
@@ -343,7 +345,7 @@
       radial-gradient(1.8px 1.8px at 90px 85px,rgba(255,255,255,.85),transparent),
       radial-gradient(1.3px 1.3px at 220px 205px,rgba(255,255,255,.8),transparent);
     background-size:200px 200px,240px 240px,220px 220px,260px 260px,230px 230px,250px 250px,210px 210px,270px 270px,240px 240px,260px 260px;
-    animation:kerst-twinkle 6s ease-in-out infinite alternate;
+    animation:kerst-twinkle 3.5s ease-in-out infinite alternate;
     filter:drop-shadow(0 0 2px rgba(255,255,255,.45))}
   body.kerst #kerst-sterren::after{content:"";position:absolute;inset:0;
     background-image:
@@ -356,8 +358,8 @@
       radial-gradient(1.7px 1.7px at 100px 140px,rgba(255,255,255,.85),transparent),
       radial-gradient(1.3px 1.3px at 25px 120px,rgba(255,255,255,.8),transparent);
     background-size:240px 240px,280px 280px,260px 260px,300px 300px,270px 270px,290px 290px,250px 250px,280px 280px;
-    animation:kerst-twinkle 9s ease-in-out infinite alternate-reverse}
-  @keyframes kerst-twinkle{from{opacity:.5}to{opacity:1}}
+    animation:kerst-twinkle 5s ease-in-out infinite alternate-reverse}
+  @keyframes kerst-twinkle{from{opacity:.15;filter:drop-shadow(0 0 1px rgba(255,255,255,.25))}to{opacity:1;filter:drop-shadow(0 0 5px rgba(255,255,255,.8))}}
   body.kerst .wrap{position:relative;z-index:1}
   #kerst-sneeuw{display:none}
   body.kerst #kerst-sneeuw{display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
@@ -759,6 +761,11 @@ const tint = (hex, alpha) => {
   const value = Number.parseInt(hex.slice(1), 16);
   return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},${alpha})`;
 };
+const shade = (hex, factor) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = shift => Math.round(((value >> shift) & 255) * factor);
+  return `rgb(${channel(16)},${channel(8)},${channel(0)})`;
+};
 const collapseIcon = open => `<span class="collapse-icon" aria-hidden="true">${open?"▼":"◀"}</span>`;
 // Kop van een inklapbare sectie: titel blijft altijd zichtbaar, bij inklappen ook het kerncijfer.
 const sectieKop = (titel, kern, open, toggleFn, ariaLabel, extra="") => `
@@ -922,6 +929,7 @@ const WELCOME_KEY = "financiele-hub-welcome-done";
 const APP_VERSION = "v1.7.5";
 const BUILD = "b57"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
+const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
 // samenvatting toevoegen van de grootste veranderingen sinds de vorige grote versie.
 const RELEASE_NOTES = {
@@ -2404,7 +2412,7 @@ function render(){
       }
     }
   }
-  for(const r of state.releases || []) feed.push({ tijd: r.tijd, soort:"mijlpaal", tekst: r.tekst, label:"release" });
+  for(const r of state.releases || []) if(isGroteRelease(r.versie)) feed.push({ tijd: r.tijd, soort:"mijlpaal", tekst: r.tekst, label:"release" });
   feed.sort((a,b)=>b.tijd-a.tijd);
 
   let updatePaneel = "";
@@ -2547,7 +2555,7 @@ function render(){
           ${pct!==null?`<span class="badge ${item.doelGehaald?"ok":""}" style="flex:none">${item.doelGehaald?"✓":pct+"%"}</span>`:""}
           ${collapseIcon(false)}
         </button>
-        <div style="height:3px;background:var(--slate-200)"><div style="height:100%;width:${item.doel>0?Math.min(100,Math.max(0,item.huidig/item.doel*100)):0}%;background:${item.kleur}"></div></div>
+        <div class="savings-row-progress" style="height:3px;background:${shade(item.kleur,.35)}"><div style="height:100%;width:${item.doel>0?Math.min(100,Math.max(0,item.huidig/item.doel*100)):0}%;background:${item.kleur}"></div></div>
       </div>`;
   };
   const formIsKid = potForm.type === "kid";
@@ -2686,7 +2694,7 @@ function render(){
 
   const overzicht = `
     ${updatePaneel}
-    <div class="grid g3">
+    <div class="grid g3 vaste-potten">
       <div class="card vaste-pot">
         <h3><span class="dot" style="background:var(--sky)"></span>${slotIcoon(true)} Noodbuffer
           <span class="badge ${bufferOpDoel?"ok":""}" style="margin-left:auto">
@@ -2694,13 +2702,13 @@ function render(){
           </span>
           <button class="sluit" onclick="toggleBuffer()" aria-label="Noodbuffer ${bufferOpen?"inklappen":"uitvouwen"}" aria-expanded="${bufferOpen}" aria-controls="noodbuffer-details">${collapseIcon(bufferOpen)}</button>
         </h3>
-        <div class="big" style="color:var(--sky);margin-top:.35rem">${eur(bufferNu)}</div>
+        <div class="big" style="color:var(--sky)">${eur(bufferNu)}</div>
         <div class="bar"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
         <div class="flexrow" style="justify-content:space-between;margin-top:.2rem">
           <span class="muted" style="font-size:.72rem;font-weight:600">${bufferVol?`Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}`:"Op doel"}</span>
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
         </div>
-        ${bufferOpen ? `<div id="noodbuffer-details" style="margin-top:.35rem">
+        ${bufferOpen ? `<div id="noodbuffer-details" class="vaste-pot-details">
           ${FAM.people.map((person) => [personNaam(person, s), latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${p[0]}</b></span>
             <span>+${eur(p[2])}/m <b>${eur(p[1])}</b></span></div>`).join("")}
@@ -2709,10 +2717,10 @@ function render(){
       <div class="card vaste-pot">
         <h3><span class="dot" style="background:var(--green)"></span>${slotIcoon(true)} Gezamenlijk spaargeld
           <span style="margin-left:auto">${ibtn("spaar")}</span></h3>
-        <div class="big" style="color:var(--green);margin-top:.35rem">${eur(latest?latest.spaar:0)}</div>
+        <div class="big" style="color:var(--green)">${eur(latest?latest.spaar:0)}</div>
         ${bufferOpDoel
           ? `<div class="row" style="margin-top:.35rem"><span class="muted">Aanvulling</span><span>+${eur(spaarInleg)}/m</span></div>`
-          : `<p class="muted" style="font-size:.72rem;margin:.35rem 0 0">Aanvulling zodra de noodbuffer op doel is.</p>`}
+          : `<p class="muted vaste-pot-note" style="font-size:.72rem">Aanvulling zodra de noodbuffer op doel is.</p>`}
         ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
       </div>
       <div class="card vaste-pot">
@@ -2720,8 +2728,8 @@ function render(){
           <span style="margin-left:auto">${ibtn("belegd")}</span>
           <button class="sluit" onclick="toggleBeleggingen()" aria-label="Beleggingen ${beleggingenOpen?"inklappen":"uitvouwen"}" aria-expanded="${beleggingenOpen}" aria-controls="beleggingen-details">${collapseIcon(beleggingenOpen)}</button>
         </h3>
-        <div class="big" style="color:var(--orange);margin-top:.35rem">${eur(belegdNu)}</div>
-        ${beleggingenOpen ? `<div id="beleggingen-details" style="margin-top:.35rem">
+        <div class="big" style="color:var(--orange)">${eur(belegdNu)}</div>
+        ${beleggingenOpen ? `<div id="beleggingen-details" class="vaste-pot-details">
           ${[["BUX",latest?latest.bux:0,s.inlegBux],["ING",latest?latest.ing:0,s.inlegIng]].map(b=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--orange)"></span><b>${b[0]}</b></span>
             <span>+${eur(b[2])}/m <b>${eur(b[1])}</b></span></div>`).join("")}
