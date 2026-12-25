@@ -143,11 +143,6 @@
   .history-delta,.history-total{white-space:nowrap}
   .ptick:hover{color:var(--slate-700)}
   .ptick.on{color:var(--slate-900)}
-  .kerst-sneeuw{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
-  body.kerst .kerst-sneeuw{display:block}
-  .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none;color:#fff;opacity:1;text-shadow:0 0 .45rem currentColor;filter:drop-shadow(0 0 .2rem currentColor)}
-  @keyframes kerst-val{0%{transform:translate3d(0,-5vh,0) rotate(0)}50%{transform:translate3d(3vw,55vh,0) rotate(180deg)}100%{transform:translate3d(-2vw,110vh,0) rotate(360deg)}}
-  @media(prefers-reduced-motion:reduce){.sneeuwvlok{display:none}}
 
   /* ---------- Dark mode ---------- */
   body.dark{background:#0f172a;color:#e2e8f0}
@@ -219,83 +214,99 @@
   .dark label{color:#cbd5e1}
   .dark .badge[style*="background:#fdf2f8"]{background:#f9a8d4 !important;border-color:#f9a8d4 !important;color:#831843 !important}
   body.kerst{
-    --slate-700:#e0f2fe; --slate-600:#bae6fd; --slate-500:#7dd3fc; --slate-400:#38bdf8;
-    --slate-300:#0ea5e9; --slate-200:#155e75; --slate-100:#0c4a6e; --slate-50:#082f49;
-    --emerald:#4ade80; --red:#fb7185;
-    color-scheme:dark;color:#f8fafc;background-color:#020617;
-    background-image:
-      radial-gradient(circle,#fff 0 1px,transparent 1.5px),
-      radial-gradient(circle,#7dd3fc 0 1px,transparent 1.6px),
-      radial-gradient(circle,#fde68a 0 1.2px,transparent 1.8px),
-      linear-gradient(135deg,#000 0%,#020617 38%,#082f49 72%,#172554 100%);
-    background-size:137px 137px,211px 211px,293px 293px,100% 100%;
-    background-position:17px 23px,61px 97px,127px 41px,0 0;background-attachment:fixed;
+    --slate-700:#e2e8f0; --slate-600:#cbd5e1; --slate-500:#94a3b8; --slate-400:#64748b;
+    --slate-300:#334155; --slate-200:#1e293b; --slate-100:#16202e; --slate-50:#0f172a;
+    --emerald:#34d399; --red:#f87171;
+    color-scheme:dark;color:#e2e8f0;background-color:#0f172a;
+    background-image:linear-gradient(180deg,#0f172a 0%,#111c2e 60%,#0f172a 100%);
+    background-attachment:fixed;
   }
-  body.kerst h1{background:linear-gradient(90deg,#f87171,#fde68a,#4ade80,#7dd3fc,#f87171);background-size:200% auto;background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 .45rem rgba(125,211,252,.45));animation:kerst-title 6s linear infinite}
-  @keyframes kerst-title{to{background-position:200% center}}
-  body.kerst .card{background:linear-gradient(145deg,rgba(2,6,23,.97),rgba(8,47,73,.96));border:1px solid #0ea5e9;box-shadow:inset 0 3px 0 #dc2626,inset 0 -3px 0 #16a34a,0 0 1.5rem rgba(34,211,238,.2);color:#f8fafc}
-  body.kerst .card h3{color:#fef3c7}
-  body.kerst .muted,body.kerst .footer-version,body.kerst .savings-detail-row span{color:#7dd3fc}
-  body.kerst label{color:#e0f2fe}
+  body.kerst h1{color:#fde68a}
+  body.kerst .card{background:#1e293b;border:1px solid #334155;color:#e2e8f0}
+  body.kerst .card h3{color:#f1f5f9}
+  body.kerst .muted,body.kerst .footer-version,body.kerst .savings-detail-row span{color:#94a3b8}
+  body.kerst label{color:#cbd5e1}
   body.kerst a{color:#fde68a}
-  body.kerst .tabs{background:#020617;border-color:#22c55e;box-shadow:0 0 1rem rgba(34,197,94,.25)}
-  body.kerst .tabs button{color:#bae6fd}
-  body.kerst .tabs button.active{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff;box-shadow:inset 0 -3px 0 #4ade80}
-  body.kerst .settings-gear{background:#082f49;border-color:#38bdf8;color:#e0f2fe}
-  body.kerst .settings-gear.active{background:#fde68a;border-color:#fbbf24;color:#451a03}
-  body.kerst .btn{background:linear-gradient(135deg,#b91c1c,#dc2626);border-color:#f87171;color:#fff;box-shadow:0 0 .75rem rgba(239,68,68,.25)}
-  body.kerst .btn.green{background:linear-gradient(135deg,#166534,#15803d);border-color:#4ade80;color:#fff;box-shadow:0 0 .75rem rgba(74,222,128,.25)}
-  body.kerst .btn.outline{background:#082f49;border-color:#38bdf8;color:#e0f2fe;box-shadow:none}
-  body.kerst .btn.red{background:#450a0a;border-color:#fb7185;color:#fecdd3}
-  body.kerst .btn.orange{background:linear-gradient(135deg,#f59e0b,#fde68a);border-color:#fde68a;color:#451a03}
-  body.kerst input[type=number],body.kerst input[type=text],body.kerst textarea,body.kerst select{background:#020617;color:#f8fafc;border-color:#22d3ee}
-  body.kerst .row,body.kerst .note,body.kerst .updatepanel{background:#082f49;border-color:#0e7490;color:#f8fafc}
-  body.kerst .badge{background:#164e63;border-color:#22d3ee;color:#ecfeff}
-  body.kerst .badge.ok{background:#166534;border-color:#4ade80;color:#fff}
-  body.kerst .badge.amber{background:#451a03;border-color:#fbbf24;color:#fde68a}
-  body.kerst .pill{background:#082f49;border-color:#0ea5e9;color:#bae6fd}
-  body.kerst .pill.active{background:#fde68a;border-color:#fbbf24;color:#451a03}
-  body.kerst .pill.green.active{background:#166534;border-color:#4ade80;color:#fff}
-  body.kerst .bar{background:#164e63}
-  body.kerst .infonote{background:#172554;border-color:#818cf8;color:#e0e7ff}
-  body.kerst .savings-warning,body.kerst .demo{background:#451a03;border-color:#fbbf24;color:#fde68a}
-  body.kerst .savings-surplus{background:#052e16;border-color:#4ade80;color:#bbf7d0}
-  body.kerst .savings-prognose{color:#bae6fd}
-  body.kerst .insight-health-row p{color:#e0f2fe}
+  body.kerst .tabs{background:#1e293b;border-color:#334155}
+  body.kerst .tabs button{color:#cbd5e1}
+  body.kerst .tabs button.active{background:#991b1b;color:#fff}
+  body.kerst .settings-gear{background:#1e293b;border-color:#334155;color:#cbd5e1}
+  body.kerst .settings-gear.active{background:#991b1b;border-color:#991b1b;color:#fff}
+  body.kerst .btn{background:#991b1b;border-color:#b91c1c;color:#fff}
+  body.kerst .btn.green{background:#065f46;border-color:#047857;color:#fff}
+  body.kerst .btn.outline{background:#1e293b;border-color:#475569;color:#e2e8f0}
+  body.kerst .btn.red{background:#1e293b;border-color:#334155;color:#f87171}
+  body.kerst .btn.orange{background:#b45309;border-color:#d97706;color:#fff}
+  body.kerst input[type=number],body.kerst input[type=text],body.kerst textarea,body.kerst select{background:#0f172a;color:#e2e8f0;border-color:#334155}
+  body.kerst .row,body.kerst .note,body.kerst .updatepanel{background:#0f172a;border-color:#334155;color:#e2e8f0}
+  body.kerst .badge{background:#334155;border-color:#475569;color:#e2e8f0}
+  body.kerst .badge.ok{background:#065f46;border-color:#047857;color:#fff}
+  body.kerst .badge.amber{background:#451a03;border-color:#92400e;color:#fbbf24}
+  body.kerst .pill{background:#1e293b;border-color:#334155;color:#cbd5e1}
+  body.kerst .pill.active{background:#991b1b;border-color:#991b1b;color:#fff}
+  body.kerst .pill.green.active{background:#065f46;border-color:#065f46;color:#fff}
+  body.kerst .bar{background:#334155}
+  body.kerst .infonote{background:#172554;border-color:#3730a3;color:#c7d2fe}
+  body.kerst .savings-warning,body.kerst .demo{background:#451a03;border-color:#92400e;color:#fbbf24}
+  body.kerst .savings-surplus{background:#052e16;border-color:#047857;color:#a7f3d0}
+  body.kerst .savings-prognose{color:#cbd5e1}
+  body.kerst .insight-health-row p{color:#cbd5e1}
   body.kerst .insight-health-dot{box-shadow:none}
   body.kerst .insight-health-goed,body.kerst .insight-focus-goed{background:#052e16}
-  body.kerst .insight-health-goed .insight-health-status,body.kerst .insight-focus-goed{color:#4ade80}
+  body.kerst .insight-health-goed .insight-health-status,body.kerst .insight-focus-goed{color:#34d399}
   body.kerst .insight-health-medium,body.kerst .insight-focus-medium{background:#451a03}
-  body.kerst .insight-health-medium .insight-health-status,body.kerst .insight-focus-medium{color:#fde68a}
+  body.kerst .insight-health-medium .insight-health-status,body.kerst .insight-focus-medium{color:#fbbf24}
   body.kerst .insight-health-laag,body.kerst .insight-focus-laag{background:#450a0a}
-  body.kerst .insight-health-laag .insight-health-status,body.kerst .insight-focus-laag{color:#fda4af}
-  body.kerst .insight-health-neutraal,body.kerst .insight-focus-neutraal{background:#082f49;color:#bae6fd}
-  body.kerst .kid,body.kerst .kidsbox{background:#111c3a;border-color:#f472b6}
-  body.kerst .sync{background:#082f49;border-color:#0ea5e9;color:#bae6fd}
-  body.kerst .sync.ok{color:#4ade80;border-color:#4ade80}
-  body.kerst .msg{color:#4ade80}
-  body.kerst .chartbox svg text{fill:#bae6fd}
-  body.kerst .chartbox svg line{stroke:#155e75 !important}
-  body.kerst .toggle{background:#475569;border:1px solid #7dd3fc}
-  body.kerst .toggle.on{background:#15803d;border-color:#4ade80}
-  body.kerst .toggle span{background:#fde68a}
-  body.kerst #tooltip{background:#7f1d1d;border:1px solid #fde68a;color:#fff}
-  body.kerst [style*="background:#fff;"]{background:linear-gradient(135deg,#0c4a6e,#172554) !important;border-color:#0ea5e9 !important;color:#f8fafc !important}
-  body.kerst [style*="background:var(--slate-50)"]{background:#082f49 !important;border-color:#0e7490 !important}
-  body.kerst [style*="border:1px solid var(--slate-200)"]{border-color:#155e75 !important}
-  body.kerst [style*="border:1px solid var(--slate-300)"]{border-color:#0ea5e9 !important}
-  body.kerst [style*="background:#fdf2f8"]{background:#500f2d !important;border-color:#f472b6 !important}
+  body.kerst .insight-health-laag .insight-health-status,body.kerst .insight-focus-laag{color:#fca5a5}
+  body.kerst .insight-health-neutraal,body.kerst .insight-focus-neutraal{background:#0f172a;color:#cbd5e1}
+  body.kerst .kid,body.kerst .kidsbox{background:#1e293b;border-color:#334155}
+  body.kerst .sync{background:#1e293b;border-color:#334155;color:#94a3b8}
+  body.kerst .sync.ok{color:#34d399;border-color:#047857}
+  body.kerst .msg{color:#34d399}
+  body.kerst .chartbox svg text{fill:#94a3b8}
+  body.kerst .chartbox svg line{stroke:#334155 !important}
+  body.kerst .toggle{background:#334155;border:1px solid #475569}
+  body.kerst .toggle.on{background:#065f46;border-color:#047857}
+  body.kerst .toggle span{background:#e2e8f0}
+  body.kerst #tooltip{background:#1e293b;border:1px solid #475569;color:#e2e8f0}
+  body.kerst [style*="background:#fff;"]{background:#1e293b !important;border-color:#334155 !important;color:#e2e8f0 !important}
+  body.kerst [style*="background:var(--slate-50)"]{background:#0f172a !important;border-color:#334155 !important}
+  body.kerst [style*="border:1px solid var(--slate-200)"]{border-color:#334155 !important}
+  body.kerst [style*="border:1px solid var(--slate-300)"]{border-color:#475569 !important}
+  body.kerst [style*="background:#fdf2f8"]{background:#1e293b !important;border-color:#334155 !important}
   body.kerst [style*="background:#ecfdf5"]{background:#052e16 !important}
   body.kerst [style*="background:#fffbeb"]{background:#451a03 !important}
-  body.kerst .badge[style*="background:#fdf2f8"]{background:#831843 !important;border-color:#f9a8d4 !important;color:#fff !important}
-  body.kerst ::selection{background:#fde68a;color:#020617}
-  @media(prefers-reduced-motion:reduce){body.kerst h1{animation:none}}
+  body.kerst .badge[style*="background:#fdf2f8"]{background:#334155 !important;border-color:#475569 !important;color:#e2e8f0 !important}
+  body.kerst ::selection{background:#991b1b;color:#fff}
+
+  /* ---------- Welcome overlay (thema-aware) ---------- */
+  .welcome-overlay{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .welcome-card{background:#fff;color:var(--slate-900);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);border:1px solid var(--slate-200)}
+  .welcome-title{margin:0 0 .25rem;font-size:1.2rem}
+  .welcome-sub{font-size:.85rem;margin:0 0 .5rem}
+  .welcome-label{font-size:.8rem;font-weight:600;display:block;margin-top:.7rem}
+  .welcome-input{width:100%;padding:.5rem .7rem;border:1px solid var(--slate-300);border-radius:.5rem;font-size:.9rem;margin-top:.25rem;background:#fff;color:var(--slate-900)}
+  .welcome-btn-primary{width:100%;padding:.6rem;border:0;border-radius:.6rem;background:var(--slate-900);color:#fff;font-size:.9rem;font-weight:600;cursor:pointer;margin-top:1rem}
+  .welcome-btn-secondary{width:100%;padding:.6rem;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:var(--slate-700);font-size:.9rem;font-weight:600;cursor:pointer;margin-top:.5rem}
+  .welcome-identity-btn{display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--slate-200);border-radius:.7rem;background:transparent;color:var(--slate-900);cursor:pointer;font-size:.95rem;font-weight:600;text-align:left;width:100%}
+  .welcome-color-dot{width:1.8rem;height:1.8rem;border-radius:9999px;cursor:pointer;padding:0}
+  .dark .welcome-card{background:#1e293b;color:#e2e8f0;border-color:#334155}
+  .dark .welcome-input{background:#0f172a;color:#e2e8f0;border-color:#334155}
+  .dark .welcome-btn-primary{background:#475569;color:#fff}
+  .dark .welcome-btn-secondary{border-color:#475569;color:#e2e8f0}
+  .dark .welcome-identity-btn{border-color:#334155;color:#e2e8f0}
+  .dark .welcome-identity-btn:hover{background:#0f172a}
+  body.kerst .welcome-card{background:#1e293b;color:#e2e8f0;border-color:#334155}
+  body.kerst .welcome-input{background:#0f172a;color:#e2e8f0;border-color:#334155}
+  body.kerst .welcome-btn-primary{background:#991b1b;color:#fff}
+  body.kerst .welcome-btn-secondary{border-color:#475569;color:#e2e8f0}
+  body.kerst .welcome-identity-btn{border-color:#334155;color:#e2e8f0}
+  body.kerst .welcome-identity-btn:hover{background:#0f172a}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <div id="tooltip"></div>
-<div id="kerst-sneeuw" class="kerst-sneeuw" aria-hidden="true"></div>
 <script src="/runtime-config.js"></script>
 <script>
 "use strict";
@@ -600,8 +611,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.7.3";
-const BUILD = "b55"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.7.4";
+const BUILD = "b56"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 function normRelease(r){
   if(!r || typeof r !== "object" || !isReleaseMilestone(r.versie)) return null;
@@ -947,7 +958,11 @@ function potVooruit(start, settings, family = REAL_FAM){
     if(t > t0){
       belegd = belegd * (1 + r) + num(settings, "inlegBux") + num(settings, "inlegIng");
       const bufferDoel = num(settings, "bufferDoel");
-      if(buffer < bufferDoel){ buffer = Math.min(bufferDoel, buffer + inlegTotaal); }
+      if(buffer < bufferDoel){
+        const ruimte = bufferDoel - buffer;
+        if(inlegTotaal <= ruimte){ buffer += inlegTotaal; }
+        else { buffer = bufferDoel; spaar += inlegTotaal - ruimte; }
+      }
       else{ spaar = spaar + inlegTotaal; }
       kidsFor(family).forEach((kid, index) => {
         const end = savingsEndIndex(kid);
@@ -1696,61 +1711,55 @@ function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 
 function renderWelcomeOverlay(s){
-  const overlayStyle = "position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem";
-  const cardStyle = "background:var(--card,#fff);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)";
-  const inputStyle = "width:100%;padding:.5rem .7rem;border:1px solid var(--slate-300);border-radius:.5rem;font-size:.9rem;margin-top:.25rem";
-  const labelStyle = "font-size:.8rem;font-weight:600;display:block;margin-top:.7rem";
-  const btnStyle = "width:100%;padding:.6rem;border:0;border-radius:.6rem;background:var(--slate-900);color:#fff;font-size:.9rem;font-weight:600;cursor:pointer;margin-top:1rem";
-
   let inhoud = "";
 
   if(welcomeStap === 1){
     inhoud = `
-      <h2 style="margin:0 0 .25rem;font-size:1.2rem">👋 Welkom!</h2>
-      <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">Laten we jouw profiel instellen.</p>
-      <label style="${labelStyle}">Jouw naam</label>
-      <input type="text" maxlength="60" value="${esc(welcomeForm.naam)}" placeholder="Bijv. Peter" style="${inputStyle}" onchange="welcomeForm.naam=this.value" oninput="welcomeForm.naam=this.value">
-      <label style="${labelStyle}">Geboortejaar</label>
-      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.geboortejaar)}" placeholder="Bijv. 1985" style="${inputStyle}" onchange="welcomeForm.geboortejaar=this.value" oninput="welcomeForm.geboortejaar=this.value">
-      <label style="${labelStyle}">Jouw kleur</label>
+      <h2 class="welcome-title">👋 Welkom!</h2>
+      <p class="muted welcome-sub">Laten we jouw profiel instellen.</p>
+      <label class="welcome-label">Jouw naam</label>
+      <input type="text" maxlength="60" value="${esc(welcomeForm.naam)}" placeholder="Bijv. Peter" class="welcome-input" onchange="welcomeForm.naam=this.value" oninput="welcomeForm.naam=this.value">
+      <label class="welcome-label">Geboortejaar</label>
+      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.geboortejaar)}" placeholder="Bijv. 1985" class="welcome-input" onchange="welcomeForm.geboortejaar=this.value" oninput="welcomeForm.geboortejaar=this.value">
+      <label class="welcome-label">Jouw kleur</label>
       <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
-        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.kleur='${k}';render()" aria-label="Kleur ${k}" style="width:1.8rem;height:1.8rem;border-radius:9999px;border:2px solid ${welcomeForm.kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.kleur='${k}';render()" aria-label="Kleur ${k}" class="welcome-color-dot" style="border:2px solid ${welcomeForm.kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k}"></button>`).join("")}
       </div>
-      <button type="button" style="${btnStyle}" onclick="welcomeStapVolgende()">Doorgaan</button>`;
+      <button type="button" class="welcome-btn-primary" onclick="welcomeStapVolgende()">Doorgaan</button>`;
   } else if(welcomeStap === 2){
     inhoud = `
-      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Gebruikt je partner de app ook?</h2>
+      <h2 class="welcome-title">Gebruikt je partner de app ook?</h2>
       <p class="muted" style="font-size:.85rem;margin:0 0 1rem">Je kunt later altijd nog een profiel toevoegen.</p>
-      <button type="button" style="${btnStyle}" onclick="welcomeForm.heeftPartner=true;welcomeStapVolgende()">Ja, voeg partner toe</button>
-      <button type="button" onclick="welcomeForm.heeftPartner=false;welcomeStapVolgende()" style="width:100%;padding:.6rem;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:var(--slate-700);font-size:.9rem;font-weight:600;cursor:pointer;margin-top:.5rem">Nee, alleen ik</button>`;
+      <button type="button" class="welcome-btn-primary" onclick="welcomeForm.heeftPartner=true;welcomeStapVolgende()">Ja, voeg partner toe</button>
+      <button type="button" class="welcome-btn-secondary" onclick="welcomeForm.heeftPartner=false;welcomeStapVolgende()">Nee, alleen ik</button>`;
   } else if(welcomeStap === 3){
     inhoud = `
-      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Partner toevoegen</h2>
-      <p class="muted" style="font-size:.85rem;margin:0 0 .5rem">De gegevens van je partner.</p>
-      <label style="${labelStyle}">Naam partner</label>
-      <input type="text" maxlength="60" value="${esc(welcomeForm.partnerNaam)}" placeholder="Bijv. Cristine" style="${inputStyle}" onchange="welcomeForm.partnerNaam=this.value" oninput="welcomeForm.partnerNaam=this.value">
-      <label style="${labelStyle}">Geboortejaar</label>
-      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.partnerGeboortejaar)}" placeholder="Bijv. 1988" style="${inputStyle}" onchange="welcomeForm.partnerGeboortejaar=this.value" oninput="welcomeForm.partnerGeboortejaar=this.value">
-      <label style="${labelStyle}">Kleur partner</label>
+      <h2 class="welcome-title">Partner toevoegen</h2>
+      <p class="muted welcome-sub">De gegevens van je partner.</p>
+      <label class="welcome-label">Naam partner</label>
+      <input type="text" maxlength="60" value="${esc(welcomeForm.partnerNaam)}" placeholder="Bijv. Cristine" class="welcome-input" onchange="welcomeForm.partnerNaam=this.value" oninput="welcomeForm.partnerNaam=this.value">
+      <label class="welcome-label">Geboortejaar</label>
+      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.partnerGeboortejaar)}" placeholder="Bijv. 1988" class="welcome-input" onchange="welcomeForm.partnerGeboortejaar=this.value" oninput="welcomeForm.partnerGeboortejaar=this.value">
+      <label class="welcome-label">Kleur partner</label>
       <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
-        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.partnerKleur='${k}';render()" aria-label="Kleur ${k}" style="width:1.8rem;height:1.8rem;border-radius:9999px;border:2px solid ${welcomeForm.partnerKleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
+        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.partnerKleur='${k}';render()" aria-label="Kleur ${k}" class="welcome-color-dot" style="border:2px solid ${welcomeForm.partnerKleur === k ? 'var(--slate-900)' : 'transparent'};background:${k}"></button>`).join("")}
       </div>
-      <button type="button" style="${btnStyle}" onclick="welcomeOpslaanEnDoorgaan()">Opslaan en doorgaan</button>`;
+      <button type="button" class="welcome-btn-primary" onclick="welcomeOpslaanEnDoorgaan()">Opslaan en doorgaan</button>`;
   } else if(welcomeStap === 4){
     const personen = PEOPLE.map(p => ({ person:p, naam:personNaam(p, s), kleur:personKleur(p, s) }));
     inhoud = `
-      <h2 style="margin:0 0 .25rem;font-size:1.2rem">Wie ben jij?</h2>
+      <h2 class="welcome-title">Wie ben jij?</h2>
       <p class="muted" style="font-size:.85rem;margin:0 0 1rem">Kies je profiel om te beginnen.</p>
       <div style="display:flex;flex-direction:column;gap:.5rem">
-        ${personen.map(({person, naam, kleur}) => `<button type="button" onclick="welcomeKiesIdentiteit('${esc(cleanKey(person.key))}')" style="display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--slate-200);border-radius:.7rem;background:transparent;cursor:pointer;font-size:.95rem;font-weight:600;text-align:left">
+        ${personen.map(({person, naam, kleur}) => `<button type="button" onclick="welcomeKiesIdentiteit('${esc(cleanKey(person.key))}')" class="welcome-identity-btn">
           <span class="avatar" style="background:${kleur};width:2rem;height:2rem;font-size:.85rem">${esc(naam[0] || "?")}</span>
           ${esc(naam)}
         </button>`).join("")}
       </div>`;
   }
 
-  return `<div style="${overlayStyle}" onclick="if(event.target===this&&welcomeStap===4)sluitWelcome()">
-    <div style="${cardStyle}">${inhoud}</div>
+  return `<div class="welcome-overlay" onclick="if(event.target===this&&welcomeStap===4)sluitWelcome()">
+    <div class="welcome-card">${inhoud}</div>
   </div>`;
 }
 
@@ -2929,31 +2938,10 @@ async function verstuurTestPush(){
   render();
 }
 
-function maakSneeuw(){
-  const container = document.getElementById("kerst-sneeuw");
-  if(!container) return;
-  if(typeof container.replaceChildren === "function") container.replaceChildren();
-  else container.innerHTML = "";
-  if(!kerstModus || typeof document.createElement !== "function") return;
-  const kleuren = ["#ffffff","#7dd3fc","#4ade80","#f87171","#fde68a"];
-  for(let i=0; i<24; i++){
-    const vlok = document.createElement("span");
-    vlok.className = "sneeuwvlok";
-    vlok.textContent = "❄︎";
-    vlok.style.left = `${Math.random()*100}%`;
-    vlok.style.animationDuration = `${6+Math.random()*6}s`;
-    vlok.style.animationDelay = `${-Math.random()*12}s`;
-    vlok.style.fontSize = `${0.65+Math.random()*0.85}rem`;
-    vlok.style.color = kleuren[i%kleuren.length];
-    vlok.style.opacity = "1";
-    container.appendChild(vlok);
-  }
-}
 function toggleKerst(){
   kerstModus = !kerstModus;
   try{ localStorage.setItem("finhub-kerst", kerstModus?"1":"0"); }catch(e){}
   document.body.classList.toggle("kerst", kerstModus);
-  maakSneeuw();
   render();
 }
 function toggleDark(){
@@ -3130,7 +3118,6 @@ try{ kerstModus = localStorage.getItem("finhub-kerst")==="1"; }catch(e){}
 try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1"; }catch(e){}
 document.body.classList.toggle("dark", dark);
 document.body.classList.toggle("kerst", kerstModus);
-maakSneeuw();
 (function releaseCheck(){
   if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
     const release = { versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` };
