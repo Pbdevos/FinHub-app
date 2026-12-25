@@ -39,12 +39,13 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
 ## Gezinsnaam en icoon
 De familienaam en het icoon in de header staan in de gesynchroniseerde settings
 (`familyLabel`/`familyIcon`), met `CONFIG.familyLabel` uit de runtime-config als fallback.
-Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De settings tonen
-het gekozen icoon naast de familienaam; klikken opent een blur-popup met 40 keuzes uit
-`GEZIN_ICONEN`. Kiezen slaat `familyIcon` op en sluit de popup. De header toont
+Bewerkbaar via Instellingen → **Gezin en ik**; synchroniseert naar alle gebruikers. Onder die
+ene kop staan het familie-icoon links van de familienaam en het ronde profielicoon links van
+de eigen naam, zonder verklarende tekst. Klikken op het familie-icoon opent een blur-popup met
+40 keuzes uit `GEZIN_ICONEN`. Kiezen slaat `familyIcon` op en sluit de popup. De header toont
 "Financiële Hub" als grote titel met daaronder klein de familienaam met icoon (bewust zo
 gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`. De velden Naam en
-Geboortedatum in Mijn gegevens hebben zichtbare kleine titels.
+Geboortedatum hebben zichtbare kleine titels.
 
 ## Mobiel compact (afspraak met de eigenaar)
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
@@ -60,6 +61,16 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   totaal vermogen exclusief en inclusief overwaarde, met het overwaardebedrag vermeld.
 - Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
+
+## Overzicht en inzichten (afspraak met de eigenaar)
+- De blokken **Liquide** en **Niet liquide** tonen alleen label, icoon en bedrag, zonder
+  verklarende subtekst. De twee totaalvermogenblokken behouden hun eigen relevante toelichting.
+- **Hypotheek**: ingeklapt staat onder de kop een compacte grijze voortgangsbalk voor het
+  afbetaalde deel (`afgelostPct`, `var(--slate-400)`), met progressbar-accessibility. Uitgeklapt
+  blijft de bestaande groene balk met WOZ-informatie.
+- **Inzichten**: geen "Gezondheid"-capsule meer. Alleen ingeklapt staan drie gekleurde stippen
+  naast de kop, afgeleid van de eerste drie echte gezondheidssignalen (groen/oranje/rood/grijs).
+  Het kerncijfer `x/y op orde` blijft staan; uitgeklapt tonen de bestaande volledige signaalrijen.
 
 ## Potkaarten (afspraak met de eigenaar)
 - De **beheer-knop (⚙ + woord "beheer")** staat in de **bovenrij**, links naast het
