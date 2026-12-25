@@ -138,7 +138,14 @@
   .optie-control .pillrow{flex-wrap:wrap;justify-content:flex-end}
   .dark .optie-rij{border-color:#28354d}
   .dark .optie-label{color:#cbd5e1}
-  .slot-icoon{font-size:.72rem;flex:none;line-height:1}
+  .slot-icoon{display:inline-flex;flex:none;width:.85rem;height:.85rem;color:#8a94a6}
+  .slot-icoon svg{width:100%;height:100%;display:block}
+  .dark .slot-icoon,body.kerst .slot-icoon,body.thema-ocean .slot-icoon{color:#9aa7b8}
+  .vaste-pot{padding:.8rem}
+  .vaste-pot .big{font-size:1.35rem}
+  .vaste-pot .bar{margin:.45rem 0}
+  .vaste-pot .row{padding:.35rem .6rem;margin:.25rem 0}
+  @media(max-width:767px){.vaste-pot{padding:.7rem}.vaste-pot .big{font-size:1.25rem}}
   input[type=month]{padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff;color:var(--slate-900);font:inherit}
   .dark input[type=month]{background:#0f172a;color:#e2e8f0;border-color:#334155;color-scheme:dark}
   body.kerst input[type=month]{background:#0a1730;color:#dbeafe;border-color:#24466e}
@@ -739,10 +746,10 @@ const sectieKop = (titel, kern, open, toggleFn, ariaLabel, extra="") => `
 // Uniforme optie-rij voor formulieren: label links, bediening rechts, subtle scheidingslijn.
 const optieRij = (label, control) => `
   <div class="optie-rij"><span class="optie-label">${label}</span><span class="optie-control">${control}</span></div>`;
-// Slot-icoon: open slot = liquide, dicht slot = niet liquide. Ook op compacte rijen zichtbaar.
-const slotIcoon = item => item.liquide === true
-  ? `<span class="slot-icoon" title="Liquide: direct opneembaar" aria-label="Liquide">🔓</span>`
-  : `<span class="slot-icoon" title="Niet liquide: vastgezet" aria-label="Niet liquide">🔒</span>`;
+// Liquiditeit-icoon (grijze SVG, vóór de naam): druppel = liquide, dicht slot = niet liquide.
+const slotIcoon = liquide => liquide === true
+  ? `<span class="slot-icoon" title="Liquide: direct opneembaar" aria-label="Liquide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3.2 4.2 6 7.2 6 10a6 6 0 0 1-12 0c0-2.8 2.8-5.8 6-10z"/></svg></span>`
+  : `<span class="slot-icoon" title="Niet liquide: vastgezet" aria-label="Niet liquide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
 const REAL_FAM = {
   man: PEOPLE[0]?.naam || "Persoon A",
@@ -2410,7 +2417,7 @@ function render(){
     return `
       <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.7rem;padding:.8rem">
         <div class="savings-card-header">
-          <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span><span>${esc(item.naam)}</span>${slotIcoon(item)}</b>
+          <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span>${slotIcoon(item.liquide)}<span>${esc(item.naam)}</span></b>
           <span class="savings-actions">
             <button class="btn outline savings-manage-button" onclick="toonBeheer('${item.type}','${item.id}')" aria-haspopup="dialog" aria-expanded="${edit}"><span aria-hidden="true">⚙</span><span>beheer</span></button>
             ${compact?`<button class="sluit" onclick="togglePotRow('${item.type}','${item.id}')" aria-label="${esc(item.naam)} inklappen" aria-expanded="true">${collapseIcon(true)}</button>`:""}
@@ -2439,8 +2446,8 @@ function render(){
       <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;overflow:hidden">
         <button type="button" onclick="togglePotRow('${item.type}','${item.id}')" aria-expanded="false" aria-label="${esc(item.naam)} uitvouwen" style="display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;min-height:2.75rem;background:transparent;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit">
           <span class="dot" style="background:${item.kleur};flex:none"></span>
+          ${slotIcoon(item.liquide)}
           <span style="flex:1;min-width:0;font-weight:600;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.naam)}</span>
-          ${slotIcoon(item)}
           <span style="font-weight:700;font-size:.9rem;color:${item.kleur};flex:none">${eur(item.huidig)}</span>
           ${pct!==null?`<span class="badge ${item.doelGehaald?"ok":""}" style="flex:none">${item.doelGehaald?"✓":pct+"%"}</span>`:""}
           ${collapseIcon(false)}
@@ -2575,36 +2582,36 @@ function render(){
   const overzicht = `
     ${updatePaneel}
     <div class="grid g3">
-      <div class="card">
-        <h3><span class="dot" style="background:var(--sky)"></span> Noodbuffer ${ibtn("buffer")}
+      <div class="card vaste-pot">
+        <h3><span class="dot" style="background:var(--sky)"></span>${slotIcoon(true)} Noodbuffer ${ibtn("buffer")}
           <span class="badge ${bufferDoel>0 && latest && bufferNu>=bufferDoel?"ok":""}" style="margin-left:auto">
             ${bufferDoel<=0 ? "Doel instellen" : latest && bufferNu>=bufferDoel ? "Doel gehaald" : Math.round(bufferPct*100)+"%"}
           </span></h3>
-        <div class="big" style="color:var(--sky);margin-top:.5rem">${eur(bufferNu)}</div>
+        <div class="big" style="color:var(--sky);margin-top:.35rem">${eur(bufferNu)}</div>
         <div class="bar"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
         <div class="flexrow" style="justify-content:space-between;margin-top:.2rem">
           <span class="muted" style="font-size:.72rem;font-weight:600">${bufferVol?`Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}`:"Op doel"}</span>
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
         </div>
-        <div style="margin-top:.5rem">
+        <div style="margin-top:.35rem">
           ${FAM.people.map((person) => [personNaam(person, s), latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${p[0]}</b></span>
             <span>+${eur(p[2])}/m <b>${eur(p[1])}</b></span></div>`).join("")}
         </div>
         ${infonote("buffer","Alleen voor kapot of noodzakelijk. Aangesproken = eerst aanvullen.")}
       </div>
-      <div class="card">
-        <h3><span class="dot" style="background:var(--green)"></span> Gezamenlijk spaargeld ${ibtn("spaar")}
+      <div class="card vaste-pot">
+        <h3><span class="dot" style="background:var(--green)"></span>${slotIcoon(true)} Gezamenlijk spaargeld ${ibtn("spaar")}
           <span class="badge" style="margin-left:auto">groeit vrij</span></h3>
-        <div class="big" style="color:var(--green);margin-top:.5rem">${eur(latest?latest.spaar:0)}</div>
-        <div class="row" style="margin-top:.5rem"><span class="muted">Vaste aanvulling</span><span>incidenteel</span></div>
+        <div class="big" style="color:var(--green);margin-top:.35rem">${eur(latest?latest.spaar:0)}</div>
+        <div class="row" style="margin-top:.35rem"><span class="muted">Vaste aanvulling</span><span>incidenteel</span></div>
         ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
       </div>
-      <div class="card">
-        <h3><span class="dot" style="background:var(--orange)"></span> Beleggingen ${ibtn("belegd")}
+      <div class="card vaste-pot">
+        <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen ${ibtn("belegd")}
           <span class="badge" style="margin-left:auto">pensioenpot</span></h3>
-        <div class="big" style="color:var(--orange);margin-top:.5rem">${eur(belegdNu)}</div>
-        <div style="margin-top:.5rem">
+        <div class="big" style="color:var(--orange);margin-top:.35rem">${eur(belegdNu)}</div>
+        <div style="margin-top:.35rem">
           ${[["BUX",latest?latest.bux:0,s.inlegBux],["ING",latest?latest.ing:0,s.inlegIng]].map(b=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--orange)"></span><b>${b[0]}</b></span>
             <span>+${eur(b[2])}/m <b>${eur(b[1])}</b></span></div>`).join("")}
