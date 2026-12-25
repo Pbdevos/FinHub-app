@@ -127,6 +127,17 @@
   .savings-card-header{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
   .savings-title{min-width:0;overflow-wrap:anywhere}
   .savings-actions{display:flex;align-items:center;gap:.35rem;flex:none}
+  .savings-manage-button{border-radius:9999px;padding:.3rem .65rem;font-size:.72rem;display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+  .potlijst{display:grid;gap:.75rem}
+  .potlijst.compact{grid-template-columns:1fr}
+  .optie-rij{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--slate-200)}
+  .optie-rij:last-child{border-bottom:0}
+  .optie-label{font-size:.8rem;font-weight:600;color:var(--slate-700);flex:1;min-width:0}
+  .optie-control{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:.35rem;max-width:62%}
+  .optie-control input{width:100%;min-width:0;text-align:right}
+  .optie-control .pillrow{flex-wrap:wrap;justify-content:flex-end}
+  .dark .optie-rij{border-color:#28354d}
+  .dark .optie-label{color:#cbd5e1}
   .savings-detail-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.35rem;font-size:.8rem}
   .savings-detail-row span{color:var(--slate-500)}
   .savings-detail-row b{font-size:.85rem;text-align:right}
@@ -717,6 +728,9 @@ const sectieKop = (titel, kern, open, toggleFn, ariaLabel, extra="") => `
       <button class="sluit" onclick="${toggleFn}" aria-label="${ariaLabel} ${open?"invouwen":"uitvouwen"}" aria-expanded="${open}">${collapseIcon(open)}</button>
     </div>
   </div>`;
+// Uniforme optie-rij voor formulieren: label links, bediening rechts, subtle scheidingslijn.
+const optieRij = (label, control) => `
+  <div class="optie-rij"><span class="optie-label">${label}</span><span class="optie-control">${control}</span></div>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
 const REAL_FAM = {
   man: PEOPLE[0]?.naam || "Persoon A",
@@ -2279,30 +2293,29 @@ function render(){
   const savingsGoalText = item => {
     if(!item.doelActief || item.doel <= 0) return "";
     if(item.doelGehaald) return "Doel gehaald.";
-    if(!item.heeftHistorie) return item.einddatumActief ? "" : "Prognose beschikbaar na de eerste historie.";
+    if(!item.heeftHistorie) return item.einddatumActief ? "" : "Nog geen prognose.";
     if(item.goalPoint){
       const datum = `${MAANDEN[item.goalPoint.maand - 1]} ${item.goalPoint.jaar}`;
-      return item.goalNaEind ? `⚠ Bij huidige inleg: doel pas in ${datum} (na ${savingsDate(item)}).` : `Bij huidige inleg: doel in ${datum}.`;
+      return item.goalNaEind ? `⚠ Pas in ${datum} (na ${savingsDate(item)}).` : `Doel in ${datum}.`;
     }
-    return item.einddatumActief && savingsDate(item) ? `⚠ Doel niet gehaald op ${savingsDate(item)}.` : "Doel niet binnen 100 jaar bij huidige inleg.";
+    return item.einddatumActief && savingsDate(item) ? `⚠ Niet haalbaar op ${savingsDate(item)}.` : "Niet haalbaar.";
   };
   const savingsEndText = item => {
     if(!item.einddatumActief) return "";
     const datum = savingsDate(item);
-    if(!datum) return "Kies een geldige einddatum.";
-    if(!item.heeftHistorie || item.endBalance === null) return "Prognose beschikbaar na de eerste historie.";
-    const basis = `Op ${datum}: ${eur(item.endBalance)}`;
-    if(!item.doelActief || item.doel <= 0) return `${basis}.`;
+    if(!datum) return "Kies een einddatum.";
+    if(!item.heeftHistorie || item.endBalance === null) return "Nog geen prognose.";
+    const basis = `${datum}: ${eur(item.endBalance)}`;
+    if(!item.doelActief || item.doel <= 0) return basis;
     const difference = item.endBalance - item.doel;
-    if(difference > .5) return `${basis} (${eur(difference)} boven doel).`;
-    if(difference < -.5) return `${basis} (${eur(-difference)} tekort).`;
-    return `${basis} (doel gehaald).`;
+    if(Math.abs(difference) <= .5) return `${basis} (op doel).`;
+    return `${basis} (${difference > 0 ? "+" : "−"}${eur(Math.abs(difference))}).`;
   };
   const savingsInfoLines = item => {
     const lines = [];
     if(item.einddatumActief && item.doelActief && item.doel > 0 && item.heeftHistorie && !item.doelGehaald){
-      if(item.benodigd === null) lines.push("Benodigde inleg is niet te berekenen.");
-      else lines.push(`Nodig voor doel op einddatum: ${eur(item.benodigd)}/mnd.`);
+      if(item.benodigd === null) lines.push("Inleg niet te berekenen.");
+      else lines.push(`Nodig: ${eur(item.benodigd)}/mnd.`);
     }
     return lines;
   };
@@ -2325,8 +2338,8 @@ function render(){
         <div class="savings-card-header">
           <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span><span>${esc(item.naam)}</span></b>
           <span class="savings-actions">
+            <button class="btn outline savings-manage-button" onclick="setSavingsEdit('${item.type}','${item.id}',${!edit})" aria-pressed="${edit}" aria-expanded="${edit}" aria-controls="pot-beheer-${item.type}-${item.id}"><span aria-hidden="true">⚙</span><span>${edit?"Gereed":"beheer"}</span></button>
             ${compact?`<button class="ibtn" onclick="togglePotRow('${item.type}','${item.id}')" aria-label="${esc(item.naam)} inklappen" aria-expanded="true">${collapseIcon(true)}</button>`:""}
-            <button class="ibtn" onclick="${deleteFn}('${item.id}')" aria-label="${esc(item.naam)} verwijderen" title="Verwijderen (vraagt bevestiging)">✕</button>
           </span>
         </div>
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;margin:.4rem 0">
@@ -2342,41 +2355,18 @@ function render(){
         <div class="savings-detail-row"><span>Inleg</span><b>+${eur(item.inleg)}/mnd</b></div>
         ${endActive?`<div class="savings-detail-row"><span>Einddatum</span><b>${savingsDate(item)||"—"}</b></div>`:""}
         <div class="savings-detail-row"><span>Rente</span><b>${item.rente}%</b></div>
-        <div class="flexrow" style="justify-content:space-between;align-items:flex-start;gap:.5rem;margin-top:.5rem">
-          <div style="flex:1;min-width:0">
-            ${statusLines.length?`<div class="${statusClass}" style="margin-top:0">${statusLines.map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
-          </div>
-          <button class="ibtn ${edit?"on":""}" onclick="setSavingsEdit('${item.type}','${item.id}',${!edit})" aria-label="${edit?"Gereed":"Aanpassen"}" aria-pressed="${edit}" aria-expanded="${edit}" aria-controls="pot-beheer-${item.type}-${item.id}" title="${edit?"Gereed":"Aanpassen"}">⚙</button>
-        </div>
-        ${edit?`<div id="pot-beheer-${item.type}-${item.id}" class="space" style="margin-top:.5rem">
-              <div><label for="naam-${item.type}-${item.id}">Naam</label>
-                <input id="naam-${item.type}-${item.id}" type="text" maxlength="60" value="${esc(item.naam)}" onchange="setSavingsOption('${item.type}','${item.id}','naam',this.value)"></div>
-              <div>
-                <span class="muted" style="font-size:.78rem;font-weight:600">Kleur</span>
-                <div class="pillrow" style="margin-top:.3rem;align-items:center">
-                  ${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${item.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setSavingsOption('${item.type}','${item.id}','kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${item.kleur===kleur}"></button>`).join("")}
-                </div>
-              </div>
-              <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-                <span class="muted" style="font-size:.78rem">Vast geld-einddoel</span>
-                <button class="toggle ${goalActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','doelActief',${!goalActive})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${goalActive}"><span></span></button>
-              </div>
-              ${goalActive?`<div><label for="doel-${item.type}-${item.id}">Geld-einddoel</label>
-                <input id="doel-${item.type}-${item.id}" type="number" min="0" step="50" value="${item.doel}" onchange="setSavingsAmount('${item.type}','${item.id}','doel',this.value)"></div>`:""}
-              <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-                <span class="muted" style="font-size:.78rem">Einddatum</span>
-                <button class="toggle ${endActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','einddatumActief',${!endActive})" aria-label="Einddatum aan/uit" aria-pressed="${endActive}"><span></span></button>
-              </div>
-              ${endActive?`<div><label for="einddatum-${item.type}-${item.id}">Einddatum</label>
-                <input id="einddatum-${item.type}-${item.id}" type="month" value="${savingsEndValue(item)}" onchange="setSavingsEndDate('${item.type}','${item.id}',this.value)"></div>`:""}
-              <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-                <span class="muted" style="font-size:.78rem">Meetellen als liquide geld</span>
-                <button class="toggle ${item.liquide === true?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','liquide',${item.liquide !== true})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${item.liquide === true}"><span></span></button>
-              </div>
-              <div><label for="rente-${item.type}-${item.id}">Jaarrente (%)</label>
-                <input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))"></div>
-              <div><label for="inleg-${item.type}-${item.id}">Maandelijkse inleg</label>
-                <input id="inleg-${item.type}-${item.id}" type="number" min="0" step="10" value="${item.inleg}" onchange="setSavingsAmount('${item.type}','${item.id}','inleg',this.value)"></div>
+        ${statusLines.length?`<div class="${statusClass}">${statusLines.map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
+        ${edit?`<div id="pot-beheer-${item.type}-${item.id}" style="margin-top:.6rem;border-top:1px solid var(--slate-200);padding-top:.2rem">
+          ${optieRij(`<label for="naam-${item.type}-${item.id}">Naam</label>`, `<input id="naam-${item.type}-${item.id}" type="text" maxlength="60" value="${esc(item.naam)}" onchange="setSavingsOption('${item.type}','${item.id}','naam',this.value)">`)}
+          ${optieRij("Kleur", `<span class="pillrow" style="justify-content:flex-end">${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${item.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setSavingsOption('${item.type}','${item.id}','kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${item.kleur===kleur}"></button>`).join("")}</span>`)}
+          ${optieRij("Vast einddoel", `<button class="toggle ${goalActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','doelActief',${!goalActive})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${goalActive}"><span></span></button>`)}
+          ${goalActive?optieRij(`<label for="doel-${item.type}-${item.id}">Geld-einddoel</label>`, `<input id="doel-${item.type}-${item.id}" type="number" min="0" step="50" value="${item.doel}" onchange="setSavingsAmount('${item.type}','${item.id}','doel',this.value)">`):""}
+          ${optieRij("Einddatum actief", `<button class="toggle ${endActive?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','einddatumActief',${!endActive})" aria-label="Einddatum aan/uit" aria-pressed="${endActive}"><span></span></button>`)}
+          ${endActive?optieRij(`<label for="einddatum-${item.type}-${item.id}">Einddatum</label>`, `<input id="einddatum-${item.type}-${item.id}" type="month" value="${savingsEndValue(item)}" onchange="setSavingsEndDate('${item.type}','${item.id}',this.value)">`):""}
+          ${optieRij("Liquide geld", `<button class="toggle ${item.liquide === true?"on":""}" onclick="setSavingsOption('${item.type}','${item.id}','liquide',${item.liquide !== true})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${item.liquide === true}"><span></span></button>`)}
+          ${optieRij(`<label for="rente-${item.type}-${item.id}">Jaarrente (%)</label>`, `<input id="rente-${item.type}-${item.id}" type="number" min="0" step="0.1" value="${item.rente}" onchange="setSavingsOption('${item.type}','${item.id}','rente',Math.max(0,Number(this.value)||0))">`)}
+          ${optieRij(`<label for="inleg-${item.type}-${item.id}">Inleg per maand</label>`, `<input id="inleg-${item.type}-${item.id}" type="number" min="0" step="10" value="${item.inleg}" onchange="setSavingsAmount('${item.type}','${item.id}','inleg',this.value)">`)}
+          <div style="padding-top:.6rem"><button class="btn red" style="width:100%" onclick="${deleteFn}('${item.id}')">Verwijderen</button></div>
         </div>`:""}
       </div>`;
   };
@@ -2385,7 +2375,7 @@ function render(){
   const savingsRow = item => {
     const pct = item.doel>0 ? Math.round(item.huidig/item.doel*100) : null;
     return `
-      <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;margin-top:.45rem;overflow:hidden">
+      <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;overflow:hidden">
         <button type="button" onclick="togglePotRow('${item.type}','${item.id}')" aria-expanded="false" aria-label="${esc(item.naam)} uitvouwen" style="display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;min-height:2.75rem;background:transparent;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit">
           <span class="dot" style="background:${item.kleur};flex:none"></span>
           <span style="flex:1;min-width:0;font-weight:600;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.naam)}</span>
@@ -2455,8 +2445,8 @@ function render(){
         </div>
       </div>
       ${savingsItems.length ? (potjesCompact
-        ? `<div style="margin-top:.6rem">${savingsItems.map(item=>openPotjes[savingsStateKey(item.type,item.id)] ? savingsCard(item,true) : savingsRow(item)).join("")}</div>`
-        : `<div class="grid g2" style="margin-top:.6rem">${savingsItems.map(item=>savingsCard(item)).join("")}</div>`)
+        ? `<div class="potlijst compact" style="margin-top:.6rem">${savingsItems.map(item=>openPotjes[savingsStateKey(item.type,item.id)] ? savingsCard(item,true) : savingsRow(item)).join("")}</div>`
+        : `<div class="grid g2 potlijst" style="margin-top:.6rem">${savingsItems.map(item=>savingsCard(item)).join("")}</div>`)
       : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
       <div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
         <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen}">${potFormOpen?"Sluiten":"+ voeg spaarpotje toe"}</button>

@@ -56,13 +56,15 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
 
 ## Potkaarten (afspraak met de eigenaar)
-- Elke uitgeklapte potkaart heeft **altijd een ✕ rechtsboven** om te verwijderen; verwijderen
-  gaat **altijd** via een bevestigingsdialog (`verwijderSavingsItem` met `confirm`).
-- **Aanpassen** gaat via een **tandwiel (⚙)** naast de statustekst — niet naast de ✕.
-  Het tandwiel opent direct het bewerkformulier (`setSavingsEdit`); er is geen aparte
-  Beheer- of info-knop meer (`savingsManage`/`savingsInfo` zijn verwijderd).
-- **Rente staat altijd klein** als detailrij; de overige info (benodigde inleg) zit in de
-  statustekst (`statusLines`).
+- De **beheer-knop (⚙ + woord "beheer")** staat in de **bovenrij**, links naast het
+  inklap-pijltje. Geen losse ✕ in de kop: **verwijderen zit in het bewerkformulier**
+  (onderin, rode knop) en gaat **altijd** via een bevestigingsdialog (`confirm`).
+- Het bewerkformulier is **uniform**: elke optie is een `optieRij()` (label links, bediening
+  rechts, subtle scheidingslijn). Modern, strak, simpel — geen gemengde layouts.
+- **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
+- **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
+- Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
+  zowel in compacte als volledige modus).
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
