@@ -79,7 +79,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     monthIndex, savingsEndIndex, nextSavingsAmount, savingsPrognose, setSavingsOption, setPotFormOptie, nieuwPotForm,
     isReleaseMilestone, getReleases: () => state.releases || [], mergeReleases, normReleases, liquideSavingsTotal, nietLiquideKidsTotal, nietLiquideSavingsTotal,
     inzichtBenchmark, gezondheidSignaal, signedEur, collapseIcon, toggleSavingsManage, toggleSavingsInfo,
-    isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus,
+    isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus, getThema: () => thema,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;

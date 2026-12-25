@@ -83,8 +83,10 @@
   .bar{height:.5rem;border-radius:9999px;background:var(--slate-200);overflow:hidden;margin:.6rem 0}
   .bar>div{height:100%;border-radius:9999px}
   .row{display:flex;align-items:center;justify-content:space-between;border-radius:.5rem;padding:.45rem .7rem;font-size:.85rem;background:var(--slate-50);margin:.35rem 0}
-  input,textarea{font:inherit}
+  input,textarea,select{font:inherit}
   input[type=number],input[type=text]{width:100%;padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff}
+  select{padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff;color:var(--slate-900)}
+  .thema-keuze{width:auto;max-width:10rem;padding:.35rem .5rem;font-size:.85rem}
   input[type=range]{width:100%;accent-color:var(--slate-700);min-height:1.6rem}
   label{font-size:.8rem;font-weight:500;color:var(--slate-700)}
   .btn{border:1px solid transparent;border-radius:.5rem;padding:.55rem .9rem;font-size:.85rem;font-weight:600;cursor:pointer;background:var(--slate-900);color:#fff}
@@ -175,6 +177,7 @@
   .dark .btn.outline{background:#1e293b;border-color:#64748b;color:#e2e8f0}
   .dark .btn.red{background:#1e293b;border-color:#334155;color:#f87171}
   .dark input[type=number],.dark input[type=text],.dark textarea{background:#0f172b;color:#e2e8f0;border-color:#334155}
+  .dark select{background:#0f172a;color:#e2e8f0;border-color:#334155}
   .dark .sync{background:#1e293b;color:#94a3b8;border-color:#334155}
   .dark .sync.ok{color:#34d399}
   .dark .kid{background:#1e293b;border-color:#334155}
@@ -310,6 +313,137 @@
   .sneeuwvlok{position:absolute;top:-2rem;animation:kerst-val linear infinite;pointer-events:none;color:#fff;opacity:.7;text-shadow:0 0 .3rem rgba(255,255,255,.6)}
   @keyframes kerst-val{0%{transform:translate3d(0,-5vh,0)}50%{transform:translate3d(2vw,55vh,0)}100%{transform:translate3d(-1vw,110vh,0)}}
   @media(prefers-reduced-motion:reduce){.sneeuwvlok{display:none}body.kerst #kerst-sterren,body.kerst #kerst-sterren::after{animation:none}}
+
+  /* ---------- Thema: Roze (punchy modern) & Ocean (fris blauw) ---------- */
+  body.thema-roze{
+    --slate-900:#fff0f6; --slate-800:#ffdcec; --slate-700:#ffc4dd; --slate-600:#f9a8d4;
+    --slate-500:#f472b6; --slate-400:#ec4899; --slate-300:#be185d; --slate-200:#701a3c;
+    --slate-100:#451226; --slate-50:#2b0d1a; --sky:#f472b6; --emerald:#34d399; --red:#fb7185;
+    --t-bg:#1c0a14; --t-card:#2b0d1a; --t-card2:#451226; --t-border:#701a3c; --t-border-strong:#be185d;
+    --t-text:#ffdcec; --t-heading:#fff0f6; --t-muted:#f472b6; --t-accent:#ec4899; --t-accent-soft:#f9a8d4;
+    color-scheme:dark;color:var(--t-text);background-color:var(--t-bg);
+    background-image:linear-gradient(180deg,var(--t-bg) 0%,var(--t-card) 55%,var(--t-bg) 100%);background-attachment:fixed;
+  }
+  body.thema-ocean{
+    --slate-900:#ecfeff; --slate-800:#cffafe; --slate-700:#a5f3fc; --slate-600:#67e8f9;
+    --slate-500:#22d3ee; --slate-400:#06b6d4; --slate-300:#0e7490; --slate-200:#155e75;
+    --slate-100:#10394d; --slate-50:#0c2836; --sky:#22d3ee; --emerald:#34d399; --red:#fb7185;
+    --t-bg:#071a26; --t-card:#0c2836; --t-card2:#10394d; --t-border:#155e75; --t-border-strong:#0e7490;
+    --t-text:#cffafe; --t-heading:#ecfeff; --t-muted:#22d3ee; --t-accent:#0891b2; --t-accent-soft:#67e8f9;
+    color-scheme:dark;color:var(--t-text);background-color:var(--t-bg);
+    background-image:linear-gradient(180deg,var(--t-bg) 0%,var(--t-card) 55%,var(--t-bg) 100%);background-attachment:fixed;
+  }
+  body.thema-roze .card,body.thema-ocean .card{background:var(--t-card);border:1px solid var(--t-border);color:var(--t-text)}
+  body.thema-roze .card h3,body.thema-ocean .card h3{color:var(--t-heading)}
+  body.thema-roze .muted,body.thema-ocean .muted,body.thema-roze .footer-version,body.thema-ocean .footer-version,body.thema-roze .savings-detail-row span,body.thema-ocean .savings-detail-row span{color:var(--t-muted)}
+  body.thema-roze label,body.thema-ocean label{color:var(--t-text)}
+  body.thema-roze a,body.thema-ocean a{color:var(--t-accent-soft)}
+  body.thema-roze .tabs,body.thema-ocean .tabs{background:var(--t-card);border-color:var(--t-border)}
+  body.thema-roze .tabs button,body.thema-ocean .tabs button{color:var(--t-accent-soft)}
+  body.thema-roze .tabs button.active,body.thema-ocean .tabs button.active{background:var(--t-accent);color:#fff}
+  body.thema-roze .settings-gear,body.thema-ocean .settings-gear{background:var(--t-card);border-color:var(--t-border);color:var(--t-text)}
+  body.thema-roze .settings-gear.active,body.thema-ocean .settings-gear.active{background:var(--t-accent);border-color:var(--t-accent);color:#fff}
+  body.thema-roze .btn,body.thema-ocean .btn{background:var(--t-accent);border-color:var(--t-border-strong);color:#fff}
+  body.thema-roze .btn.green,body.thema-ocean .btn.green{background:#065f46;border-color:#047857;color:#fff}
+  body.thema-roze .btn.outline,body.thema-ocean .btn.outline{background:var(--t-card);border-color:var(--t-border-strong);color:var(--t-text)}
+  body.thema-roze .btn.red,body.thema-ocean .btn.red{background:var(--t-card);border-color:var(--t-border);color:#fb7185}
+  body.thema-roze .btn.orange,body.thema-ocean .btn.orange{background:#c2410c;border-color:#ea580c;color:#fff}
+  body.thema-roze input[type=number],body.thema-ocean input[type=number],body.thema-roze input[type=text],body.thema-ocean input[type=text],body.thema-roze textarea,body.thema-ocean textarea,body.thema-roze select,body.thema-ocean select{background:var(--t-bg);color:var(--t-text);border-color:var(--t-border)}
+  body.thema-roze .row,body.thema-ocean .row,body.thema-roze .note,body.thema-ocean .note,body.thema-roze .updatepanel,body.thema-ocean .updatepanel{background:var(--t-bg);border-color:var(--t-border);color:var(--t-text)}
+  body.thema-roze .badge,body.thema-ocean .badge{background:var(--t-card2);border-color:var(--t-border-strong);color:var(--t-text)}
+  body.thema-roze .badge.ok,body.thema-ocean .badge.ok{background:#065f46;border-color:#047857;color:#fff}
+  body.thema-roze .badge.amber,body.thema-ocean .badge.amber{background:#451a03;border-color:#92400e;color:#fbbf24}
+  body.thema-roze .pill,body.thema-ocean .pill{background:var(--t-card);border-color:var(--t-border);color:var(--t-accent-soft)}
+  body.thema-roze .pill.active,body.thema-ocean .pill.active{background:var(--t-accent);border-color:var(--t-accent);color:#fff}
+  body.thema-roze .pill.green.active,body.thema-ocean .pill.green.active{background:#065f46;border-color:#065f46;color:#fff}
+  body.thema-roze .bar,body.thema-ocean .bar{background:var(--t-card2)}
+  body.thema-roze .infonote,body.thema-ocean .infonote{background:var(--t-card2);border-color:var(--t-border-strong);color:var(--t-text)}
+  body.thema-roze .savings-warning,body.thema-ocean .savings-warning,body.thema-roze .demo,body.thema-ocean .demo{background:#451a03;border-color:#92400e;color:#fbbf24}
+  body.thema-roze .savings-surplus,body.thema-ocean .savings-surplus{background:#052e16;border-color:#047857;color:#a7f3d0}
+  body.thema-roze .savings-prognose,body.thema-ocean .savings-prognose{color:var(--t-accent-soft)}
+  body.thema-roze .insight-health-row p,body.thema-ocean .insight-health-row p{color:var(--t-text)}
+  body.thema-roze .insight-health-dot,body.thema-ocean .insight-health-dot{box-shadow:none}
+  body.thema-roze .insight-health-goed,body.thema-ocean .insight-health-goed,body.thema-roze .insight-focus-goed,body.thema-ocean .insight-focus-goed{background:#052e16}
+  body.thema-roze .insight-health-goed .insight-health-status,body.thema-ocean .insight-health-goed .insight-health-status,body.thema-roze .insight-focus-goed,body.thema-ocean .insight-focus-goed{color:#34d399}
+  body.thema-roze .insight-health-medium,body.thema-ocean .insight-health-medium,body.thema-roze .insight-focus-medium,body.thema-ocean .insight-focus-medium{background:#451a03}
+  body.thema-roze .insight-health-medium .insight-health-status,body.thema-ocean .insight-health-medium .insight-health-status,body.thema-roze .insight-focus-medium,body.thema-ocean .insight-focus-medium{color:#fbbf24}
+  body.thema-roze .insight-health-laag,body.thema-ocean .insight-health-laag,body.thema-roze .insight-focus-laag,body.thema-ocean .insight-focus-laag{background:#450a0a}
+  body.thema-roze .insight-health-laag .insight-health-status,body.thema-ocean .insight-health-laag .insight-health-status,body.thema-roze .insight-focus-laag,body.thema-ocean .insight-focus-laag{color:#fca5a5}
+  body.thema-roze .insight-health-neutraal,body.thema-ocean .insight-health-neutraal,body.thema-roze .insight-focus-neutraal,body.thema-ocean .insight-focus-neutraal{background:var(--t-bg);color:var(--t-accent-soft)}
+  body.thema-roze .kid,body.thema-ocean .kid,body.thema-roze .kidsbox,body.thema-ocean .kidsbox{background:var(--t-card);border-color:var(--t-border)}
+  body.thema-roze .sync,body.thema-ocean .sync{background:var(--t-card);border-color:var(--t-border);color:var(--t-muted)}
+  body.thema-roze .sync.ok,body.thema-ocean .sync.ok{color:#34d399;border-color:#047857}
+  body.thema-roze .msg,body.thema-ocean .msg{color:var(--t-accent-soft)}
+  body.thema-roze .chartbox svg text,body.thema-ocean .chartbox svg text{fill:var(--t-muted)}
+  body.thema-roze .chartbox svg line,body.thema-ocean .chartbox svg line{stroke:var(--t-border) !important}
+  body.thema-roze .toggle,body.thema-ocean .toggle{background:var(--t-card2);border:1px solid var(--t-border-strong)}
+  body.thema-roze .toggle.on,body.thema-ocean .toggle.on{background:var(--t-accent);border-color:var(--t-accent-soft)}
+  body.thema-roze .toggle span,body.thema-ocean .toggle span{background:var(--t-heading)}
+  body.thema-roze #tooltip,body.thema-ocean #tooltip{background:var(--t-card2);border:1px solid var(--t-border-strong);color:var(--t-heading)}
+  body.thema-roze .upd-rij,body.thema-ocean .upd-rij{border-color:var(--t-border)}
+  body.thema-roze .ibtn,body.thema-ocean .ibtn{background:var(--t-bg);color:var(--t-muted);border-color:var(--t-border)}
+  body.thema-roze .ibtn.on,body.thema-ocean .ibtn.on{background:var(--t-accent-soft);color:var(--t-bg)}
+  body.thema-roze [style*="background:#fff"],body.thema-ocean [style*="background:#fff"]{background:var(--t-card) !important}
+  body.thema-roze [style*="background:#fdf2f8"],body.thema-ocean [style*="background:#fdf2f8"]{background:var(--t-card2) !important;border-color:var(--t-border) !important}
+  body.thema-roze [style*="background:#ecfdf5"],body.thema-ocean [style*="background:#ecfdf5"]{background:#052e16 !important}
+  body.thema-roze [style*="background:#fffbeb"],body.thema-ocean [style*="background:#fffbeb"]{background:#451a03 !important}
+  body.thema-roze .badge[style*="background:#fdf2f8"],body.thema-ocean .badge[style*="background:#fdf2f8"]{background:var(--t-card2) !important;border-color:var(--t-border-strong) !important;color:var(--t-heading) !important}
+  body.thema-roze .welcome-card,body.thema-ocean .welcome-card{background:var(--t-card);color:var(--t-text);border-color:var(--t-border)}
+  body.thema-roze .welcome-input,body.thema-ocean .welcome-input{background:var(--t-bg);color:var(--t-text);border-color:var(--t-border)}
+  body.thema-roze .welcome-btn-primary,body.thema-ocean .welcome-btn-primary{background:var(--t-accent);color:#fff}
+  body.thema-roze .welcome-btn-secondary,body.thema-ocean .welcome-btn-secondary{border-color:var(--t-border-strong);color:var(--t-text)}
+  body.thema-roze .welcome-identity-btn,body.thema-ocean .welcome-identity-btn{border-color:var(--t-border);color:var(--t-text)}
+  body.thema-roze .welcome-identity-btn:hover,body.thema-ocean .welcome-identity-btn:hover{background:var(--t-bg)}
+
+  /* ---------- Thema: Lente (fris groen) & Sunset (warm oranje) ---------- */
+  body.thema-lente{
+    --sky:#16a34a; --slate-300:#86efac; --slate-200:#bbf7d0;
+    color:#14532d;background-color:#f7fee7;
+    background-image:linear-gradient(180deg,#f7fee7 0%,#ecfdf5 60%,#f7fee7 100%);background-attachment:fixed;
+  }
+  body.thema-sunset{
+    --sky:#ea580c; --slate-300:#fdba74; --slate-200:#fed7aa;
+    color:#431407;background-color:#fff7ed;
+    background-image:linear-gradient(180deg,#fff7ed 0%,#ffedd5 60%,#fff7ed 100%);background-attachment:fixed;
+  }
+  body.thema-lente h1{color:#166534}
+  body.thema-sunset h1{color:#9a3412}
+  body.thema-lente .card,body.thema-sunset .card{background:#fff}
+  body.thema-lente .card{border-color:#bbf7d0;box-shadow:0 1px 3px rgba(22,101,52,.08)}
+  body.thema-sunset .card{border-color:#fed7aa;box-shadow:0 1px 3px rgba(154,52,18,.08)}
+  body.thema-lente .tabs,body.thema-sunset .tabs{background:#fff}
+  body.thema-lente .tabs{border-color:#86efac}
+  body.thema-sunset .tabs{border-color:#fdba74}
+  body.thema-lente .tabs button{color:#166534}
+  body.thema-sunset .tabs button{color:#9a3412}
+  body.thema-lente .tabs button.active{background:#16a34a;color:#fff}
+  body.thema-sunset .tabs button.active{background:#ea580c;color:#fff}
+  body.thema-lente .settings-gear,body.thema-sunset .settings-gear{background:#fff}
+  body.thema-lente .settings-gear{border-color:#86efac;color:#166534}
+  body.thema-sunset .settings-gear{border-color:#fdba74;color:#9a3412}
+  body.thema-lente .settings-gear.active{background:#16a34a;border-color:#16a34a;color:#fff}
+  body.thema-sunset .settings-gear.active{background:#ea580c;border-color:#ea580c;color:#fff}
+  body.thema-lente .btn{background:#16a34a;border-color:#16a34a}
+  body.thema-sunset .btn{background:#ea580c;border-color:#ea580c}
+  body.thema-lente .btn.outline{background:#fff;border-color:#86efac;color:#166534}
+  body.thema-sunset .btn.outline{background:#fff;border-color:#fdba74;color:#9a3412}
+  body.thema-lente .btn.orange,body.thema-sunset .btn.orange{background:#ea580c;border-color:#ea580c}
+  body.thema-lente input[type=number],body.thema-lente input[type=text],body.thema-lente textarea,body.thema-lente select{border-color:#86efac}
+  body.thema-sunset input[type=number],body.thema-sunset input[type=text],body.thema-sunset textarea,body.thema-sunset select{border-color:#fdba74}
+  body.thema-lente .pill.active{background:#16a34a;border-color:#16a34a;color:#fff}
+  body.thema-sunset .pill.active{background:#ea580c;border-color:#ea580c;color:#fff}
+  body.thema-lente a{color:#15803d}
+  body.thema-sunset a{color:#c2410c}
+  body.thema-lente .toggle.on{background:#22c55e}
+  body.thema-sunset .toggle.on{background:#f97316}
+  body.thema-lente .row,body.thema-lente .note{background:#f0fdf4}
+  body.thema-sunset .row,body.thema-sunset .note{background:#fff7ed}
+  body.thema-lente .badge{border-color:#bbf7d0}
+  body.thema-sunset .badge{border-color:#fed7aa}
+  body.thema-lente .welcome-card{border-color:#bbf7d0}
+  body.thema-sunset .welcome-card{border-color:#fed7aa}
+  body.thema-lente .welcome-btn-primary{background:#16a34a}
+  body.thema-sunset .welcome-btn-primary{background:#ea580c}
 
   /* ---------- Welcome overlay (thema-aware) ---------- */
   .welcome-overlay{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
@@ -1345,7 +1479,17 @@ function nieuweDemoState(){
   }
   return copy;
 }
-let dark = false, demoMode = false, kerstModus = false;
+const THEMAS = [
+  {id:"licht", naam:"Licht"},
+  {id:"donker", naam:"Donker"},
+  {id:"kerst", naam:"Kerst"},
+  {id:"roze", naam:"Roze"},
+  {id:"lente", naam:"Lente"},
+  {id:"ocean", naam:"Ocean"},
+  {id:"sunset", naam:"Sunset"},
+];
+const THEMA_DONKER = ["donker","kerst","roze","ocean"];
+let thema = "licht", dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
 let pensioenEdit = false;
@@ -2333,7 +2477,7 @@ function render(){
 
     ${inzichtenPaneel}`;
 
-  const totaalKleur = dark ? "#ffffff" : "#0f172a";
+  const totaalKleur = THEMA_DONKER.includes(thema) ? "#ffffff" : "#0f172a";
   potsFor(FAM).forEach(pot => { if(series[pot.key] === undefined) series[pot.key] = true; });
   const projSeries = [
     {key:"totaal",seriesKey:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
@@ -2769,13 +2913,11 @@ function render(){
         })()}
 
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
-          <div class="flexrow" style="justify-content:space-between">
-            <span style="font-size:.85rem">Donkere modus</span>
-            <button class="toggle ${dark?"on":""}" onclick="toggleDark()" aria-label="Donkere modus aan/uit"><span></span></button>
-          </div>
-          <div class="flexrow" style="justify-content:space-between;margin-top:.4rem">
-            <span style="font-size:.85rem">Kerstmodus</span>
-            <button class="toggle ${kerstModus?"on":""}" onclick="toggleKerst()" aria-label="Kerstmodus aan/uit" aria-pressed="${kerstModus}"><span></span></button>
+          <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+            <span style="font-size:.85rem">Thema</span>
+            <select class="thema-keuze" onchange="setThema(this.value)" aria-label="Thema kiezen">
+              ${THEMAS.map(t=>`<option value="${t.id}"${thema===t.id?" selected":""}>${t.naam}</option>`).join("")}
+            </select>
           </div>
           <div class="flexrow" style="justify-content:space-between;margin-top:.4rem">
             <span style="font-size:.85rem">Demo-modus</span>
@@ -2990,19 +3132,20 @@ function maakSneeuw(){
     container.appendChild(vlok);
   }
 }
-function toggleKerst(){
-  kerstModus = !kerstModus;
-  try{ localStorage.setItem("finhub-kerst", kerstModus?"1":"0"); }catch(e){}
-  document.body.classList.toggle("kerst", kerstModus);
+function applyThema(){
+  if(!THEMAS.some(t=>t.id===thema)) thema = "licht";
+  dark = thema === "donker";
+  kerstModus = thema === "kerst";
+  const cl = document.body.classList;
+  cl.toggle("dark", dark);
+  cl.toggle("kerst", kerstModus);
+  THEMAS.forEach(t=>{ if(!["licht","donker","kerst"].includes(t.id)) cl.toggle("thema-"+t.id, thema===t.id); });
+  try{ localStorage.setItem("finhub-thema", thema); }catch(e){}
   maakSneeuw();
-  render();
 }
-function toggleDark(){
-  dark = !dark;
-  try{ localStorage.setItem("finhub-dark", dark?"1":"0"); }catch(e){}
-  document.body.classList.toggle("dark", dark);
-  render();
-}
+function setThema(t){ thema = t; applyThema(); render(); }
+function toggleKerst(){ setThema(kerstModus ? "licht" : "kerst"); }
+function toggleDark(){ setThema(dark ? "licht" : "donker"); }
 function toggleDemo(){
   if(!demoMode && !DEMO){ msg = "Demo-data is niet geconfigureerd op deze server."; render(); return; }
   demoMode = !demoMode;
@@ -3165,13 +3308,15 @@ function autoPilot(){
 }
 
 /* ==================== Start ==================== */
-try{ dark = localStorage.getItem("finhub-dark")==="1"; }catch(e){}
+try{
+  const opgeslagenThema = localStorage.getItem("finhub-thema");
+  if(opgeslagenThema) thema = opgeslagenThema;
+  else if(localStorage.getItem("finhub-kerst")==="1") thema = "kerst";
+  else if(localStorage.getItem("finhub-dark")==="1") thema = "donker";
+}catch(e){}
 try{ demoMode = localStorage.getItem("finhub-demo")==="1"; }catch(e){}
-try{ kerstModus = localStorage.getItem("finhub-kerst")==="1"; }catch(e){}
 try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1"; }catch(e){}
-document.body.classList.toggle("dark", dark);
-document.body.classList.toggle("kerst", kerstModus);
-maakSneeuw();
+applyThema();
 (function releaseCheck(){
   if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
     const release = { versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` };
@@ -3204,7 +3349,7 @@ window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.set
 window.welcomeStapVolgende = welcomeStapVolgende; window.welcomeOpslaanEnDoorgaan = welcomeOpslaanEnDoorgaan; window.welcomeKiesIdentiteit = welcomeKiesIdentiteit; window.sluitWelcome = sluitWelcome; window.wisselProfiel = wisselProfiel;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
-window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush;
+window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 </script>
 </body>
