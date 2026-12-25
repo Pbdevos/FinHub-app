@@ -43,6 +43,18 @@ Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De h
 "Financiële Hub" als grote titel met daaronder klein de familienaam met icoon (bewust zo
 gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`.
 
+## Mobiel compact (afspraak met de eigenaar)
+Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
+- Potjes staan op mobiel standaard als **compacte rijen** (naam, bedrag, %, mini-balk); tikken
+  klapt de volledige kaart open. Schakelen via de knop "Compact/Volledig" bij Spaarpotjes.
+- **Inzichten, Hypotheek, Historie- en Projectie-grafiek zijn inklapbaar** via `sectieKop()`;
+  de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
+- Voorkeuren worden bewaard in localStorage: `finhub-ui-inzichten`, `finhub-ui-hypo`,
+  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`.
+- Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
+- Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
+  appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
+
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
 committen. In de broncode staat alleen de placeholder "Mijn familie".
