@@ -2099,6 +2099,31 @@ function renderReleaseNotes(){
   </div>`;
 }
 
+function renderPushInfo(s){
+  const vastlegDag = Number(s.autoDag) || 6;
+  const dagOmschrijving = vastlegDag > 28 ? `de ${vastlegDag}e; in kortere maanden de laatste dag` : `de ${vastlegDag}e`;
+  const uur = String(s.vastlegUur ?? 17).padStart(2,"0");
+  return `<div class="welcome-overlay" onclick="if(event.target===this)sluitPushInfo()">
+    <div id="push-info-dialog" class="welcome-card" role="dialog" aria-modal="true" aria-labelledby="push-info-titel" style="max-width:32rem;max-height:90vh;overflow-y:auto">
+      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+        <h2 id="push-info-titel" class="welcome-title">Wanneer worden pushberichten verstuurd?</h2>
+        <button type="button" class="sluit" onclick="sluitPushInfo()" aria-label="Sluiten">✕</button>
+      </div>
+      <p class="muted welcome-sub">Je ontvangt een melding bij deze gebeurtenissen:</p>
+      <ul style="margin:.5rem 0 0;padding-left:1.1rem;font-size:.85rem;line-height:1.5">
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Maandelijkse stand:</strong> op of na ${esc(dagOmschrijving)} om ${esc(uur)}:00, zodra de maandstand beschikbaar is. Eén bevestiging per maand met de doorgevoerde maand en het totaalvermogen.</li>
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Nieuwe mijlpalen:</strong> op hetzelfde vastlegmoment, alleen als er nieuwe mijlpalen zijn, met een samenvatting van de behaalde doelen.</li>
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Nieuwe opmerking:</strong> direct na plaatsen of synchroniseren, met de maand, de naam van de plaatser en de tekst. Elke opmerking geeft eenmalig een melding.</li>
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Nieuw spaar- of kinderpotje:</strong> direct na aanmaken of synchroniseren, met de naam van het potje. Elk nieuw potje geeft eenmalig een melding.</li>
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Grote app-update:</strong> bij een nieuwe grote versie, zoals v1.8, met de release-tekst. Kleine updates, zoals v1.7.1, sturen geen melding.</li>
+        <li class="push-info-item" style="margin-top:.55rem"><strong>Welkomst- en testmelding:</strong> bij het inschakelen van push-notificaties of als je zelf op <strong>Testmelding</strong> tikt.</li>
+      </ul>
+      <p class="muted" style="font-size:.75rem;line-height:1.5;margin:.8rem 0 0">Correcties in de historie of wijzigingen aan oudere mijlpalen zorgen niet opnieuw voor een melding. Berichten kunnen ook binnenkomen als de app dicht is.</p>
+      <button type="button" class="welcome-btn-secondary" onclick="sluitPushInfo()">Sluiten</button>
+    </div>
+  </div>`;
+}
+
 function renderBeheerPopup(item, d){
   const type = item.type, id = item.id;
   const deleteFn = type === "kid" ? "verwijderKid" : "verwijderPot";
@@ -3125,6 +3150,7 @@ function render(){
   document.getElementById("app").innerHTML = `
     ${welcomeStap > 0 ? renderWelcomeOverlay(s) : ""}
     ${notesOpen ? renderReleaseNotes() : ""}
+    ${pushInfoOpen ? renderPushInfo(s) : ""}
     ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
     ${detailPopup}
@@ -3229,6 +3255,7 @@ function render(){
             <span style="font-size:.85rem;font-weight:600">Push-notificaties</span>
             <button class="toggle ${PUSH.status==="aan"?"on":""}" onclick="togglePush()" aria-label="Push-notificaties aan/uit"><span></span></button>
           </div>
+          <button type="button" class="btn outline" style="margin-top:.45rem;padding:.3rem .6rem;font-size:.75rem" onclick="toonPushInfo()" aria-haspopup="dialog" aria-expanded="${pushInfoOpen}" aria-controls="push-info-dialog"><span aria-hidden="true">ⓘ</span> Wanneer worden pushberichten verstuurd?</button>
           ${PUSH.status==="aan"?`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
             <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="verstuurTestPush()">🔔 Testmelding</button>
           </div>`:""}
@@ -3324,6 +3351,9 @@ function setPensioenEdit(v){ pensioenEdit = v; render(); }
 
 /* ==================== Push-notificaties ==================== */
 const PUSH = { status: "laden", publicKey: null, abonnees: null };
+let pushInfoOpen = false;
+function toonPushInfo(){ pushInfoOpen = true; render(); }
+function sluitPushInfo(){ pushInfoOpen = false; render(); }
 function pushInfoTekst(){
   if(PUSH.status==="aan") return "Aan: op de vastlegdag komt een melding met de maandstand en nieuwe mijlpalen binnen" + (PUSH.abonnees===null?"":" (" + PUSH.abonnees + " toestel" + (PUSH.abonnees===1?"":"(len)") + " ingeschreven op de server)") + ", en bij grote app-updates. Nieuwe opmerkingen en potjes geven direct een melding. Ook als de app dicht is.";
   if(PUSH.status==="niet-ondersteund") return "Deze browser ondersteunt geen push-notificaties.";
@@ -3681,6 +3711,7 @@ window.toonReleaseNotes = toonReleaseNotes; window.sluitReleaseNotes = sluitRele
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleGezinIcoon = toggleGezinIcoon; window.sluitGezinIcoon = sluitGezinIcoon; window.kiesGezinIcoon = kiesGezinIcoon; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
+window.toonPushInfo = toonPushInfo; window.sluitPushInfo = sluitPushInfo;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;

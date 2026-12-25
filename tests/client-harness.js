@@ -87,6 +87,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     isProjChartOpen: () => projChartOpen, isPotjesCompact: () => potjesCompact,
     isBufferOpen: () => bufferOpen, isBeleggingenOpen: () => beleggingenOpen,
     isGezinIcoonOpen: () => gezinIcoonOpen,
+    isPushInfoOpen: () => pushInfoOpen,
     getBeheerPot: () => beheerPot, getBeheerDraft: () => beheerDraft,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
