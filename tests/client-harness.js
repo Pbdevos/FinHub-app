@@ -80,6 +80,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     isReleaseMilestone, getReleases: () => state.releases || [], mergeReleases, normReleases, liquideSavingsTotal, nietLiquideKidsTotal, nietLiquideSavingsTotal,
     inzichtBenchmark, gezondheidSignaal, signedEur, collapseIcon, toggleSavingsManage, toggleSavingsInfo,
     isUpdatePaneelDicht: () => updatePaneelDicht, isKerstModus: () => kerstModus, getThema: () => thema,
+    groteVersie, getNotesOpen: () => notesOpen, getReleaseNotes: () => RELEASE_NOTES,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;

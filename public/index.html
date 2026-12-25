@@ -782,6 +782,37 @@ const WELCOME_KEY = "financiele-hub-welcome-done";
 const APP_VERSION = "v1.7.4";
 const BUILD = "b56"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
+// Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
+// samenvatting toevoegen van de grootste veranderingen sinds de vorige grote versie.
+const RELEASE_NOTES = {
+  "v1.7": [
+    "Eigen spaarpotten met doel, inleg, rente en einddatum; volle potjes worden automatisch opgenomen in de projectie.",
+    "Nieuwe thema-kiezer in Instellingen: Licht, Donker, Kerst, Roze, Lente, Ocean en Sunset.",
+    "Kerstmodus met fonkelende sterrenhemel, subtiele sneeuw en sneeuwranden op de panelen.",
+    "Welkom-overlay met setup-wizard en profielkeuze; je identiteit wordt per apparaat onthouden.",
+    "Inzichten in liquide versus niet-liquide vermogen en in vervroegd pensioen.",
+    "De server legt de maand vast en stuurt mijlpalen eenmalig op de vastlegdag.",
+  ],
+};
+const NOTES_KEY = "finhub-notes-seen";
+const groteVersie = v => String(v || "").split(".").slice(0, 2).join(".");
+let notesOpen = false, notesVersie = "";
+function checkReleaseNotes(){
+  const gv = groteVersie(APP_VERSION);
+  if(!RELEASE_NOTES[gv] || welcomeStap > 0) return;
+  try{ if(localStorage.getItem(NOTES_KEY) === gv) return; }catch(e){}
+  notesVersie = gv; notesOpen = true;
+}
+function toonReleaseNotes(){
+  const gv = groteVersie(APP_VERSION);
+  if(!RELEASE_NOTES[gv]) return;
+  notesVersie = gv; notesOpen = true; render();
+}
+function sluitReleaseNotes(){
+  notesOpen = false;
+  try{ localStorage.setItem(NOTES_KEY, notesVersie || groteVersie(APP_VERSION)); }catch(e){}
+  render();
+}
 function normRelease(r){
   if(!r || typeof r !== "object" || !isReleaseMilestone(r.versie)) return null;
   return { versie:String(r.versie), tijd:Number(r.tijd) || 0, tekst:String(r.tekst || `🚀 Financiële Hub ${r.versie} uitgebracht`) };
@@ -1888,6 +1919,22 @@ async function verwijderSavingsItem(type, id){
 function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 
+function renderReleaseNotes(){
+  const gv = notesVersie || groteVersie(APP_VERSION);
+  const notes = RELEASE_NOTES[gv];
+  if(!notes) return "";
+  return `<div class="welcome-overlay" onclick="if(event.target===this)sluitReleaseNotes()">
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Wat is er nieuw in ${esc(gv)}">
+      <h2 class="welcome-title">Wat is er nieuw in ${esc(gv)}?</h2>
+      <p class="muted welcome-sub">De grootste veranderingen sinds de vorige grote versie.</p>
+      <ul style="margin:.5rem 0 0;padding-left:1.1rem;font-size:.85rem;line-height:1.5">
+        ${notes.map(n=>`<li style="margin-top:.45rem">${esc(n)}</li>`).join("")}
+      </ul>
+      <button type="button" class="welcome-btn-primary" onclick="sluitReleaseNotes()">Begrepen</button>
+    </div>
+  </div>`;
+}
+
 function renderWelcomeOverlay(s){
   let inhoud = "";
 
@@ -2853,6 +2900,7 @@ function render(){
 
   document.getElementById("app").innerHTML = `
     ${welcomeStap > 0 ? renderWelcomeOverlay(s) : ""}
+    ${notesOpen ? renderReleaseNotes() : ""}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
         <div style="min-width:0">
@@ -2955,9 +3003,12 @@ function render(){
           </div>` : ""}
         </div>
 
-        <div class="flexrow" style="justify-content:space-between;border-top:1px solid var(--slate-200);padding-top:.7rem">
+        <div class="flexrow" style="justify-content:space-between;align-items:center;border-top:1px solid var(--slate-200);padding-top:.7rem">
           <span class="muted" style="font-size:.75rem">Versie</span>
-          <span class="muted" style="font-size:.75rem">${APP_VERSION} · ${BUILD}</span>
+          <span class="flexrow" style="gap:.5rem">
+            ${RELEASE_NOTES[groteVersie(APP_VERSION)]?`<button type="button" class="btn outline" style="padding:.2rem .55rem;font-size:.72rem" onclick="toonReleaseNotes()">Wat is nieuw?</button>`:""}
+            <span class="muted" style="font-size:.75rem">${APP_VERSION} · ${BUILD}</span>
+          </span>
         </div>
       </div>
     </div>`:""}
@@ -3329,6 +3380,7 @@ applyThema();
 saveLocal(state);
 if(demoMode && !DEMO) demoMode = false;
 toonWelcome();
+checkReleaseNotes();
 render();
 autoPilot();
 if("serviceWorker" in navigator){
@@ -3347,6 +3399,7 @@ window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; wind
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
 window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity; window.toggleKleurPicker = toggleKleurPicker;
 window.welcomeStapVolgende = welcomeStapVolgende; window.welcomeOpslaanEnDoorgaan = welcomeOpslaanEnDoorgaan; window.welcomeKiesIdentiteit = welcomeKiesIdentiteit; window.sluitWelcome = sluitWelcome; window.wisselProfiel = wisselProfiel;
+window.toonReleaseNotes = toonReleaseNotes; window.sluitReleaseNotes = sluitReleaseNotes;
 window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;

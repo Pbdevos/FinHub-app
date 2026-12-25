@@ -112,6 +112,26 @@ assert.strictEqual(rozeContext.elements.get("kerst-sneeuw").children.length, 0, 
 rozeContext.setThema("ocean");
 assert.strictEqual(rozeContext.api.getThema(), "ocean");
 assert.strictEqual(rozeContext.storage.get("finhub-thema"), "ocean");
+// Release-notes per grote versie (terugkerende gebruiker = welcome al afgerond)
+const WELCOME_DONE = { "financiele-hub-welcome-done": "1" };
+assert.strictEqual(context.api.groteVersie("v1.7.4"), "v1.7");
+assert.strictEqual(context.api.groteVersie("v1.8"), "v1.8");
+assert.ok(Array.isArray(context.api.getReleaseNotes()["v1.7"]) && context.api.getReleaseNotes()["v1.7"].length > 0);
+const notesContext = makeContext(config, WELCOME_DONE);
+assert.strictEqual(notesContext.api.getNotesOpen(), true, "notes openen automatisch bij een niet-gezien grote versie");
+assert.ok(notesContext.elements.get("app").innerHTML.includes("Wat is er nieuw in v1.7?"));
+assert.ok(notesContext.elements.get("app").innerHTML.includes("welcome-overlay"), "notes gebruiken de blur-overlay");
+notesContext.sluitReleaseNotes();
+assert.strictEqual(notesContext.api.getNotesOpen(), false);
+assert.strictEqual(notesContext.storage.get("finhub-notes-seen"), "v1.7");
+assert.ok(!notesContext.elements.get("app").innerHTML.includes("Wat is er nieuw in"));
+const notesSeenContext = makeContext(config, { ...WELCOME_DONE, "finhub-notes-seen": "v1.7" });
+assert.strictEqual(notesSeenContext.api.getNotesOpen(), false, "eerder geziene notes blijven dicht");
+notesSeenContext.toonReleaseNotes();
+assert.strictEqual(notesSeenContext.api.getNotesOpen(), true, "notes zijn handmatig te heropenen");
+notesSeenContext.sluitReleaseNotes();
+const notesWelcomeContext = makeContext(config);
+assert.strictEqual(notesWelcomeContext.api.getNotesOpen(), false, "bij een nieuwe installatie gaat de welcome vóór de notes");
 const overviewHtml = context.elements.get("app").innerHTML;
 assert.ok(overviewHtml.length > 1000, "render genereert HTML");
 assert.ok(overviewHtml.includes("Inzichten"));
