@@ -35,6 +35,11 @@
   .dot{display:inline-block;width:.75rem;height:.75rem;border-radius:9999px;flex:none}
   .big{font-size:1.6rem;font-weight:700}
   .header{display:flex;flex-direction:column;gap:.5rem}
+  @media(max-width:767px){
+    .header{gap:.35rem}
+    .header h1{font-size:1.4rem}
+    .header .header-totaal{font-size:1.3rem}
+  }
   h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0}
   .muted{color:var(--slate-500);font-size:.85rem;margin:0}
   .tabs-row{display:flex;align-items:stretch;gap:.45rem}
@@ -701,6 +706,16 @@ const tint = (hex, alpha) => {
   return `rgba(${value >> 16},${(value >> 8) & 255},${value & 255},${alpha})`;
 };
 const collapseIcon = open => `<span class="collapse-icon" aria-hidden="true">${open?"▼":"◀"}</span>`;
+// Kop van een inklapbare sectie: titel blijft altijd zichtbaar, bij inklappen ook het kerncijfer.
+const sectieKop = (titel, kern, open, toggleFn, ariaLabel, extra="") => `
+  <div class="flexrow" style="justify-content:space-between;gap:.5rem;align-items:center">
+    <h3>${titel}</h3>
+    <div class="flexrow" style="gap:.4rem;flex:none;align-items:center">
+      ${!open && kern ? `<span class="muted" style="font-size:.75rem;font-weight:600">${kern}</span>` : ""}
+      ${extra}
+      <button class="sluit" onclick="${toggleFn}" aria-label="${ariaLabel} ${open?"invouwen":"uitvouwen"}" aria-expanded="${open}">${collapseIcon(open)}</button>
+    </div>
+  </div>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
 const REAL_FAM = {
   man: PEOPLE[0]?.naam || "Persoon A",
@@ -1578,6 +1593,8 @@ const THEMA_DONKER = ["donker","kerst","ocean"];
 let thema = "licht", dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
+let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, potjesCompact = false;
+let openPotjes = {};
 let pensioenEdit = false;
 let savingsEdit = {};
 let savingsManage = {};
@@ -2302,7 +2319,7 @@ function render(){
     }
     return lines;
   };
-  const savingsCard = item => {
+  const savingsCard = (item, compact=false) => {
     const key = savingsStateKey(item.type, item.id);
     const manage = !!savingsManage[key];
     const edit = manage && !!savingsEdit[key];
@@ -2322,6 +2339,7 @@ function render(){
         <div class="savings-card-header">
           <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span><span>${esc(item.naam)}</span></b>
           <span class="savings-actions">
+            ${compact?`<button class="ibtn" onclick="togglePotRow('${item.type}','${item.id}')" aria-label="${esc(item.naam)} inklappen" aria-expanded="true">${collapseIcon(true)}</button>`:""}
             <button class="ibtn ${info?"on":""}" onclick="toggleSavingsInfo('${item.type}','${item.id}')" aria-label="Informatie over ${esc(item.naam)}" aria-expanded="${info}" aria-controls="pot-info-${item.type}-${item.id}">i</button>
             <button class="btn outline savings-manage-button" onclick="toggleSavingsManage('${item.type}','${item.id}')" aria-expanded="${manage}" aria-controls="pot-beheer-${item.type}-${item.id}"><span>Beheer</span><span class="collapse-icon" aria-hidden="true">${manage?"▲":"▼"}</span></button>
           </span>
@@ -2378,6 +2396,22 @@ function render(){
           </div>`:""}
       </div>`;
   };
+  // Compacte rij voor mobiel: naam, bedrag, percentage en mini-voortgangsbalk in één regel.
+  // Tikken klapt de volledige kaart open (met beheer en info).
+  const savingsRow = item => {
+    const pct = item.doel>0 ? Math.round(item.huidig/item.doel*100) : null;
+    return `
+      <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;margin-top:.45rem;overflow:hidden">
+        <button type="button" onclick="togglePotRow('${item.type}','${item.id}')" aria-expanded="false" aria-label="${esc(item.naam)} uitvouwen" style="display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;min-height:2.75rem;background:transparent;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit">
+          <span class="dot" style="background:${item.kleur};flex:none"></span>
+          <span style="flex:1;min-width:0;font-weight:600;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.naam)}</span>
+          <span style="font-weight:700;font-size:.9rem;color:${item.kleur};flex:none">${eur(item.huidig)}</span>
+          ${pct!==null?`<span class="badge ${item.doelGehaald?"ok":""}" style="flex:none">${item.doelGehaald?"✓":pct+"%"}</span>`:""}
+          ${collapseIcon(false)}
+        </button>
+        <div style="height:3px;background:var(--slate-200)"><div style="height:100%;width:${item.doel>0?Math.min(100,Math.max(0,item.huidig/item.doel*100)):0}%;background:${item.kleur}"></div></div>
+      </div>`;
+  };
   const formIsKid = potForm.type === "kid";
   const potFormKaart = potFormOpen ? `
     <div class="card" style="margin-top:.6rem;border-style:dashed">
@@ -2429,10 +2463,17 @@ function render(){
     </div>` : "";
   const customPotsKaart = (!demoMode || savingsItems.length || Boolean(DEMO)) ? `
     <div class="card" style="margin:.5rem 0">
-      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h3>Spaarpotjes</h3><span class="muted" style="font-size:.75rem">${savingsItems.length} ${savingsItems.length===1?"potje":"potjes"}</span>
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem;align-items:center">
+        <h3>Spaarpotjes</h3>
+        <div class="flexrow" style="gap:.4rem;align-items:center">
+          <span class="muted" style="font-size:.75rem">${savingsItems.length} ${savingsItems.length===1?"potje":"potjes"}</span>
+          ${savingsItems.length?`<button class="btn outline" style="padding:.2rem .55rem;font-size:.72rem" onclick="setPotjesCompact(${!potjesCompact})" aria-pressed="${potjesCompact}">${potjesCompact?"Volledig":"Compact"}</button>`:""}
+        </div>
       </div>
-      ${savingsItems.length ? `<div class="grid g2" style="margin-top:.6rem">${savingsItems.map(savingsCard).join("")}</div>` : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
+      ${savingsItems.length ? (potjesCompact
+        ? `<div style="margin-top:.6rem">${savingsItems.map(item=>openPotjes[savingsStateKey(item.type,item.id)] ? savingsCard(item,true) : savingsRow(item)).join("")}</div>`
+        : `<div class="grid g2" style="margin-top:.6rem">${savingsItems.map(item=>savingsCard(item)).join("")}</div>`)
+      : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
       <div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
         <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen}">${potFormOpen?"Sluiten":"+ voeg spaarpotje toe"}</button>
       </div>
@@ -2485,16 +2526,14 @@ function render(){
   const focusItem = (label, niveau, tekst) => `<div class="insight-focus-item insight-focus-${niveau}"><b>${label}:</b><span>${esc(tekst)}</span></div>`;
   const inzichtenPaneel = `
     <div class="card" style="margin:.5rem 0">
-      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h3>Inzichten</h3><span class="badge" title="Groen: vanaf 100% · oranje: 50–99% · rood: onder 50% van doel of mediaan">Gezondheid</span>
-      </div>
-      ${latest ? `
+      ${sectieKop("Inzichten", latest?`${gezondheidsSignalen.filter(x=>x.niveau==="goed").length}/${gezondheidsSignalen.length} op orde`:"", inzichtenOpen, "toggleInzichten()", "Inzichten", `<span class="badge" title="Groen: vanaf 100% · oranje: 50–99% · rood: onder 50% van doel of mediaan">Gezondheid</span>`)}
+      ${inzichtenOpen ? (latest ? `
       <div class="insight-health-list">${gezondheidsSignalen.map(gezondheidRij).join("")}</div>
       <div class="insight-focus">
         ${focusItem("Aandacht", aandachtSignaal ? aandachtSignaal.niveau : "goed", aandachtSignaal ? aandachtSignaal.aandacht : "Geen direct aandachtspunt.")}
         ${focusItem("Sterk", sterkSignaal ? "goed" : "neutraal", sterkSignaal ? sterkSignaal.sterk : "Nog geen signaal boven de richtlijn.")}
       </div>
-      <p class="muted insight-source"><a href="https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table" target="_blank" rel="noopener noreferrer">CBS 2024</a> · ${esc(benchmark.label)}${benchmark.leeftijd ? ` · ${benchmark.leeftijd} jaar (${esc(benchmark.groep)})` : ""} · richtlijn, geen norm.</p>` : `<p class="muted" style="margin-top:.8rem">Leg een maand vast voor jullie gezondheidssignalen.</p>`}
+      <p class="muted insight-source"><a href="https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table" target="_blank" rel="noopener noreferrer">CBS 2024</a> · ${esc(benchmark.label)}${benchmark.leeftijd ? ` · ${benchmark.leeftijd} jaar (${esc(benchmark.groep)})` : ""} · richtlijn, geen norm.</p>` : `<p class="muted" style="margin-top:.8rem">Leg een maand vast voor jullie gezondheidssignalen.</p>`) : ""}
     </div>`;
 
   const overzicht = `
@@ -2548,13 +2587,7 @@ function render(){
     </div>
 
     <div class="card" style="margin:.5rem 0">
-      <div class="flexrow" style="justify-content:space-between">
-        <h3>Hypotheek</h3>
-        <div class="flexrow" style="gap:.4rem">
-          ${hypoOpen && !demoMode ? `<button class="btn ${hypoEdit?"green":"outline"}" style="padding:.35rem .7rem;font-size:.75rem" onclick="setHypoEdit(${!hypoEdit})">${hypoEdit?"Opslaan":"Aanpassen"}</button>`:""}
-          <button class="sluit" onclick="toggleHypo()" aria-label="Hypotheek ${hypoOpen?"invouwen":"uitvouwen"}" aria-expanded="${hypoOpen}">${collapseIcon(hypoOpen)}</button>
-        </div>
-      </div>
+      ${sectieKop("Hypotheek", `Nog ${eur(HYP.resterend)}`, hypoOpen, "toggleHypo()", "Hypotheek", hypoOpen && !demoMode ? `<button class="btn ${hypoEdit?"green":"outline"}" style="padding:.35rem .7rem;font-size:.75rem" onclick="setHypoEdit(${!hypoEdit})">${hypoEdit?"Opslaan":"Aanpassen"}</button>` : "")}
       ${hypoOpen ? `
       ${hypoEdit ? `
       <div class="space" style="margin-top:.6rem">
@@ -2631,15 +2664,14 @@ function render(){
 
   const projectie = `
     <div class="card" style="margin-bottom:.5rem">
-      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.75rem">
-        <h3 style="flex:none">Vermogensprojectie</h3>
-      </div>
+      ${sectieKop("Vermogensprojectie", `Verwacht ${eur(verwacht65)}`, projChartOpen, "toggleProjChart()", "Projectie-grafiek")}
+      ${projChartOpen ? `
       <div class="pillrow" style="margin:.5rem 0">
         ${projToggles.map(t=>`<button class="pill ${series[t.key]?"active":""}" onclick="toggleSeries('${t.key}')">
           <span class="dot" style="width:.6rem;height:.6rem;background:${series[t.key]?t.kleur:"#cbd5e1"};margin-right:.3rem"></span>${esc(t.label)}</button>`).join("")}
       </div>
       ${chart(projFiltered, projSeries.filter(x => series[x.seriesKey]), { height:520, id:"proj" })}
-      <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>
+      <div style="margin-top:.5rem">${periodeSlider(projRange,"setProjRangeIdx")}</div>` : ""}
     </div>
 
     ${vervroegdPensioen}
@@ -2908,9 +2940,8 @@ function render(){
   const historie = `
     ${history.length>1 ? `
     <div class="card" style="margin-bottom:.5rem">
-      <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.75rem">
-        <h3 style="flex:none">Historie</h3>
-      </div>
+      ${sectieKop("Historie", latest?eur(totaalNu):"", histChartOpen, "toggleHistChart()", "Historie-grafiek")}
+      ${histChartOpen ? `
       ${chart(histFiltered, [
         {key:"belegd",name:"Belegd",color:"#FA500F",stack:"1"},
         {key:"kids",name:KIND_NAMEN,color:"#EC4899",stack:"1"},
@@ -2924,7 +2955,7 @@ function render(){
           <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${esc(l[0])}
         </span>`).join("")}
       </div>
-      <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>
+      <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>` : ""}
     </div>` : ""}
     ${detailId ? detailKaart : geschiedenisLijst}
     ${msg?`<div class="msg">${msg}</div>`:""}`;
@@ -2967,10 +2998,12 @@ function render(){
               : `<span class="muted" style="font-size:.85rem">${esc(gezin.icoon)} ${esc(gezin.label)}</span>`}
           </div>
         </div>
-        <div style="text-align:right;margin-top:.3rem">
-          <div class="muted">Totaal vermogen</div>
-          <div class="big">${eur(totaalNu)}</div>
-          ${ytdDelta!==null?`<div style="font-size:.75rem;font-weight:600;color:${ytdDelta>=0?"var(--emerald)":"var(--red)"}">${ytdDelta>=0?"+":""}${eur(ytdDelta)} YTD</div>`:""}
+        <div style="text-align:right">
+          <div class="muted" style="font-size:.72rem">Totaal vermogen</div>
+          <div class="flexrow" style="gap:.45rem;justify-content:flex-end;align-items:baseline;flex-wrap:wrap">
+            <div class="big header-totaal">${eur(totaalNu)}</div>
+            ${ytdDelta!==null?`<div style="font-size:.72rem;font-weight:700;flex:none;color:${ytdDelta>=0?"var(--emerald)":"var(--red)"}">${ytdDelta>=0?"+":""}${eur(ytdDelta)} YTD</div>`:""}
+          </div>
         </div>
       </div>
       <div class="pillrow" style="align-items:center">
@@ -3119,7 +3152,12 @@ function handleUpdatePaneelKeydown(event){
   }
 }
 function meerUpdates(){ updateMeer += 10; render(); }
-function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; render(); }
+function toggleHypo(){ hypoOpen = !hypoOpen; if(!hypoOpen) hypoEdit = false; try{ localStorage.setItem("finhub-ui-hypo", hypoOpen?"1":"0"); }catch(e){} render(); }
+function toggleInzichten(){ inzichtenOpen = !inzichtenOpen; try{ localStorage.setItem("finhub-ui-inzichten", inzichtenOpen?"1":"0"); }catch(e){} render(); }
+function toggleHistChart(){ histChartOpen = !histChartOpen; try{ localStorage.setItem("finhub-ui-histchart", histChartOpen?"1":"0"); }catch(e){} render(); }
+function toggleProjChart(){ projChartOpen = !projChartOpen; try{ localStorage.setItem("finhub-ui-projchart", projChartOpen?"1":"0"); }catch(e){} render(); }
+function setPotjesCompact(v){ potjesCompact = !!v; try{ localStorage.setItem("finhub-ui-potjes", potjesCompact?"compact":"volledig"); }catch(e){} render(); }
+function togglePotRow(type, id){ const k = savingsStateKey(type, id); openPotjes[k] = !openPotjes[k]; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
 function setOpnameOpen(v){ opnameOpen = v; if(!v) opnameEdit = false; render(); }
 function setOpnameEdit(v){ opnameEdit = v; render(); }
@@ -3436,6 +3474,17 @@ try{
 }catch(e){}
 try{ demoMode = localStorage.getItem("finhub-demo")==="1"; }catch(e){}
 try{ updatePaneelDicht = localStorage.getItem("finhub-updates-ingevouwd")==="1"; }catch(e){}
+try{
+  const mobiel = typeof window.matchMedia==="function" && window.matchMedia("(max-width: 767px)").matches;
+  const ui = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const uiInzichten = ui("finhub-ui-inzichten"), uiHypo = ui("finhub-ui-hypo"),
+    uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiPots = ui("finhub-ui-potjes");
+  inzichtenOpen = uiInzichten===null ? !mobiel : uiInzichten==="1";
+  hypoOpen = uiHypo===null ? false : uiHypo==="1";
+  histChartOpen = uiHist===null ? !mobiel : uiHist==="1";
+  projChartOpen = uiProj===null ? !mobiel : uiProj==="1";
+  potjesCompact = uiPots===null ? mobiel : uiPots==="compact";
+}catch(e){}
 applyThema();
 (function releaseCheck(){
   if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
@@ -3473,6 +3522,7 @@ window.verwijderComment = verwijderComment;
 window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; window.zorgVooruit = zorgVooruit; window.render = render; window.potVooruit = potVooruit;
 window.toggleInfo = toggleInfo; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
+window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow;
 </script>
 </body>
 </html>
