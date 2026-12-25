@@ -333,6 +333,47 @@ async function testServer() {
   }
 }
 
+function testActivityFeed() {
+  const createdAt = Date.now() - 60000;
+  const updatedAt = Date.now() - 30000;
+  const activityPot = {...customPot, createdAt, updatedAt:createdAt, liquide:true};
+  const activityKid = {
+    key:"activitykid", naam:"Noor <i>", geboortejaar:2020, volwassen:2038, volwassenMaand:1,
+    inlegKey:"inleg_activitykid", doelKey:"doel_activitykid", csvKey:"activitykid",
+    createdAt, updatedAt, liquide:false,
+  };
+  const context = makeContext({...config, pots:[activityPot], kids:[activityKid]});
+  context.meerUpdates();
+  let html = context.elements.get("app").innerHTML;
+  const potCreated = "Spaarpotje Vakantie &lt;b&gt; aangemaakt";
+  const kidCreated = "Kinderpotje Noor &lt;i&gt; aangemaakt";
+  const kidUpdated = "Kinderpotje Noor &lt;i&gt; aangepast";
+  assert.ok(html.includes(potCreated), "een nieuw spaarpotje verschijnt in de activiteitfeed");
+  assert.ok(html.includes(kidCreated), "een nieuw kinderpotje verschijnt in de activiteitfeed");
+  assert.ok(html.includes(kidUpdated), "de laatste wijziging van een kinderpotje verschijnt in de feed");
+  assert.ok(!html.includes("Spaarpotje Vakantie &lt;b&gt; aangepast"), "aanmaken zonder latere wijziging geeft geen dubbele regel");
+  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 3);
+  const rows = html.split('<div class="upd-rij">');
+  const potRow = rows.find(row => row.includes(potCreated));
+  const kidRow = rows.find(row => row.includes(kidCreated));
+  assert.ok(potRow.includes('title="Liquide: direct opneembaar"'), "een liquide spaarpotje krijgt het druppelicoon");
+  assert.ok(kidRow.includes('title="Niet liquide: vastgezet"'), "een niet-liquide kinderpotje krijgt het sloticoon");
+  assert.ok(kidRow.includes('<rect x="5" y="11" width="14" height="9" rx="2"/>'));
+
+  context.setSavingsOption("custom", activityPot.id, "rente", 2.5);
+  html = context.elements.get("app").innerHTML;
+  const potUpdated = "Spaarpotje Vakantie &lt;b&gt; aangepast";
+  assert.ok(html.includes(potCreated), "de aanmaakregel blijft na een wijziging behouden");
+  assert.ok(html.includes(potUpdated), "een aanpassing van een spaarpotje verschijnt in de feed");
+  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 4, "alleen de laatste wijziging wordt toegevoegd");
+  assert.ok(html.indexOf(potUpdated) < html.indexOf(potCreated), "de nieuwste potactiviteit staat bovenaan");
+
+  const legacy = makeContext({...config, pots:[customPot], kids:[]});
+  assert.ok(!legacy.elements.get("app").innerHTML.includes('class="update-pot-icoon"'), "legacy potjes zonder bruikbare tijdstempels blijven buiten de feed");
+  const source = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+  assert.ok(source.includes(".update-pot-icoon{"), "het poticoon heeft een grijs rondje");
+}
+
 function testHistoryStart() {
   const createdAt = new Date(2025, 5, 15).getTime();
   const historyPot = {...customPot, id:"historypot", key:"pot_historypot", entryKey:"pot_historypot", inlegKey:"inleg_pot_historypot", doelKey:"doel_pot_historypot", csvKey:"pot_historypot", naam:"Historiepot", createdAt, updatedAt:createdAt};
@@ -400,6 +441,7 @@ function testHistoryStart() {
 }
 
 testValidation();
+testActivityFeed();
 testHistoryStart();
 testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
   console.error(error);

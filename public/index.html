@@ -180,6 +180,8 @@
   .ptick{border:0;background:none;color:var(--slate-400);font-size:.62rem;font-weight:600;cursor:pointer;padding:.05rem .1rem;line-height:1}
   .upd-rij{display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px dashed var(--slate-200);font-size:.8rem}
   .upd-rij:last-child{border-bottom:0}
+  .update-pot-icoon{width:1.5rem;height:1.5rem;border-radius:9999px;background:rgba(100,116,139,.12);color:var(--slate-500);display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .update-pot-icoon .slot-icoon{width:.85rem;height:.85rem}
   .history-month{font-weight:600;font-size:.95rem;white-space:nowrap;flex:none;min-width:5.5rem}
   .history-meta{gap:.3rem!important;flex:none;margin-left:auto}
   .history-meta .badge.mini{padding:.1rem .3rem;font-size:.65rem}
@@ -2379,6 +2381,14 @@ function render(){
   // Gecombineerde feed: reguliere updates + mijlpaal-maanden, nieuwste eerst
   const feed = [];
   for(const ev of events) feed.push({ tijd: ev.tijd, soort:"update", ev });
+  for(const [items, label] of [[potsFor(FAM), "Spaarpotje"], [kidsFor(FAM), "Kinderpotje"]]){
+    for(const item of items){
+      const createdAt = Number(item.createdAt) || 0;
+      const updatedAt = Number(item.updatedAt) || 0;
+      if(createdAt > 1e9) feed.push({ tijd:createdAt, soort:"pot", tekst:`${label} ${item.naam} aangemaakt`, liquide:item.liquide === true });
+      if(updatedAt > 1e9 && updatedAt > createdAt) feed.push({ tijd:updatedAt, soort:"pot", tekst:`${label} ${item.naam} aangepast`, liquide:item.liquide === true });
+    }
+  }
   const MIJLPALen_MAX_LEEFTIJD = 31*24*3600*1000;
   for(let i=1;i<sorted.length;i++){
     const ms = mijlPerMaand[i];
@@ -2406,13 +2416,19 @@ function render(){
         <span style="min-width:0"><b>${f.ev.door||"Auto-pilot"}</b> ${f.ev.soort==="opmerking"?"plaatste een opmerking bij":"paste de bedragen aan van"} <b>${f.ev.label}</b></span>
         <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${f.ev.datumStr}</span>
       </div>`;
+    const rijPot = f => `
+      <div class="upd-rij">
+        <span class="update-pot-icoon">${slotIcoon(f.liquide)}</span>
+        <span style="min-width:0;overflow-wrap:anywhere">${esc(f.tekst)}</span>
+        <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${fmtTijd(f.tijd)}</span>
+      </div>`;
     const rijMijlpaal = f => `
       <div class="upd-rij">
         <span style="flex:none">🎉</span>
         <span style="min-width:0">${esc(f.tekst)}</span>
         <span class="muted" style="font-size:.65rem;margin-left:auto;white-space:nowrap">${fmtTijd(f.tijd)}</span>
       </div>`;
-    const rijen = f => f.soort==="update" ? rijUpdate(f) : rijMijlpaal(f);
+    const rijen = f => f.soort==="update" ? rijUpdate(f) : f.soort==="pot" ? rijPot(f) : rijMijlpaal(f);
     updatePaneel = `
     <div class="updatepanel" onclick="toggleUpdatePaneelFromPanel(event)" onkeydown="handleUpdatePaneelKeydown(event)" role="${updatePaneelDicht?"button":"presentation"}" tabindex="${updatePaneelDicht?0:-1}" style="${updatePaneelDicht?"cursor:pointer":""}">
       <div class="flexrow" style="justify-content:space-between">
