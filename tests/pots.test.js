@@ -5,6 +5,7 @@ const http = require("http");
 const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
 const {FIXED_POT_COLORS, validateNewPot, validateNewKid} = require("../pots.js");
+const {entryTotal: serverEntryTotal} = require("../mijlpalen.js");
 
 const root = path.resolve(__dirname, "..");
 const id = "testpot1";
@@ -46,6 +47,9 @@ function testValidation() {
   assert.strictEqual(pot.eindMaand, 2);
   assert.strictEqual(pot.rente, 1.5);
   assert.strictEqual(pot.liquide, true, "spaarpot is standaard liquide");
+  assert.strictEqual(pot.historieVoorAanmaak, false, "nieuwe potten starten standaard in de aanmaakmaand");
+  const potMetHistorie = validateNewPot({id:"historyopt", naam:"Historie", doel:100, inleg:10, historieVoorAanmaak:true}, []);
+  assert.strictEqual(potMetHistorie.historieVoorAanmaak, true, "oudere historie kan expliciet worden toegevoegd");
   const kid = validateNewKid({id:"kidoptie1", naam:"Kind", doel:1000, inleg:10, doelActief:true, einddatumActief:true, eindJaar:2040, eindMaand:3, rente:2}, []);
   assert.strictEqual(kid.eindJaar, 2040);
   assert.strictEqual(kid.eindMaand, 3);
@@ -73,9 +77,14 @@ async function testClient() {
   assert.strictEqual(nietLiquideContext.api.liquideSavingsTotal(entries[1]), 0, "niet-liquide pot telt niet mee");
   assert.strictEqual(nietLiquideContext.api.nietLiquideSavingsTotal(entries[1]), 100, "niet-liquide pot telt wel bij niet-liquide tegoeden");
   assert.strictEqual(nietLiquideContext.api.customPotTotal(entries[1]), 100, "customPotTotal telt nog steeds alle potten");
-  const totalCards = [...nietLiquideContext.elements.get("app").innerHTML.matchAll(/<div class="muted">Totaal vermogen<\/div><div class="big"[^>]*>([^<]+)/g)];
+  const totalCards = [...nietLiquideContext.elements.get("app").innerHTML.matchAll(/<div class="muted">Totaal vermogen inclusief overwaarde<\/div><div class="big"[^>]*>([^<]+)/g)];
   const expectedTotal = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(3100);
   assert.strictEqual(totalCards[totalCards.length-1][1], expectedTotal, "niet-liquide pot blijft ook in totaal vermogen meetellen");
+  const excludingCard = nietLiquideContext.elements.get("app").innerHTML.match(/<div class="muted">Totaal vermogen exclusief overwaarde<\/div><div class="big">([^<]+)/);
+  const expectedExcluding = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(1600);
+  assert.strictEqual(excludingCard[1], expectedExcluding, "het blok exclusief overwaarde bevat alleen financiële tegoeden");
+  const expectedOverwaarde = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(1500);
+  assert.ok(nietLiquideContext.elements.get("app").innerHTML.includes(`Overwaarde: ${expectedOverwaarde}`), "de overwaarde staat ook als bedrag in het inclusieve blok");
   const vastePot = {...customPot, id:"testpot2", key:"pot_testpot2", entryKey:"pot_testpot2", inlegKey:"inleg_pot_testpot2", doelKey:"doel_pot_testpot2", csvKey:"pot_testpot2", naam:"Vaste pot", liquide:false};
   const mixedEntries = entries.map(entry => ({...entry, pot_testpot2:200}));
   const mixedContext = makeContext({...config, pots:[customPot, vastePot], entries:mixedEntries});
@@ -83,7 +92,7 @@ async function testClient() {
   assert.strictEqual(mixedContext.api.liquideSavingsTotal(mixedEntry), 100, "alleen het liquide potje telt in liquide spaargeld");
   assert.strictEqual(mixedContext.api.nietLiquideSavingsTotal(mixedEntry), 200, "alleen het niet-liquide potje telt in niet-liquide spaargeld");
   const mixedHtml = mixedContext.elements.get("app").innerHTML;
-  const liquidCard = mixedHtml.match(/<div class="muted">Liquide<\/div><div class="big">([^<]+)/);
+  const liquidCard = mixedHtml.match(/<div class="muted">Liquide<\/div>[\s\S]*?<div class="big">([^<]+)/);
   const expectedLiquid = new Intl.NumberFormat("nl-NL", {style:"currency", currency:"EUR", maximumFractionDigits:0}).format(700);
   assert.strictEqual(liquidCard[1], expectedLiquid, "het getoonde liquide bedrag bevat het liquide potje en niet het vaste potje");
   assert.ok(mixedHtml.includes("noodbuffer + spaargeld + 1 spaarpotje"));
@@ -230,11 +239,12 @@ async function testClient() {
 
   const online = makeContext(offlineConfig);
   online.navigator.onLine = true;
-  let creationCalls = 0;
+  let creationCalls = 0, creationBody = null;
   online.fetch = async (route, options = {}) => {
     if (route !== "/api/pots") return {ok:false, json:async () => ({})};
     creationCalls++;
     const body = JSON.parse(options.body);
+    creationBody = body;
     const pot = online.api.normPot({...body, createdAt:Date.now(), updatedAt:Date.now()});
     return {ok:true, json:async () => ({state:{
       entries:[], settings:{[pot.doelKey]:body.doel, [pot.inlegKey]:body.inleg}, settingsUpdatedAt:pot.updatedAt,
@@ -247,6 +257,8 @@ async function testClient() {
   online.setPotFormVeld("inleg", "30");
   await online.voegPotToe();
   assert.strictEqual(creationCalls, 1);
+  assert.ok(creationBody.createdAt > 0 && creationBody.updatedAt > 0, "online aanmaken stuurt de aanmaaktimestamps mee");
+  assert.strictEqual(creationBody.historieVoorAanmaak, false);
   assert.strictEqual(online.api.getState().pots.length, 1);
   assert.strictEqual(online.api.getState().pots[0].naam, "Online pot");
   assert.strictEqual(online.api.getState().settings[online.api.getState().pots[0].inlegKey], 30);
@@ -287,6 +299,8 @@ async function testServer() {
     const first = JSON.parse(response.body);
     assert.strictEqual(first.pot.id, "serverpot1");
     assert.strictEqual(first.pot.entryKey, "pot_serverpot1");
+    assert.ok(first.pot.createdAt > 0 && first.pot.updatedAt > 0, "de server zet timestamps bij nieuwe potten");
+    assert.strictEqual(first.pot.historieVoorAanmaak, false);
     assert.strictEqual(first.state.settings[first.pot.doelKey], 1200);
     assert.strictEqual(first.state.settings[first.pot.inlegKey], 100);
     assert.ok(!FIXED_POT_COLORS.includes(first.pot.kleur));
@@ -319,7 +333,74 @@ async function testServer() {
   }
 }
 
+function testHistoryStart() {
+  const createdAt = new Date(2025, 5, 15).getTime();
+  const historyPot = {...customPot, id:"historypot", key:"pot_historypot", entryKey:"pot_historypot", inlegKey:"inleg_pot_historypot", doelKey:"doel_pot_historypot", csvKey:"pot_historypot", naam:"Historiepot", createdAt, updatedAt:createdAt};
+  const historyEntries = [
+    {id:"before", jaar:2025, maand:5, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [historyPot.key]:50, updatedAt:1},
+    {id:"start", jaar:2025, maand:6, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [historyPot.key]:75, updatedAt:2},
+    {id:"after", jaar:2025, maand:7, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [historyPot.key]:100, updatedAt:3},
+  ];
+  const historyConfig = {...config, pots:[historyPot], entries:historyEntries, settings:{...settings, [historyPot.doelKey]:150, [historyPot.inlegKey]:100}};
+  const context = makeContext(historyConfig);
+  const entriesNow = context.api.getState().entries;
+  const normalizedPot = context.api.getPots()[0];
+  assert.strictEqual(context.api.savingsHistorieActief(normalizedPot, entriesNow[0]), false, "voor de aanmaakmaand is de pot niet actief");
+  assert.strictEqual(context.api.savingsHistorieActief(normalizedPot, entriesNow[1]), true, "de aanmaakmaand zelf telt wel");
+  assert.strictEqual(context.api.customPotTotal(entriesNow[0]), 0);
+  assert.strictEqual(context.api.customPotTotal(entriesNow[1]), 75);
+  assert.strictEqual(context.api.entryTotal(entriesNow[0]), 1050, "oude potwaarde telt niet in het maandtotaal");
+  assert.strictEqual(context.api.entryTotal(entriesNow[1]), 1125);
+  assert.strictEqual(entriesNow[0][historyPot.key], 50, "de ruwe historische waarde blijft bewaard");
+  const popupDeel = html => html.split('<div class="header"')[0];
+  context.openDetail("before");
+  assert.ok(!popupDeel(context.elements.get("app").innerHTML).includes("Historiepot"), "de oude maanddetail verbergt de pot");
+  context.openDetail("start");
+  assert.ok(popupDeel(context.elements.get("app").innerHTML).includes("Historiepot"), "vanaf de aanmaakmaand staat de pot in de detailpopup");
+  context.closeDetail();
+  const withHistory = makeContext({...historyConfig, pots:[{...historyPot, historieVoorAanmaak:true}]});
+  assert.strictEqual(withHistory.api.customPotTotal(withHistory.api.getState().entries[0]), 50, "de toggle voegt oudere historie weer toe");
+  assert.strictEqual(withHistory.api.entryTotal(withHistory.api.getState().entries[0]), 1100);
+  withHistory.openDetail("before");
+  assert.ok(popupDeel(withHistory.elements.get("app").innerHTML).includes("Historiepot"), "de toggle toont de pot ook in de oude detailpopup");
+  withHistory.closeDetail();
+  const legacy = makeContext({...historyConfig, pots:[{...historyPot, createdAt:0}]});
+  assert.strictEqual(legacy.api.customPotTotal(legacy.api.getState().entries[0]), 50, "legacy zonder aanmaakdatum behoudt historie");
+  const family = {people:config.people, kids:[], pots:[historyPot]};
+  assert.strictEqual(serverEntryTotal(historyEntries[0], family), 1050, "de server spiegelt de aanmaakmaand");
+  assert.strictEqual(serverEntryTotal(historyEntries[0], {...family, pots:[{...historyPot, historieVoorAanmaak:true}]}), 1100, "de server respecteert de historie-toggle");
+
+  const beheer = makeContext(historyConfig);
+  beheer.toonBeheer("custom", historyPot.id);
+  const beheerHtml = beheer.elements.get("app").innerHTML;
+  assert.ok(beheerHtml.includes("Eerdere historie toevoegen"), "beheer bevat de historie-optie");
+  assert.ok(beheerHtml.includes("setBeheerVeld('historieVoorAanmaak',true)"), "de optie staat standaard uit");
+  beheer.setBeheerVeld("historieVoorAanmaak", true);
+  beheer.sluitBeheer();
+  assert.strictEqual(beheer.api.getPots()[0].historieVoorAanmaak, false, "annuleren wijzigt de historie-optie niet");
+  beheer.toonBeheer("custom", historyPot.id);
+  beheer.setBeheerVeld("historieVoorAanmaak", true);
+  beheer.pasBeheerToe();
+  assert.strictEqual(beheer.api.getPots()[0].historieVoorAanmaak, true, "toepassen slaat de historie-optie op");
+  assert.strictEqual(beheer.api.customPotTotal(beheer.api.getState().entries[0]), 50, "na toepassen telt de oude maand weer mee");
+
+  const form = makeContext(config);
+  form.togglePotForm("custom");
+  assert.ok(form.elements.get("app").innerHTML.includes('aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="false"'), "aanmaken bevat de optie standaard uit");
+  form.setPotFormOptie("historieVoorAanmaak", true);
+  assert.ok(form.elements.get("app").innerHTML.includes('aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="true"'), "de aanmaakoptie is bedienbaar");
+
+  const historyKid = {key:"historykid", naam:"Historie kind", geboortejaar:2020, volwassen:2038, volwassenMaand:1, inlegKey:"inleg_historykid", doelKey:"doel_historykid", csvKey:"historykid", createdAt, updatedAt:createdAt};
+  const kidEntries = historyEntries.map(entry => ({...entry, [historyKid.key]:40}));
+  const kidContext = makeContext({...historyConfig, kids:[historyKid], pots:[], entries:kidEntries});
+  assert.strictEqual(kidContext.api.kidsTotal(kidContext.api.getState().entries[0]), 0, "ook kinderpotjes starten in de aanmaakmaand");
+  assert.strictEqual(kidContext.api.kidsTotal(kidContext.api.getState().entries[1]), 40);
+  const kidWithHistory = makeContext({...historyConfig, kids:[{...historyKid, historieVoorAanmaak:true}], pots:[], entries:kidEntries});
+  assert.strictEqual(kidWithHistory.api.kidsTotal(kidWithHistory.api.getState().entries[0]), 40, "de historie-optie geldt ook voor kinderpotjes");
+}
+
 testValidation();
+testHistoryStart();
 testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
   console.error(error);
   process.exitCode = 1;

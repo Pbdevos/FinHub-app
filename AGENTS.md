@@ -56,6 +56,8 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`, `finhub-ui-buffer`,
   `finhub-ui-beleggingen`.
 - Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
+- Op mobiel staan Liquide en Niet liquide met hun SVG-iconen in twee kolommen; daaronder staan
+  totaal vermogen exclusief en inclusief overwaarde, met het overwaardebedrag vermeld.
 - Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
 
@@ -91,6 +93,17 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
   zowel in compacte als volledige modus).
+
+## Historie en maanddetails
+- Algemene en kinderpotjes hebben `createdAt` en `historieVoorAanmaak`. Standaard tellen ze in
+  maandtotalen, grafieken, mijlpalen en details pas vanaf de aanmaakmaand; ruwe oudere waarden
+  blijven bewaard. Legacy-potten zonder bruikbare aanmaakdatum blijven volledig zichtbaar.
+- Aanmaken en beheer hebben de toggle **Eerdere historie toevoegen**. Aan betekent dat bestaande
+  maanden vóór de aanmaak weer meetellen; Annuleren wijzigt niets. De regel is gespiegeld in
+  `pots.js` en `mijlpalen.js`; online aanmaken stuurt `createdAt`/`updatedAt` mee.
+- Historie- en komende-maanddetails openen in dezelfde scrollbare blur-popup (`detail-popup`),
+  met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties. Sluiten of een tabwissel
+  sluit de popup.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit

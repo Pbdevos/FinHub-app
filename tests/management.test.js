@@ -226,6 +226,7 @@ async function testClientManagement() {
   assert.strictEqual(added.inleg, 50);
   assert.strictEqual(added.eindJaar, 2040);
   assert.strictEqual(added.eindMaand, 6);
+  assert.strictEqual(added.historieVoorAanmaak, false, "nieuwe potten starten zonder eerdere historie");
   assert.strictEqual(added.volwassen, undefined);
   assert.strictEqual(addContext.api.getState().settings[added.doelKey], 2000);
   assert.strictEqual(addContext.api.getState().settings[added.inlegKey], 50);
@@ -255,6 +256,8 @@ async function testClientManagement() {
   demoContext.togglePotForm("custom");
   assert.ok(demoContext.elements.get("app").innerHTML.includes('id="nieuw-pot-naam"'));
   assert.ok(demoContext.elements.get("app").innerHTML.includes('id="nieuw-pot-type"'));
+  assert.ok(demoContext.elements.get("app").innerHTML.includes("Eerdere historie toevoegen"), "aanmaken biedt de historie-optie");
+  demoContext.setPotFormOptie("historieVoorAanmaak", true);
   demoContext.setPotFormVeld("naam", "Demo <b>vakantie</b>");
   demoContext.setPotFormVeld("doel", "1200");
   demoContext.setPotFormVeld("inleg", "75");
@@ -271,6 +274,7 @@ async function testClientManagement() {
   assert.strictEqual(demoPot.kleur, "#123ABC");
   assert.strictEqual(demoPot.eindJaar, 2031);
   assert.strictEqual(demoPot.eindMaand, 8);
+  assert.strictEqual(demoPot.historieVoorAanmaak, true, "de gekozen historie-optie wordt bij aanmaken bewaard");
   assert.strictEqual(currentDemo.settings[demoPot.doelKey], 1200);
   assert.strictEqual(currentDemo.settings[demoPot.inlegKey], 75);
   assert.ok(demoContext.elements.get("app").innerHTML.includes("Demo &lt;b&gt;vakantie&lt;/b&gt;"));

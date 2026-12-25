@@ -14,13 +14,22 @@ const monthIndex = (jaar, maand) => Number(jaar) * 12 + Number(maand) - 1;
 const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
 
 const bufferTotal = (entry, family) => sumKeys(entry, (family.people || []).map(person => person.entryKey));
-const kidsTotal = (entry, family) => sumKeys(entry, (family.kids || []).map(kid => kid.key));
-const customPotTotal = (entry, family) => sumKeys(entry, (family.pots || []).map(pot => pot.entryKey));
+const kidsTotal = (entry, family) => sumKeys(entry, savingsKeysForEntry(family.kids || [], entry));
+const customPotTotal = (entry, family) => sumKeys(entry, savingsKeysForEntry(family.pots || [], entry));
 const entryTotal = (entry, family) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
 
 const savingsDoel = (settings, item) => item.type === "kid" ? kidDoel(settings, item) : potDoel(settings, item);
 const savingsInleg = (settings, item) => item.type === "kid" ? kidInleg(settings, item) : potInleg(settings, item);
 const savingsRente = (settings, item) => item.type === "kid" ? kidRente(settings, item) : potRente(settings, item);
+const savingsHistorieActief = (item, entry) => {
+  if(!entry || !item || item.historieVoorAanmaak === true || !Number(item.createdAt)) return true;
+  const created = new Date(Number(item.createdAt));
+  if(Number.isNaN(created.getTime())) return true;
+  const entryMonth = monthIndex(entry.jaar, entry.maand);
+  return !Number.isFinite(entryMonth) || entryMonth >= created.getFullYear()*12 + created.getMonth();
+};
+const savingsValue = (item, entry) => item && savingsHistorieActief(item, entry) ? num(entry, item.entryKey || item.key) : 0;
+const savingsKeysForEntry = (items, entry) => items.filter(item => savingsHistorieActief(item, entry)).map(item => item.entryKey || item.key);
 
 function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = true){
   const current = Math.max(0, Number(balance) || 0);
@@ -65,10 +74,10 @@ function expectedNext(vorige, settings, jaar, maand, family){
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
   (family.kids || []).forEach((kid) => {
-    result[kid.key] = nextSavingsAmount(num(vorige, kid.key), kid, settings, monthIndex(jaar, maand), false);
+    result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, monthIndex(jaar, maand), false);
   });
   (family.pots || []).forEach((pot) => {
-    result[pot.entryKey] = nextSavingsAmount(num(vorige, pot.entryKey), pot, settings, monthIndex(jaar, maand), false);
+    result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, monthIndex(jaar, maand), false);
   });
   return result;
 }
@@ -107,13 +116,13 @@ function mijlpalenVoorMaand(sorted, family, settings, presentation){
   const e = sorted[i], p = sorted[i-1];
   const crossing = (was,nw,t)=> was < t && nw >= t;
   for(const kid of family.kids || []){
-    const was = mPct(p[kid.key], kidDoel(settings, kid)), nw = mPct(e[kid.key], kidDoel(settings, kid));
+    const was = mPct(savingsValue(kid, p), kidDoel(settings, kid)), nw = mPct(savingsValue(kid, e), kidDoel(settings, kid));
     for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Potje van ${kid.naam} voor ${l} gevuld.`);
     if(crossing(was,nw,1)) out.push(`Potje van ${kid.naam} is vol — doel gehaald!`);
   }
   for(const pot of family.pots || []){
     const doel = potDoel(settings, pot);
-    const was = mPct(num(p, pot.entryKey), doel), nw = mPct(num(e, pot.entryKey), doel);
+    const was = mPct(savingsValue(pot, p), doel), nw = mPct(savingsValue(pot, e), doel);
     for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Spaarpot ${pot.naam} voor ${l} gevuld.`);
     if(crossing(was,nw,1)) out.push(`Spaarpot ${pot.naam} is vol — doel gehaald!`);
   }
@@ -161,5 +170,5 @@ function hypoMijlpaal(settings){
 }
 
 module.exports = {MAANDEN, num, monthIndex, eur, bufferTotal, kidsTotal, customPotTotal, entryTotal,
-  nextSavingsAmount, expectedNext, hypoLooptijdMaanden, hypoRestAutomatisch,
+  savingsHistorieActief, savingsValue, nextSavingsAmount, expectedNext, hypoLooptijdMaanden, hypoRestAutomatisch,
   mijlpalenVoorMaand, hypoMijlpaal, HYPO_TEKSTEN};

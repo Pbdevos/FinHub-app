@@ -70,6 +70,7 @@ function normalizePot(input, options = {}) {
     naam, kleur:isHexColor(input.kleur) ? input.kleur : freeColor(options.existing || []),
     doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     liquide:boolValue(input.liquide, true),
+    historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     createdAt:Number(input.createdAt) || timestamp,
     updatedAt:timestamp,
   };
@@ -85,7 +86,8 @@ function validateNewPot(input, existing = []) {
   const ends = endFields(input);
   if (ends.einddatumActief && (!ends.eindJaar || !ends.eindMaand)) throw new Error("Kies een geldige eindmaand en eindjaar.");
   if (input?.automatisch === true || !input?.kleur) input = {...input, kleur:freeColor(existing)};
-  const pot = normalizePot({...input, doel, inleg, rente, doelActief, ...ends}, {generateId:true, existing});
+  const timestamp = Date.now();
+  const pot = normalizePot({...input, doel, inleg, rente, doelActief, ...ends, createdAt:input.createdAt || timestamp, updatedAt:input.updatedAt || timestamp}, {generateId:true, existing});
   if (!pot) throw new Error("Vul een geldige naam van maximaal 60 tekens en geldige potinstellingen in.");
   return pot;
 }
@@ -180,6 +182,7 @@ function normalizeKid(input, options = {}) {
     inlegKey:safeKey(input.inlegKey, `inleg_${key}`), doelKey:safeKey(input.doelKey, `doel_${key}`), csvKey:safeKey(input.csvKey, key),
     doel, inleg, rente, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     liquide:boolValue(input.liquide, false),
+    historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
   };
 }
@@ -198,7 +201,8 @@ function validateNewKid(input, existing = []) {
   const ends = endFields(input);
   if (ends.einddatumActief && (!ends.eindJaar || !ends.eindMaand)) throw new Error("Kies een geldige eindmaand en eindjaar.");
   if (input?.automatisch === true || !input?.kleur) input = {...input, kleur:freeColor(existing)};
-  const kid = normalizeKid({...input, doel, inleg, rente:input?.rente === undefined ? undefined : rente, doelActief, ...ends}, {generateId:true, existing});
+  const timestamp = Date.now();
+  const kid = normalizeKid({...input, doel, inleg, rente:input?.rente === undefined ? undefined : rente, doelActief, ...ends, createdAt:input.createdAt || timestamp, updatedAt:input.updatedAt || timestamp}, {generateId:true, existing});
   if (!kid) throw new Error("Vul een geldige naam van maximaal 60 tekens en geldige potinstellingen in.");
   return kid;
 }
