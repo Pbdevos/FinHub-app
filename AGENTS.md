@@ -39,9 +39,12 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
 ## Gezinsnaam en icoon
 De familienaam en het icoon in de header staan in de gesynchroniseerde settings
 (`familyLabel`/`familyIcon`), met `CONFIG.familyLabel` uit de runtime-config als fallback.
-Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De header toont
+Bewerkbaar via Instellingen → Gezin; synchroniseert naar alle gebruikers. De settings tonen
+het gekozen icoon naast de familienaam; klikken opent een blur-popup met 40 keuzes uit
+`GEZIN_ICONEN`. Kiezen slaat `familyIcon` op en sluit de popup. De header toont
 "Financiële Hub" als grote titel met daaronder klein de familienaam met icoon (bewust zo
-gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`.
+gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`. De velden Naam en
+Geboortedatum in Mijn gegevens hebben zichtbare kleine titels.
 
 ## Mobiel compact (afspraak met de eigenaar)
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
@@ -50,7 +53,8 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Inzichten, Hypotheek, Historie- en Projectie-grafiek zijn inklapbaar** via `sectieKop()`;
   de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
 - Voorkeuren worden bewaard in localStorage: `finhub-ui-inzichten`, `finhub-ui-hypo`,
-  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`, `finhub-ui-buffer`.
+  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`, `finhub-ui-buffer`,
+  `finhub-ui-beleggingen`.
 - Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
 - Header is compact: YTD inline naast het totaal, kleinere fonts op mobiel. De fontverhouding
   appnaam groot / familienaam klein blijft zoals gekozen (zie boven).
@@ -75,6 +79,9 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
   individuele persoonsrijen. De informatieknop en -notitie zijn bewust weg. Mobiel start
   ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
+- **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
+  `finhub-ui-beleggingen`; BUX/ING zijn alleen zichtbaar wanneer uitgeklapt. Geen
+  "pensioenpot"-badge: de informatieknop legt die functie uit in de infonote.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
   maandelijkse aanvulling uit de bufferinleg.
