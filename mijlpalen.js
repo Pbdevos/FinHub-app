@@ -5,7 +5,7 @@
  * De planner (planner.js) gebruikt ze om zelf de maand vast te leggen en om
  * de maandelijkse push met mijlpalen samen te stellen.
  */
-const {savingsEndIndex, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente} = require("./pots.js");
+const {savingsEndIndex, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, normHistorieMaanden} = require("./pots.js");
 
 const MAANDEN = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 const num = (object, key) => Number(object?.[key]) || 0;
@@ -22,11 +22,17 @@ const savingsDoel = (settings, item) => item.type === "kid" ? kidDoel(settings, 
 const savingsInleg = (settings, item) => item.type === "kid" ? kidInleg(settings, item) : potInleg(settings, item);
 const savingsRente = (settings, item) => item.type === "kid" ? kidRente(settings, item) : potRente(settings, item);
 const savingsHistorieActief = (item, entry) => {
-  if(!entry || !item || item.historieVoorAanmaak === true || !Number(item.createdAt)) return true;
+  if(!entry || !item || !Number(item.createdAt)) return true;
   const created = new Date(Number(item.createdAt));
   if(Number.isNaN(created.getTime())) return true;
   const entryMonth = monthIndex(entry.jaar, entry.maand);
-  return !Number.isFinite(entryMonth) || entryMonth >= created.getFullYear()*12 + created.getMonth();
+  if(!Number.isFinite(entryMonth)) return true;
+  const createdMonth = created.getFullYear()*12 + created.getMonth();
+  if(item.historieVoorAanmaak === true){
+    const months = normHistorieMaanden(item.historieMaanden);
+    return !months || entryMonth >= createdMonth - months;
+  }
+  return entryMonth >= createdMonth;
 };
 const savingsValue = (item, entry) => item && savingsHistorieActief(item, entry) ? num(entry, item.entryKey || item.key) : 0;
 const savingsKeysForEntry = (items, entry) => items.filter(item => savingsHistorieActief(item, entry)).map(item => item.entryKey || item.key);

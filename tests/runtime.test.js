@@ -120,6 +120,8 @@ const legacyKerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(legacyKerstContext.api.getThema(), "kerst", "oude kerst-sleutel migreert naar thema");
 const legacyDarkContext = makeContext(config, { "finhub-dark": "1" });
 assert.strictEqual(legacyDarkContext.api.getThema(), "donker", "oude dark-sleutel migreert naar thema");
+assert.ok(pageSource.includes(".dark .row{background:#0f172a !important}"), "andere bedragenrijen behouden hun dark-mode achtergrond");
+assert.ok(pageSource.includes(".dark #noodbuffer-details .row,.dark #beleggingen-details .row{background:#243349 !important}"), "alleen de uitklapbare bedragen bij Noodbuffer en Beleggingen worden subtieler");
 assert.ok(pageSource.includes(".dark .bar{background:#1e293b}"), "andere voortgangsbalken behouden hun rustige dark-mode track");
 assert.ok(pageSource.includes(".dark .noodbuffer-voortgang,.dark .hypotheek-voortgang,.dark .hypotheek-compact-voortgang{background:#243349}"), "alleen noodbuffer en hypotheek krijgen een subtiel zichtbare track");
 assert.ok(legacyDarkContext.elements.get("app").innerHTML.includes('class="bar noodbuffer-voortgang"'), "de noodbufferbalk heeft een eigen dark-mode track");

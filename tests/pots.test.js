@@ -50,11 +50,17 @@ function testValidation() {
   assert.strictEqual(pot.historieVoorAanmaak, false, "nieuwe potten starten standaard in de aanmaakmaand");
   const potMetHistorie = validateNewPot({id:"historyopt", naam:"Historie", doel:100, inleg:10, historieVoorAanmaak:true}, []);
   assert.strictEqual(potMetHistorie.historieVoorAanmaak, true, "oudere historie kan expliciet worden toegevoegd");
+  const potMetMaanden = validateNewPot({id:"historymonths", naam:"Historie maanden", doel:100, inleg:10, historieVoorAanmaak:true, historieMaanden:6}, []);
+  assert.strictEqual(potMetMaanden.historieMaanden, 6, "de maandenlimiet wordt bewaard");
+  const potMetOngeldigeMaanden = validateNewPot({id:"historyinvalid", naam:"Ongeldige maanden", doel:100, inleg:10, historieMaanden:121}, []);
+  assert.strictEqual(potMetOngeldigeMaanden.historieMaanden, null, "de maandenlimiet is maximaal 120");
   const kid = validateNewKid({id:"kidoptie1", naam:"Kind", doel:1000, inleg:10, doelActief:true, einddatumActief:true, eindJaar:2040, eindMaand:3, rente:2}, []);
   assert.strictEqual(kid.eindJaar, 2040);
   assert.strictEqual(kid.eindMaand, 3);
   assert.strictEqual(kid.rente, 2);
   assert.strictEqual(kid.liquide, false, "kinderpot is standaard niet liquide");
+  const kidMetMaanden = validateNewKid({id:"kidmonths", naam:"Kind maanden", doel:100, inleg:10, historieMaanden:3}, []);
+  assert.strictEqual(kidMetMaanden.historieMaanden, 3, "ook kinderpotjes bewaren de maandenlimiet");
   const liquideKid = validateNewKid({id:"kidliq1", naam:"KindLiquide", doel:1000, inleg:10, liquide:true}, []);
   assert.strictEqual(liquideKid.liquide, true, "kinderpot kan op liquide gezet worden");
   const nietLiquidePot = validateNewPot({id:"potliq1", naam:"PotNietLiquide", doel:0, inleg:10, doelActief:false, liquide:false}, []);
@@ -440,9 +446,68 @@ function testHistoryStart() {
   assert.strictEqual(kidWithHistory.api.kidsTotal(kidWithHistory.api.getState().entries[0]), 40, "de historie-optie geldt ook voor kinderpotjes");
 }
 
+function testHistoryBackfill() {
+  const createdAt = new Date(2025, 5, 15).getTime();
+  const pot = {...customPot, id:"backfillpot", key:"pot_backfillpot", entryKey:"pot_backfillpot", inlegKey:"inleg_pot_backfillpot", doelKey:"doel_pot_backfillpot", csvKey:"pot_backfillpot", naam:"Backfill", createdAt, updatedAt:createdAt};
+  const month = (id, maand, value, updatedAt) => ({id, jaar:2025, maand, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [pot.entryKey]:value, updatedAt});
+  const entries = [
+    month("march", 3, 40, 1), month("april", 4, 0, 2), month("may", 5, 50, 3),
+    month("june", 6, 75, 4), month("july", 7, 1000, 5),
+  ];
+  const backfillConfig = {...config, pots:[pot], kids:[], entries, settings:{...settings, [pot.doelKey]:150, [pot.inlegKey]:100}};
+  const context = makeContext(backfillConfig);
+  const aprilUpdatedAt = context.api.getState().entries.find(entry => entry.id === "april").updatedAt;
+  const mayUpdatedAt = context.api.getState().entries.find(entry => entry.id === "may").updatedAt;
+  context.toonBeheer("custom", pot.id);
+  context.setBeheerVeld("historieVoorAanmaak", true);
+  const formHtml = context.elements.get("app").innerHTML;
+  assert.ok(formHtml.includes('id="historie-maanden-custom-backfillpot"'), "beheer vraagt om een aantal maanden");
+  assert.ok(formHtml.includes('min="1" max="120"'), "de maandenkeuze is begrensd");
+  context.setBeheerVeld("historieMaanden", "2");
+  context.pasBeheerToe();
+  const state = context.api.getState();
+  const savedPot = context.api.getPots()[0];
+  const byId = Object.fromEntries(state.entries.map(entry => [entry.id, entry]));
+  assert.strictEqual(savedPot.historieVoorAanmaak, true);
+  assert.strictEqual(savedPot.historieMaanden, 2, "de gekozen maandenlimiet wordt opgeslagen");
+  assert.strictEqual(savedPot.createdAt, createdAt, "een geldige aanmaakdatum blijft ongewijzigd");
+  assert.strictEqual(byId.april[pot.entryKey], 700, "een €0-maand krijgt de verwachte waarde op basis van saldo en inleg");
+  assert.strictEqual(byId.may[pot.entryKey], 50, "een bestaand bedrag wordt niet overschreven");
+  assert.strictEqual(byId.march[pot.entryKey], 40, "ook een waarde buiten de gekozen periode blijft ruw bewaard");
+  assert.strictEqual(byId.may.updatedAt, mayUpdatedAt, "een behouden maand wordt niet aangeraakt");
+  assert.ok(byId.april.updatedAt > aprilUpdatedAt, "een aangevulde maand krijgt een nieuwe mutatietijd");
+  assert.strictEqual(state.entries.length, 5, "er worden geen nieuwe maandentries aangemaakt");
+  assert.strictEqual(context.api.customPotTotal(byId.march), 0, "maanden vóór de gekozen limiet tellen niet mee");
+  assert.strictEqual(context.api.customPotTotal(byId.april), 700);
+  assert.strictEqual(context.api.customPotTotal(byId.may), 50);
+  assert.strictEqual(context.verwachteHistorieBedrag(50, 100, 1), 0, "de schatting wordt nooit negatief");
+  const family = {people:config.people, kids:[], pots:[savedPot]};
+  assert.strictEqual(serverEntryTotal(byId.march, family), 1050, "de server past dezelfde maandenlimiet toe");
+  assert.strictEqual(serverEntryTotal(byId.april, family), 1750);
+  assert.strictEqual(serverEntryTotal(byId.may, family), 1100);
+
+  const cancel = makeContext(backfillConfig);
+  cancel.toonBeheer("custom", pot.id);
+  cancel.setBeheerVeld("historieVoorAanmaak", true);
+  cancel.setBeheerVeld("historieMaanden", "2");
+  cancel.sluitBeheer();
+  assert.strictEqual(cancel.api.getState().entries.find(entry => entry.id === "april")[pot.entryKey], 0, "annuleren vult geen historie");
+  assert.strictEqual(cancel.api.getPots()[0].historieVoorAanmaak, false, "annuleren wijzigt de historie-optie niet");
+
+  const invalid = makeContext(backfillConfig);
+  invalid.toonBeheer("custom", pot.id);
+  invalid.setBeheerVeld("historieVoorAanmaak", true);
+  invalid.setBeheerVeld("historieMaanden", "0");
+  invalid.pasBeheerToe();
+  assert.ok(invalid.api.getBeheerPot(), "ongeldige maanden houden het beheer open");
+  assert.ok(invalid.elements.get("app").innerHTML.includes("Kies een aantal maanden tussen 1 en 120."));
+  assert.strictEqual(invalid.api.getState().entries.find(entry => entry.id === "april")[pot.entryKey], 0, "validatie wijzigt geen historie");
+}
+
 testValidation();
 testActivityFeed();
 testHistoryStart();
+testHistoryBackfill();
 testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
   console.error(error);
   process.exitCode = 1;

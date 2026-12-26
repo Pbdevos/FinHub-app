@@ -106,12 +106,16 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   zowel in compacte als volledige modus).
 
 ## Historie en maanddetails
-- Algemene en kinderpotjes hebben `createdAt` en `historieVoorAanmaak`. Standaard tellen ze in
-  maandtotalen, grafieken, mijlpalen en details pas vanaf de aanmaakmaand; ruwe oudere waarden
-  blijven bewaard. Legacy-potten zonder bruikbare aanmaakdatum blijven volledig zichtbaar.
-- Aanmaken en beheer hebben de toggle **Eerdere historie toevoegen**. Aan betekent dat bestaande
-  maanden vóór de aanmaak weer meetellen; Annuleren wijzigt niets. De regel is gespiegeld in
-  `pots.js` en `mijlpalen.js`; online aanmaken stuurt `createdAt`/`updatedAt` mee.
+- Algemene en kinderpotjes hebben `createdAt`, `historieVoorAanmaak` en `historieMaanden`.
+  Standaard tellen ze in maandtotalen, grafieken, mijlpalen en details pas vanaf de aanmaakmaand;
+  ruwe oudere waarden blijven bewaard. Legacy-potten zonder bruikbare aanmaakdatum blijven volledig zichtbaar.
+- Aanmaken behoudt de toggle **Eerdere historie toevoegen** voor het meetellen van alle ruwe oude
+  maanden. Beheer vraagt bij deze toggle ook **Aantal maanden historie** (1–120). Toepassen vult
+  alleen ontbrekende of €0-potwaarden in bestaande maandentries vóór aanmaak met
+  `max(0, huidig saldo − inleg × maanden terug)`, zonder rente. Bestaande bedragen blijven behouden
+  en er worden geen nieuwe maandentries aangemaakt. `historieMaanden` begrenst welke oude maanden
+  meetellen; een legacy-toggle zonder maanden blijft alle ruwe historie toestaan. Annuleren wijzigt
+  niets. De regel is gespiegeld in `pots.js` en `mijlpalen.js`.
 - Historie- en komende-maanddetails openen in dezelfde scrollbare blur-popup (`detail-popup`),
   met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties. Sluiten of een tabwissel
   sluit de popup.
