@@ -51,11 +51,11 @@ Geboortedatum hebben zichtbare kleine titels.
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
 - Potjes staan op mobiel standaard als **compacte rijen** (naam, bedrag, %, mini-balk); tikken
   klapt de volledige kaart open. Schakelen via de knop "Compact/Volledig" bij Spaarpotjes.
-- **Inzichten, Hypotheek, Historie- en Projectie-grafiek zijn inklapbaar** via `sectieKop()`;
-  de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
+- **Inzichten, Hypotheek, Historie, Projectie-grafiek en Aannames zijn inklapbaar** via
+  `sectieKop()`; de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
 - Voorkeuren worden bewaard in localStorage: `finhub-ui-inzichten`, `finhub-ui-hypo`,
-  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-potjes`, `finhub-ui-buffer`,
-  `finhub-ui-beleggingen`.
+  `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-aannames`, `finhub-ui-potjes`,
+  `finhub-ui-buffer`, `finhub-ui-beleggingen`.
 - Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
 - Op mobiel staan Liquide en Niet liquide met hun SVG-iconen in twee kolommen; daaronder staan
   totaal vermogen exclusief en inclusief overwaarde, met het overwaardebedrag vermeld.
