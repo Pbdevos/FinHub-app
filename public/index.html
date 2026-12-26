@@ -249,6 +249,12 @@
   .dark .upd-rij{border-color:#28354d}
   .dark .ptick:hover{color:#cbd5e1}
   .dark .ptick.on{color:#e2e8f0}
+  .dark .periode-slider input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;accent-color:#94a3b8}
+  .dark .periode-slider input[type=range]::-webkit-slider-runnable-track{height:.35rem;border-radius:9999px;background:linear-gradient(to right,#94a3b8 0 var(--periode-pct),#243349 var(--periode-pct) 100%)}
+  .dark .periode-slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:.9rem;height:.9rem;margin-top:-.275rem;border:0;border-radius:50%;background:#cbd5e1}
+  .dark .periode-slider input[type=range]::-moz-range-track{height:.35rem;border:0;border-radius:9999px;background:#243349}
+  .dark .periode-slider input[type=range]::-moz-range-progress{height:.35rem;border-radius:9999px;background:#94a3b8}
+  .dark .periode-slider input[type=range]::-moz-range-thumb{width:.9rem;height:.9rem;border:0;border-radius:50%;background:#cbd5e1}
   .dark .toggle.on{background:#10b981}
   body.dark button{color:#e2e8f0}
   body.dark [style*="color:var(--slate-700)"]{color:#e2e8f0 !important}
@@ -1677,7 +1683,7 @@ const THEMA_DONKER = ["donker","kerst","ocean"];
 let thema = "licht", dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
-let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, potjesCompact = false;
+let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, aannamesOpen = true, potjesCompact = false;
 let bufferOpen = true, beleggingenOpen = true;
 let gezinIcoonOpen = false;
 let openPotjes = {};
@@ -1708,7 +1714,7 @@ const PERIODE_TICKS = ["1m","3m","6m","1j","3j","5j","10j","20j","al"];
 function periodeSlider(key, fn){
   const idx = periodeIdx(key);
   const n = PERIODES.length;
-  return `<div style="width:100%">
+  return `<div class="periode-slider" style="width:100%;--periode-pct:${(idx/(n-1)*100).toFixed(2)}%">
     <div class="flexrow" style="gap:.6rem">
       <input type="range" min="0" max="${n-1}" step="1" value="${idx}"
         onchange="${fn}(Number(this.value))" aria-label="Periode" style="flex:1;min-width:0">
@@ -2861,8 +2867,9 @@ function render(){
       <div class="card stat"><div class="muted">Jaarlijks rendement</div><div class="big">${s.rendement}%</div></div>
     </div>
 
-    <div class="card" style="margin:.5rem 0">
-      <h3>Aannames</h3>
+    <div class="card" ${inklapAttrs("toggleAannames")} style="margin:.5rem 0">
+      ${sectieKop("Aannames", `${s.rendement}% rendement`, aannamesOpen, "toggleAannames()", "Aannames")}
+      ${aannamesOpen ? `
       <div style="margin-top:.8rem">
         <label for="rendement">Reëel rendement: ${s.rendement}%</label>
         <input id="rendement" type="range" min="2" max="8" step="0.5" value="${s.rendement}"
@@ -2946,7 +2953,7 @@ function render(){
           </div>` : ""}
         </div>
       </div>
-      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Zodra een algemeen spaarpotje zijn geld-doel of einddatum bereikt, wordt het saldo in die maand opgenomen en stopt de inleg. Kinderpotjes worden op hun einddatum opgenomen en blijven daarna leeg. Pensioen en AOW zitten hier niet in.</p>
+      <p class="muted" style="margin-top:.8rem">Buffer vult eerst tot het doel, daarna schuift die inleg naar spaar. Zodra een algemeen spaarpotje zijn geld-doel of einddatum bereikt, wordt het saldo in die maand opgenomen en stopt de inleg. Kinderpotjes worden op hun einddatum opgenomen en blijven daarna leeg. Pensioen en AOW zitten hier niet in.</p>` : ""}
     </div>`;
 
   const POTJES = [
@@ -3375,6 +3382,7 @@ function toggleBeleggingen(){ beleggingenOpen = !beleggingenOpen; try{ localStor
 function toggleInzichten(){ inzichtenOpen = !inzichtenOpen; try{ localStorage.setItem("finhub-ui-inzichten", inzichtenOpen?"1":"0"); }catch(e){} render(); }
 function toggleHistChart(){ histChartOpen = !histChartOpen; try{ localStorage.setItem("finhub-ui-histchart", histChartOpen?"1":"0"); }catch(e){} render(); }
 function toggleProjChart(){ projChartOpen = !projChartOpen; try{ localStorage.setItem("finhub-ui-projchart", projChartOpen?"1":"0"); }catch(e){} render(); }
+function toggleAannames(){ aannamesOpen = !aannamesOpen; try{ localStorage.setItem("finhub-ui-aannames", aannamesOpen?"1":"0"); }catch(e){} render(); }
 function setPotjesCompact(v){ potjesCompact = !!v; try{ localStorage.setItem("finhub-ui-potjes", potjesCompact?"compact":"volledig"); }catch(e){} render(); }
 function togglePotRow(type, id){ const k = savingsStateKey(type, id); openPotjes[k] = !openPotjes[k]; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
@@ -3700,7 +3708,7 @@ try{
   const mobiel = typeof window.matchMedia==="function" && window.matchMedia("(max-width: 767px)").matches;
   const ui = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const uiInzichten = ui("finhub-ui-inzichten"), uiHypo = ui("finhub-ui-hypo"),
-    uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiPots = ui("finhub-ui-potjes"),
+    uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiAannames = ui("finhub-ui-aannames"), uiPots = ui("finhub-ui-potjes"),
     uiBuffer = ui("finhub-ui-buffer"), uiBeleggingen = ui("finhub-ui-beleggingen");
   inzichtenOpen = uiInzichten===null ? !mobiel : uiInzichten==="1";
   hypoOpen = uiHypo===null ? false : uiHypo==="1";
@@ -3708,6 +3716,7 @@ try{
   beleggingenOpen = uiBeleggingen===null ? !mobiel : uiBeleggingen==="1";
   histChartOpen = uiHist===null ? !mobiel : uiHist==="1";
   projChartOpen = uiProj===null ? !mobiel : uiProj==="1";
+  aannamesOpen = uiAannames===null ? !mobiel : uiAannames==="1";
   potjesCompact = uiPots===null ? mobiel : uiPots==="compact";
 }catch(e){}
 applyThema();
@@ -3748,7 +3757,7 @@ window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; wind
 window.toggleInfo = toggleInfo; window.toggleGezinIcoon = toggleGezinIcoon; window.sluitGezinIcoon = sluitGezinIcoon; window.kiesGezinIcoon = kiesGezinIcoon; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
 window.toonPushInfo = toonPushInfo; window.sluitPushInfo = sluitPushInfo;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
-window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
+window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
 </script>
 </body>

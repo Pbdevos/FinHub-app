@@ -84,7 +84,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     groteVersie, getNotesOpen: () => notesOpen, getReleaseNotes: () => RELEASE_NOTES,
     familieGegevens, GEZIN_ICONEN,
     isInzichtenOpen: () => inzichtenOpen, isHistChartOpen: () => histChartOpen,
-    isProjChartOpen: () => projChartOpen, isPotjesCompact: () => potjesCompact,
+    isProjChartOpen: () => projChartOpen, isAannamesOpen: () => aannamesOpen, isPotjesCompact: () => potjesCompact,
     isBufferOpen: () => bufferOpen, isBeleggingenOpen: () => beleggingenOpen,
     isGezinIcoonOpen: () => gezinIcoonOpen,
     isPushInfoOpen: () => pushInfoOpen,
