@@ -235,6 +235,7 @@
   .dark .savings-surplus{background:#06281f;border-color:#047857;color:#6ee7b7}
   .dark .demo{background:#451a03;border-color:#7c3a0a;color:#fbbf24}
   .dark .bar{background:#1e293b}
+  .dark .noodbuffer-voortgang,.dark .hypotheek-voortgang,.dark .hypotheek-compact-voortgang{background:#243349}
   .dark .ibtn{background:#0f172a;color:#94a3b8;border-color:#1e293b}
   .dark .ibtn.on{background:#e2e8f0;color:#0f172a}
   .dark .msg{color:#34d399}
@@ -2466,7 +2467,7 @@ function render(){
         <span class="muted" style="font-size:.78rem;font-weight:600">Voortgang afbetaling</span>
         <b style="font-size:.78rem">${eur(HYP.origineel-HYP.resterend)} van ${eur(HYP.origineel)} · ${Math.round(afgelostPct)}%</b>
       </div>
-      <div class="bar"><div style="width:${afgelostPct}%;background:var(--emerald)"></div></div>
+      <div class="bar hypotheek-voortgang"><div style="width:${afgelostPct}%;background:var(--emerald)"></div></div>
       <div class="flexrow" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
         <span class="muted" style="font-size:.72rem">Annuïteet · ${s.hypoRente}% rente · gestart ${s.hypoStartJaar}${hypoEindjaar?` · vol afbetaald ± ${hypoEindjaar}`:""}</span>
         <span class="flexrow" style="gap:.4rem">
@@ -2708,7 +2709,7 @@ function render(){
           <button class="sluit" onclick="toggleBuffer()" aria-label="Noodbuffer ${bufferOpen?"inklappen":"uitvouwen"}" aria-expanded="${bufferOpen}" aria-controls="noodbuffer-details">${collapseIcon(bufferOpen)}</button>
         </h3>
         <div class="big" style="color:var(--sky)">${eur(bufferNu)}</div>
-        <div class="bar"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
+        <div class="bar noodbuffer-voortgang"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
         <div class="flexrow" style="justify-content:space-between;margin-top:.2rem">
           <span class="muted" style="font-size:.72rem;font-weight:600">${bufferVol?`Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}`:"Op doel"}</span>
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
