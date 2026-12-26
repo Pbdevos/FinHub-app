@@ -8,6 +8,10 @@ const potKeyForId = id => `pot_${cleanId(id)}`;
 const kidKeyForId = id => `kid_${cleanId(id)}`;
 const safeKey = (value, fallback) => /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(String(value || "")) ? String(value) : fallback;
 const boolValue = (value, fallback) => value === undefined ? fallback : value === true || value === "true";
+const normHistorieMaanden = value => {
+  const months = Number(value);
+  return Number.isInteger(months) && months >= 1 && months <= 120 ? months : null;
+};
 const validYear = value => Number.isInteger(Number(value)) && Number(value) >= 1900 && Number(value) <= 9999;
 const validMonth = value => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 12;
 const potDoel = (settings, pot) => pot?.doelActief === false ? 0 : Math.max(0, Number(settings?.[pot.doelKey] ?? pot.doel) || 0);
@@ -71,6 +75,7 @@ function normalizePot(input, options = {}) {
     doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     liquide:boolValue(input.liquide, true),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
+    historieMaanden:normHistorieMaanden(input.historieMaanden),
     createdAt:Number(input.createdAt) || timestamp,
     updatedAt:timestamp,
   };
@@ -183,6 +188,7 @@ function normalizeKid(input, options = {}) {
     doel, inleg, rente, doelActief:boolValue(input.doelActief, true), ...endFields(input),
     liquide:boolValue(input.liquide, false),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
+    historieMaanden:normHistorieMaanden(input.historieMaanden),
     createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
   };
 }
@@ -222,4 +228,4 @@ function mergeKids(localList, remoteList, deleted = {}) {
   return [...map.values()].filter(kid => !isDeleted(kid, deleted));
 }
 
-module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, kidKeyForId, safeKey, boolValue, validYear, validMonth, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, savingsEndIndex, freeColor, normalizePot, validateNewPot, mergePots, normalizeKid, validateNewKid, mergeKids, mergeDeletions, isDeleted, mergeSettings};
+module.exports = {POT_COLORS, FIXED_POT_COLORS, isHexColor, cleanId, potKeyForId, kidKeyForId, safeKey, boolValue, normHistorieMaanden, validYear, validMonth, potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, savingsEndIndex, freeColor, normalizePot, validateNewPot, mergePots, normalizeKid, validateNewKid, mergeKids, mergeDeletions, isDeleted, mergeSettings};
