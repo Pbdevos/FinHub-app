@@ -165,6 +165,10 @@ const overzichtHtml = context.elements.get("app").innerHTML;
 assert.ok(overzichtHtml.includes('<h1 style="margin:0">Financiële Hub</h1>'), "appnaam is de grote h1");
 assert.ok(overzichtHtml.includes("🏠 Testfamilie"), "familienaam met icoon staat klein onder de appnaam");
 assert.ok(overzichtHtml.includes('onclick="toggleBuffer()"'), "noodbuffer heeft een inklap-pijltje");
+for(const fn of ["toggleBuffer", "toggleBeleggingen", "toggleHypo", "toggleInzichten"]){
+  assert.ok(overzichtHtml.includes(`data-inklapbaar onclick="handleInklapClick(event, this, ${fn})"`), `${fn} is via de hele kaart te bedienen`);
+}
+assert.ok(overzichtHtml.includes('class="updatepanel" data-inklapbaar onclick="toggleUpdatePaneelFromPanel(event)"'), "ook het updatepaneel is via de hele kaart te bedienen");
 assert.ok(!overzichtHtml.includes("toggleInfo('buffer')"), "noodbuffer heeft geen informatieknop meer");
 assert.ok(overzichtHtml.includes('id="noodbuffer-details"'), "desktop toont standaard de buffer details");
 assert.ok(overzichtHtml.includes("Aanvulling zodra de noodbuffer op doel is."));
@@ -217,12 +221,14 @@ uiContext.setPotjesCompact(true);
 assert.strictEqual(uiContext.storage.get("finhub-ui-potjes"), "compact");
 const compactHtml = uiContext.elements.get("app").innerHTML;
 assert.ok(compactHtml.includes("togglePotRow"), "compacte potrijen zijn uitklapbaar");
+assert.ok(compactHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, togglePotRow, &quot;'), "ook de voortgangsbalk van een compacte potrij toggelt");
 assert.ok(!compactHtml.includes("savings-card-header"), "compact: geen volledige kaarten");
 assert.ok(compactHtml.includes('class="savings-row-progress" style="height:3px;background:rgb(83,25,54)"'), "de niet-gevulde balktrack is een donkere tint van de potkleur");
 assert.ok(!compactHtml.includes("height:3px;background:var(--slate-200)"), "de compacte balktrack gebruikt geen lichte themakleur meer");
 const uiKidId = uiContext.api.getKids()[0].id;
 uiContext.togglePotRow("kid", uiKidId);
 assert.ok(uiContext.elements.get("app").innerHTML.includes("savings-card-header"), "uitgeklapte rij toont de volledige kaart");
+assert.ok(uiContext.elements.get("app").innerHTML.includes('data-inklapbaar onclick="handleInklapClick(event, this, togglePotRow, &quot;'), "de uitgeklapte potkaart is ook via niet-interactieve delen te sluiten");
 assert.ok(uiContext.elements.get("app").innerHTML.includes("Nog "), "kerncijfer in de ingeklapte hypotheek-kop");
 assert.ok(uiContext.elements.get("app").innerHTML.includes('class="bar hypotheek-compact-voortgang"'), "ingeklapt toont een hypotheekbalk");
 assert.ok(uiContext.elements.get("app").innerHTML.includes('aria-valuenow="50"'), "de hypotheekbalk gebruikt de echte betalingsvoortgang");
@@ -338,8 +344,29 @@ assert.ok(!inlegHtml.includes("De vastlegdag is de"));
 assert.ok(!inlegHtml.includes("#9734B5"));
 assert.ok(context.api.collapseIcon(false).includes("◀"));
 assert.ok(context.api.collapseIcon(true).includes("▼"));
+const inklapContext = makeContext(config);
+const inklapRoot = {};
+const klikOpKaart = { defaultPrevented:false, target:{ closest:() => inklapRoot } };
+inklapContext.handleInklapClick(klikOpKaart, inklapRoot, inklapContext.toggleBuffer);
+assert.strictEqual(inklapContext.api.isBufferOpen(), false, "klik op een niet-interactief kaartdeel klapt in");
+inklapContext.handleInklapClick(klikOpKaart, inklapRoot, inklapContext.toggleBuffer);
+assert.strictEqual(inklapContext.api.isBufferOpen(), true, "klik op een niet-interactief kaartdeel klapt uit");
+inklapContext.handleInklapClick({ target:{ closest:() => ({}) } }, inklapRoot, inklapContext.toggleBuffer);
+assert.strictEqual(inklapContext.api.isBufferOpen(), true, "interactieve kinderen toggelen de kaart niet");
+inklapContext.handleInklapClick({ defaultPrevented:true, target:{ closest:() => inklapRoot } }, inklapRoot, inklapContext.toggleBuffer);
+assert.strictEqual(inklapContext.api.isBufferOpen(), true, "reeds afgehandelde clicks toggelen de kaart niet");
+const buitenPaneel = {}, binnenPaneel = {};
+let genesteTeller = 0;
+const genesteToggle = () => { genesteTeller++; };
+inklapContext.handleInklapClick({ target:{ closest:() => binnenPaneel } }, buitenPaneel, genesteToggle);
+assert.strictEqual(genesteTeller, 0, "een genest paneel toggelt niet ook het bovenliggende paneel");
+inklapContext.handleInklapClick({ target:{ closest:() => binnenPaneel } }, binnenPaneel, genesteToggle);
+assert.strictEqual(genesteTeller, 1, "het geneste paneel toggelt zelf wel");
+assert.strictEqual(context.inklapAttrs("setOpnameOpen", true), 'data-inklapbaar onclick="handleInklapClick(event, this, setOpnameOpen, true)"');
+assert.ok(context.inklapAttrs("togglePotRow", "kid", "kid_A").includes("&quot;kid&quot;, &quot;kid_A&quot;"), "potargumenten worden veilig geserialiseerd");
 context.setTab("historie");
 const historyHtml = context.elements.get("app").innerHTML;
+assert.ok(historyHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, toggleHistChart)"'), "de historie-grafiek is via de hele kaart te bedienen");
 assert.ok(historyHtml.includes("history-month"));
 assert.ok(historyHtml.includes("history-meta"));
 assert.ok(historyHtml.includes('title="1 opmerking"'));
@@ -348,6 +375,17 @@ assert.ok(!historyHtml.includes("💬 1</span>"));
 assert.ok(!historyHtml.includes("🎉 2</span>"));
 assert.ok(!historyHtml.includes('onclick="exportCsv()"'));
 assert.ok(!historyHtml.includes('onclick="toggleCsv()"'));
+const langeHistorieContext = makeContext({...config, entries:[
+  ...config.entries,
+  ...Array.from({length:12}, (_, i) => ({
+    id:`extra-${i}`, jaar:2025+Math.floor((i+2)/12), maand:(i+2)%12+1,
+    bufferA:100+i, bufferB:50+i, spaar:200+i, bux:300+i, ing:400+i, kidA:25+i, updatedAt:i+3,
+  })),
+]});
+langeHistorieContext.setTab("historie");
+assert.ok(langeHistorieContext.elements.get("app").innerHTML.includes('data-inklapbaar onclick="handleInklapClick(event, this, setHistMeer, true)"'), "een lange historie is via de hele kaart uit te klappen");
+langeHistorieContext.setHistMeer(true);
+assert.ok(langeHistorieContext.elements.get("app").innerHTML.includes('data-inklapbaar onclick="handleInklapClick(event, this, setHistMeer, false)"'), "een uitgeklapte lange historie is via de hele kaart in te klappen");
 const popupContext = makeContext(config);
 popupContext.setTab("historie");
 popupContext.openDetail("two");
@@ -373,7 +411,8 @@ context.toggleUpdatePaneel();
 assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
 context.toggleUpdatePaneelFromPanel({ target: { closest: () => null } });
 assert.strictEqual(context.api.isUpdatePaneelDicht(), false);
-context.toggleUpdatePaneel();
+context.toggleUpdatePaneelFromPanel({ target: { closest: () => null } });
+assert.strictEqual(context.api.isUpdatePaneelDicht(), true, "een open updatepaneel klapt ook via de kaart zelf in");
 context.toggleUpdatePaneelFromPanel({ target: { closest: () => ({}) } });
 assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
 context.handleUpdatePaneelKeydown({ key: "Enter", target: { closest: () => ({}) }, preventDefault() {} });
@@ -382,6 +421,9 @@ context.handleUpdatePaneelKeydown({ key: "Enter", target: { closest: () => null 
 assert.strictEqual(context.api.isUpdatePaneelDicht(), false);
 context.setTab("projectie");
 let projectieHtml = context.elements.get("app").innerHTML;
+assert.ok(projectieHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, toggleProjChart)"'), "de projectie-grafiek is via de hele kaart te bedienen");
+assert.ok(projectieHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, setOpnameOpen, true)"'), "opname-details zijn via het hele paneel te openen");
+assert.ok(projectieHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, setStortingOpen, true)"'), "storting-details zijn via het hele paneel te openen");
 assert.ok(projectieHtml.includes('onclick="setSettings({opnameSim:true})"'));
 assert.ok(projectieHtml.includes('aria-pressed="false"'));
 assert.ok(projectieHtml.includes("<span>Details</span>"));

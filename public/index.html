@@ -175,6 +175,7 @@
   .updatepanel{background:var(--slate-100);border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .8rem;font-size:.8rem;margin-bottom:.5rem}
   .sluit{background:none;border:0;color:var(--slate-400);font-size:.95rem;cursor:pointer;padding:.1rem .3rem;flex:none;display:inline-flex;align-items:center;justify-content:center}
   .collapse-icon{display:inline-flex;align-items:center;justify-content:center;min-width:1.2rem;font-size:1.2rem;line-height:1;color:var(--slate-400);flex:none}
+  [data-inklapbaar]{cursor:pointer}
   .avatar{width:1.35rem;height:1.35rem;border-radius:9999px;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none;letter-spacing:.02em}
   .avatar.person-a{background:#2A9AF0}
   .avatar.person-b{background:#EC4899}
@@ -767,6 +768,10 @@ const shade = (hex, factor) => {
   return `rgb(${channel(16)},${channel(8)},${channel(0)})`;
 };
 const collapseIcon = open => `<span class="collapse-icon" aria-hidden="true">${open?"▼":"◀"}</span>`;
+function inklapAttrs(fn, ...args){
+  const serialized = args.map(arg => `, ${esc(JSON.stringify(arg) ?? "null")}`).join("");
+  return `data-inklapbaar onclick="handleInklapClick(event, this, ${fn}${serialized})"`;
+}
 // Kop van een inklapbare sectie: titel blijft altijd zichtbaar, bij inklappen ook het kerncijfer.
 const sectieKop = (titel, kern, open, toggleFn, ariaLabel, extra="") => `
   <div class="flexrow" style="justify-content:space-between;gap:.5rem;align-items:center">
@@ -2438,7 +2443,7 @@ function render(){
       </div>`;
     const rijen = f => f.soort==="update" ? rijUpdate(f) : f.soort==="pot" ? rijPot(f) : rijMijlpaal(f);
     updatePaneel = `
-    <div class="updatepanel" onclick="toggleUpdatePaneelFromPanel(event)" onkeydown="handleUpdatePaneelKeydown(event)" role="${updatePaneelDicht?"button":"presentation"}" tabindex="${updatePaneelDicht?0:-1}" style="${updatePaneelDicht?"cursor:pointer":""}">
+    <div class="updatepanel" data-inklapbaar onclick="toggleUpdatePaneelFromPanel(event)" onkeydown="handleUpdatePaneelKeydown(event)" role="${updatePaneelDicht?"button":"presentation"}" tabindex="${updatePaneelDicht?0:-1}">
       <div class="flexrow" style="justify-content:space-between">
         <span class="muted" style="font-weight:600">${updatePaneelDicht?`Laatste updates (${feed.length})`:`Laatste updates · ${dag}`}</span>
         <button class="sluit" onclick="toggleUpdatePaneel()" aria-label="Update-paneel ${updatePaneelDicht?"uitvouwen":"invouwen"}" aria-expanded="${!updatePaneelDicht}">${collapseIcon(!updatePaneelDicht)}</button>
@@ -2518,7 +2523,7 @@ function render(){
     const surplus = !warning && hasGoal && item.endBalance !== null && endDifference > .5;
     const statusClass = warning ? "savings-warning" : surplus ? "savings-surplus" : "savings-prognose";
     return `
-      <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.7rem;padding:.8rem">
+      <div ${compact?inklapAttrs("togglePotRow", item.type, item.id):""} style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.7rem;padding:.8rem">
         <div class="savings-card-header">
           <b class="flexrow savings-title" style="gap:.4rem"><span class="dot" style="background:${item.kleur};flex:none"></span>${slotIcoon(item.liquide)}<span>${esc(item.naam)}</span></b>
           <span class="savings-actions">
@@ -2546,7 +2551,7 @@ function render(){
   const savingsRow = item => {
     const pct = item.doel>0 ? Math.round(item.huidig/item.doel*100) : null;
     return `
-      <div style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;overflow:hidden">
+      <div ${inklapAttrs("togglePotRow", item.type, item.id)} style="border:1px solid ${tint(item.kleur,.35)};background:${tint(item.kleur,.07)};border-radius:.6rem;overflow:hidden">
         <button type="button" onclick="togglePotRow('${item.type}','${item.id}')" aria-expanded="false" aria-label="${esc(item.naam)} uitvouwen" style="display:flex;align-items:center;gap:.5rem;width:100%;padding:.55rem .65rem;min-height:2.75rem;background:transparent;border:0;cursor:pointer;text-align:left;color:inherit;font:inherit">
           <span class="dot" style="background:${item.kleur};flex:none"></span>
           ${slotIcoon(item.liquide)}
@@ -2681,7 +2686,7 @@ function render(){
   const sterkSignaal = gezondheidsSignalen.filter(signaal => signaal.niveau === "goed").sort((a,b) => b.verhouding-a.verhouding)[0];
   const focusItem = (label, niveau, tekst) => `<div class="insight-focus-item insight-focus-${niveau}"><b>${label}:</b><span>${esc(tekst)}</span></div>`;
   const inzichtenPaneel = `
-    <div class="card" style="margin:.5rem 0">
+    <div class="card" ${inklapAttrs("toggleInzichten")} style="margin:.5rem 0">
       ${sectieKop("Inzichten", latest?`${gezondheidsSignalen.filter(x=>x.niveau==="goed").length}/${gezondheidsSignalen.length} op orde`:"", inzichtenOpen, "toggleInzichten()", "Inzichten", !inzichtenOpen && gezondheidDots ? `<span class="gezondheid-dots">${gezondheidDots}</span>` : "")}
       ${inzichtenOpen ? (latest ? `
       <div class="insight-health-list">${gezondheidsSignalen.map(gezondheidRij).join("")}</div>
@@ -2695,7 +2700,7 @@ function render(){
   const overzicht = `
     ${updatePaneel}
     <div class="grid g3 vaste-potten">
-      <div class="card vaste-pot">
+      <div class="card vaste-pot" ${inklapAttrs("toggleBuffer")}>
         <h3><span class="dot" style="background:var(--sky)"></span>${slotIcoon(true)} Noodbuffer
           <span class="badge ${bufferOpDoel?"ok":""}" style="margin-left:auto">
             ${bufferDoel<=0 ? "Doel instellen" : bufferOpDoel ? "Doel gehaald" : Math.round(bufferPct*100)+"%"}
@@ -2723,7 +2728,7 @@ function render(){
           : `<p class="muted vaste-pot-note" style="font-size:.72rem">Aanvulling zodra de noodbuffer op doel is.</p>`}
         ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
       </div>
-      <div class="card vaste-pot">
+      <div class="card vaste-pot" ${inklapAttrs("toggleBeleggingen")}>
         <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen
           <span style="margin-left:auto">${ibtn("belegd")}</span>
           <button class="sluit" onclick="toggleBeleggingen()" aria-label="Beleggingen ${beleggingenOpen?"inklappen":"uitvouwen"}" aria-expanded="${beleggingenOpen}" aria-controls="beleggingen-details">${collapseIcon(beleggingenOpen)}</button>
@@ -2757,7 +2762,7 @@ function render(){
       </div>
     </div>
 
-    <div class="card" style="margin:.5rem 0">
+    <div class="card" ${inklapAttrs("toggleHypo")} style="margin:.5rem 0">
       ${sectieKop("Hypotheek", `Nog ${eur(HYP.resterend)}`, hypoOpen, "toggleHypo()", "Hypotheek", hypoOpen && !demoMode ? `<button class="btn ${hypoEdit?"green":"outline"}" style="padding:.35rem .7rem;font-size:.75rem" onclick="setHypoEdit(${!hypoEdit})">${hypoEdit?"Opslaan":"Aanpassen"}</button>` : "")}
       ${!hypoOpen ? `<div class="bar hypotheek-compact-voortgang" role="progressbar" aria-label="Hypotheek afbetaald" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(afgelostPct)}" style="margin:.45rem 0 .2rem"><div style="width:${afgelostPct}%;background:var(--slate-400)"></div></div>` : ""}
       ${hypoOpen ? `
@@ -2835,7 +2840,7 @@ function render(){
     </div>`;
 
   const projectie = `
-    <div class="card" style="margin-bottom:.5rem">
+    <div class="card" ${inklapAttrs("toggleProjChart")} style="margin-bottom:.5rem">
       ${sectieKop("Vermogensprojectie", `Verwacht ${eur(verwacht65)}`, projChartOpen, "toggleProjChart()", "Projectie-grafiek")}
       ${projChartOpen ? `
       <div class="pillrow" style="margin:.5rem 0">
@@ -2868,7 +2873,7 @@ function render(){
         <div><label for="pensioenjaar">Pensioenjaar</label>
           <input id="pensioenjaar" type="number" value="${s.pensioenJaar}" onchange="setSettings({pensioenJaar:Number(this.value)||new Date().getFullYear()+40})"></div>
       </div>
-      <div style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
+      <div ${inklapAttrs("setOpnameOpen", !opnameOpen)} style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap">
           <div class="flexrow" style="gap:.55rem">
             <b style="font-size:.85rem">Opnames simuleren</b>
@@ -2909,7 +2914,7 @@ function render(){
             </div>
           </div>
         </div>` : ""}
-        <div style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
+        <div ${inklapAttrs("setStortingOpen", !stortingOpen)} style="border-top:1px solid var(--slate-200);margin-top:.9rem;padding-top:.7rem">
           <div class="flexrow" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap">
             <div class="flexrow" style="gap:.55rem">
               <b style="font-size:.85rem">Spaarinleg simuleren</b>
@@ -3024,7 +3029,7 @@ function render(){
     </div>`;
 
   const geschiedenisLijst = `
-    <div class="card">
+    <div class="card" ${sorted.length>13?inklapAttrs("setHistMeer", !histMeer):""}>
       <h3>Geschiedenis per maand</h3>
       <div class="space" style="margin-top:.6rem">
         ${(histMeer ? sorted.slice().reverse() : sorted.slice(-13).reverse()).map(e=>`
@@ -3123,7 +3128,7 @@ function render(){
 
   const historie = `
     ${history.length>1 ? `
-    <div class="card" style="margin-bottom:.5rem">
+    <div class="card" ${inklapAttrs("toggleHistChart")} style="margin-bottom:.5rem">
       ${sectieKop("Historie", latest?eur(totaalNu):"", histChartOpen, "toggleHistChart()", "Historie-grafiek")}
       ${histChartOpen ? `
       ${chart(histFiltered, [
@@ -3341,14 +3346,19 @@ function kiesGezinIcoon(icoon){
   gezinIcoonOpen = false;
   setSettings({familyIcon:icoon});
 }
+function handleInklapClick(event, element, toggleFn, ...args){
+  if(event.defaultPrevented) return;
+  const interactive = event.target.closest("button, a, input, select, textarea, label, summary, [role='button'], [onclick], [onchange], [oninput], [contenteditable='true'], .chartbox");
+  if(interactive && interactive !== element) return;
+  toggleFn(...args);
+}
 function toggleUpdatePaneel(){
   updatePaneelDicht = !updatePaneelDicht;
   try{ localStorage.setItem("finhub-updates-ingevouwd", updatePaneelDicht?"1":"0"); }catch(e){}
   render();
 }
 function toggleUpdatePaneelFromPanel(event){
-  if(!updatePaneelDicht || event.target.closest("button")) return;
-  toggleUpdatePaneel();
+  handleInklapClick(event, event.currentTarget, toggleUpdatePaneel);
 }
 function handleUpdatePaneelKeydown(event){
   if(event.target.closest("button")) return;
