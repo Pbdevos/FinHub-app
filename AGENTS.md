@@ -116,8 +116,12 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   zowel in compacte als volledige modus).
 
 ## Grafiekstapeling
-- Historie en Projectie sorteren gestackte lagen **per maand/projectiepunt**: niet-liquide onderop,
-  liquide bovenop; binnen beide groepen aflopend op bedrag, zodat grotere lagen lager liggen dan kleinere.
+- Historie en Projectie bepalen de stapelvolgorde **één keer per grafiekoverzicht** (per ingestelde
+  periode), op basis van het laatste zichtbare punt: bij Historie is dat de actuele stand (nu), bij
+  Projectie het laatste projectiepunt. Die vaste volgorde geldt voor de hele grafiek; lagen wisselen
+  nooit binnen één overzicht van plek.
+- Niet-liquide onderop, liquide bovenop; binnen beide groepen aflopend op bedrag, zodat grotere lagen
+  lager liggen dan kleinere.
 - Kinderpotjes met dezelfde liquiditeit blijven één groep. Bij een mix splitsen ze in
   `kidsNietLiquide` en `kidsLiquide`; totalen en de gezamenlijke projectie-toggle blijven behouden.
 

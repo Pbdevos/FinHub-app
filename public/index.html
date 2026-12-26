@@ -1677,9 +1677,10 @@ function stackOrder(series, point){
 }
 function stackLayerBounds(series, pts){
   const bounds = new Map(series.map(s => [s, {lower:Array(pts.length).fill(0), upper:Array(pts.length).fill(0)}]));
+  const order = stackOrder(series, pts[pts.length-1] || {});
   pts.forEach((point, i) => {
     let cumulative = 0;
-    for(const s of stackOrder(series, point)){
+    for(const s of order){
       const bound = bounds.get(s);
       bound.lower[i] = cumulative;
       cumulative += Number(point[s.key]) || 0;
