@@ -36,13 +36,15 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
 `lente`, `ocean`, `sunset`. Keuze via dropdown in Instellingen. Oude sleutels
 `finhub-dark`/`finhub-kerst` migreren automatisch. Sneeuw/sterren alleen bij `kerst`.
 - Kerst, Roze, Lente, Ocean en Sunset gebruiken gedeelde `--t-*`-kleurvariabelen voor rustige
-  oppervlakken, lage-contrast randen en rasterlijnen. Licht en Donker hebben een eigen styling.
+  oppervlakken en rasterlijnen. Roze, Lente, Ocean en Sunset hebben lage-contrast randen; Kerst
+  gebruikt juist randloze panelen met diepte via achtergrondverloop en schaduw. Licht en Donker
+  hebben een eigen styling.
 - Ocean is een licht, fris thema en hoort daarom niet in `THEMA_DONKER`.
 - Periode-sliders gebruiken `--t-slider-fill`/`--t-slider-thumb` voor het gebruikte deel en
   `--t-track` voor het veel subtielere ongebruikte deel; de omgekeerde historieslider keert dit om.
-- `#thema-atmosfeer` geeft elk overig thema een eigen subtiele decoratie: kerstlicht, roze
-  bladeren, lenteblaadjes, ocean-rimpelingen of sunset-gloed. Animaties zijn langzaam en verdwijnen
-  bij `prefers-reduced-motion`.
+- Kerst is bewust festief met veel witte en gouden sterren, veertien sneeuwvlokken en warme gloed,
+  zonder dunne omlijningen om alle elementen. Roze, Lente, Ocean en Sunset hebben eigen subtiele
+  decoratie via `#thema-atmosfeer`. Animaties verdwijnen bij `prefers-reduced-motion`.
 
 ## Gezinsnaam en icoon
 De familienaam en het icoon in de header staan in de gesynchroniseerde settings

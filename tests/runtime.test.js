@@ -91,14 +91,15 @@ assert.ok(!releaseFeedHtml.includes("v1.7.6 uitgebracht"), "de huidige tussenver
 const kerstContext = makeContext(config, { "finhub-thema": "kerst" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.api.getThema(), "kerst");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 8, "rustige sneeuw: 8 vlokken");
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 14, "feestelijke sneeuw: 14 vlokken");
 assert.ok(kerstContext.elements.get("kerst-sneeuw").children.every(v => v.className === "sneeuwvlok"));
 const pageSource = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
 assert.ok(pageSource.includes("body.kerst .card{"));
 assert.ok(pageSource.includes("body.kerst{"));
 assert.ok(pageSource.includes("kerst-sterren"), "sterrenhemel aanwezig");
-assert.ok(pageSource.includes("animation:kerst-twinkle 8s"), "de sterren fonkelen langzaam en rustig");
-assert.ok(pageSource.includes("@keyframes kerst-twinkle{from{opacity:.18;filter:none}to{opacity:.42;filter:none}}"), "de fonkeling blijft laag in contrast zonder harde gloed");
+assert.ok(pageSource.includes("animation:kerst-twinkle 4.8s"), "de vele sterren fonkelen zichtbaar en feestelijk");
+assert.ok(pageSource.includes("@keyframes kerst-twinkle{from{opacity:.35;filter:drop-shadow(0 0 2px rgba(255,255,255,.25))}to{opacity:.85;filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}}"), "de sterren krijgen een feestelijke maar zachte gloed");
+assert.ok(pageSource.includes("@keyframes kerst-goud"), "een extra laag gouden sterren maakt Kerst extra festief");
 assert.ok(pageSource.includes(".vaste-potten{gap:.5rem}"), "vaste potten hebben minder tussenruimte op mobiel");
 assert.ok(pageSource.includes(".vaste-pot{padding:.55rem .65rem}"), "vaste potten hebben minder padding op mobiel");
 assert.ok(pageSource.includes(".vaste-pot-details{margin-top:.2rem}"), "vaste potdetails hebben minder marge op mobiel");
@@ -132,11 +133,17 @@ for(const [theme, selector] of Object.entries(themeSelectors)){
   const trackContrast = contrast(variables["t-track"], variables["t-card"]);
   const borderContrast = contrast(variables["t-border"], variables["t-card"]);
   assert.ok(fillContrast > trackContrast * 1.5, `${theme}: het gebruikte slider-deel is duidelijk prominenter dan het ongevulde deel`);
-  assert.ok(borderContrast < 1.6 && borderContrast < fillContrast, `${theme}: panelranden blijven subtieler dan de slider-vulling`);
+  if(theme !== "kerst") assert.ok(borderContrast < 1.6 && borderContrast < fillContrast, `${theme}: panelranden blijven subtieler dan de slider-vulling`);
   assert.ok(contrast(variables["t-text"], variables["t-card"]) >= 7, `${theme}: hoofdtekst blijft goed leesbaar`);
   assert.ok(contrast(variables["t-muted"], variables["t-card"]) >= 4.5 && contrast(variables["t-muted"], variables["t-card2"]) >= 4.5, `${theme}: kleine tekst heeft voldoende contrast op beide oppervlakken`);
   assert.ok(contrast(variables["t-accent"], "#fff") >= 4.5, `${theme}: witte tekst op actieve knoppen blijft leesbaar`);
 }
+assert.ok(refinementCss.includes("body.kerst :is(.card,.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.sync,.savings-warning,.savings-surplus,.demo,.welcome-card,.welcome-input){border:0}"), "Kerst heeft geen dunne randen om panelen, statusblokjes en invoervelden");
+assert.ok(refinementCss.includes("body.kerst :is(.btn,.pill,.badge,.ibtn,.toggle,#tooltip){border:0}"), "ook Kerst-knoppen, badges en toggles zijn randloos");
+assert.ok(refinementCss.includes("body.kerst .card{background:radial-gradient") && refinementCss.includes("box-shadow:0 14px 32px rgba(0,0,0,.24)"), "Kerst-panelen krijgen moderne diepte via verloop en schaduw");
+assert.ok(refinementCss.includes("body.kerst [style*=\"border:1px solid\"]{border-color:transparent!important}"), "ook dynamische inline Kerst-randen worden transparant");
+assert.ok(refinementCss.includes("body.kerst [style*=\"border-style:dashed\"]{border-color:transparent!important}"), "gestippelde Kerst-omlijningen verdwijnen eveneens");
+assert.ok(refinementCss.includes("body.kerst :is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--t-accent-soft);outline-offset:3px}"), "toetsenbordfocus blijft zichtbaar zonder permanente randen");
 assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
 assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
 assert.ok(pageSource.includes('const THEMA_DONKER = ["donker","kerst"]'), "Ocean wordt als licht thema behandeld");

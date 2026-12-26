@@ -702,6 +702,23 @@
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) [style*="background:#fffbeb"]{background:var(--t-warning-bg)!important;border-color:var(--t-warning-border)!important;color:var(--t-warning-text)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is([style*="border:1px solid var(--slate-200)"],[style*="border:1px solid var(--slate-300)"]){border-color:var(--t-border)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is([style*="border-top:1px solid var(--slate-200)"],[style*="border-top:1px solid var(--slate-300)"]){border-top-color:var(--t-border)!important}
+  body.kerst :is(.card,.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.sync,.savings-warning,.savings-surplus,.demo,.welcome-card,.welcome-input){border:0}
+  body.kerst .card{background:radial-gradient(ellipse at 50% 0%,rgba(226,194,122,.055),transparent 58%),linear-gradient(145deg,#12243f,#0f1d34);box-shadow:0 14px 32px rgba(0,0,0,.24),0 0 26px rgba(226,194,122,.025)}
+  body.kerst :is(.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.sync,.welcome-card,.welcome-input){box-shadow:0 6px 18px rgba(0,0,0,.16)}
+  body.kerst :is(.btn,.pill,.badge,.ibtn,.toggle,#tooltip){border:0}
+  body.kerst .btn.outline{background:#182a42;color:var(--t-text)}
+  body.kerst .btn.red{background:#2b1d2c;color:#fda4af}
+  body.kerst :is(input[type=number],input[type=text],input[type=month],textarea,select){border:0;background:#0b192e;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+  body.kerst :is(.upd-rij,.optie-rij){border-bottom-color:transparent}
+  body.kerst :is(.welcome-btn-secondary,.welcome-identity-btn,.gezin-icoon-trigger,.gezin-icoon-option){border:0;background:#182a42}
+  body.kerst :is(.gezin-icoon-trigger,.gezin-icoon-option):hover{background:#20344f}
+  body.kerst .gezin-icoon-option[aria-pressed="true"]{background:#2b435f;box-shadow:0 0 0 2px rgba(226,194,122,.35)}
+  body.kerst :is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--t-accent-soft);outline-offset:3px}
+  body.kerst [style*="border:1px solid"]{border-color:transparent!important}
+  body.kerst [style*="border-top:1px solid"]{border-top-color:transparent!important}
+  body.kerst [style*="border-style:dashed"]{border-color:transparent!important}
+  body.kerst :is([style*="background:#fff;"],[style*="background:var(--slate-50)"],[style*="background:#fdf2f8"],[style*="background:#ecfdf5"],[style*="background:#fffbeb"]){border-color:transparent!important}
+  body.kerst .badge[style*="background:#fdf2f8"]{border-color:transparent!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .periode-slider input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;accent-color:var(--t-slider-fill)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .periode-slider input[type=range]::-webkit-slider-runnable-track{height:.35rem;border:0;border-radius:9999px;background:linear-gradient(to right,var(--t-slider-fill) 0 var(--periode-pct),var(--t-track) var(--periode-pct) 100%)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .periode-slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:.9rem;height:.9rem;margin-top:-.275rem;border:0;border-radius:50%;background:var(--t-slider-thumb)}
@@ -733,10 +750,13 @@
   body.thema-sunset #thema-atmosfeer::after{width:30rem;height:18rem;left:-10rem;bottom:-8rem;background:radial-gradient(ellipse,rgba(185,111,69,.08),transparent 68%);filter:blur(2rem);animation:sunset-gloed 20s ease-in-out infinite alternate-reverse}
   @keyframes sunset-gloed{from{opacity:.55;transform:scale(.98)}to{opacity:.9;transform:scale(1.03)}}
   @keyframes thema-adem{from{opacity:.45;transform:scale(.98)}to{opacity:.8;transform:scale(1.04)}}
-  body.kerst #kerst-sterren{animation:kerst-twinkle 8s ease-in-out infinite alternate;filter:none}
-  body.kerst #kerst-sterren::after{animation-duration:11s}
-  @keyframes kerst-twinkle{from{opacity:.18;filter:none}to{opacity:.42;filter:none}}
+  body.kerst #thema-atmosfeer::after{inset:0;background-image:radial-gradient(1.6px 1.6px at 25px 35px,rgba(226,194,122,.9),transparent),radial-gradient(1.2px 1.2px at 90px 120px,rgba(255,255,255,.85),transparent),radial-gradient(1.8px 1.8px at 150px 65px,rgba(226,194,122,.8),transparent),radial-gradient(1.3px 1.3px at 45px 170px,rgba(255,255,255,.8),transparent),radial-gradient(1.5px 1.5px at 180px 145px,rgba(226,194,122,.85),transparent);background-size:190px 190px,230px 230px,210px 210px,250px 250px,270px 270px;animation:kerst-goud 7s ease-in-out infinite alternate}
+  @keyframes kerst-goud{from{opacity:.25}to{opacity:.6}}
+  body.kerst #kerst-sterren{animation:kerst-twinkle 4.8s ease-in-out infinite alternate;filter:drop-shadow(0 0 3px rgba(255,255,255,.35))}
+  body.kerst #kerst-sterren::after{animation-duration:6.5s}
+  @keyframes kerst-twinkle{from{opacity:.35;filter:drop-shadow(0 0 2px rgba(255,255,255,.25))}to{opacity:.85;filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}}
   .sneeuwvlok{text-shadow:none}
+  body.kerst .sneeuwvlok{text-shadow:0 0 .35rem rgba(255,255,255,.35)}
   @media(prefers-reduced-motion:reduce){
     #thema-atmosfeer::before,#thema-atmosfeer::after,body.kerst #kerst-sterren,body.kerst #kerst-sterren::after{animation:none!important}
     .sneeuwvlok{display:none}
@@ -1131,7 +1151,7 @@ const RELEASE_NOTES = {
   "v1.7": [
     "Eigen spaarpotten met doel, inleg, rente en einddatum; volle potjes worden automatisch opgenomen in de projectie.",
     "Nieuwe thema-kiezer in Instellingen: Licht, Donker, Kerst, Roze, Lente, Ocean en Sunset.",
-    "Kerstmodus met een rustige sterrenhemel, subtiele sneeuw en een warme lichtgloed.",
+    "Kerstmodus met vele fonkelende sterren, vallende sneeuw en een warme lichtgloed.",
     "Welkom-overlay met setup-wizard en profielkeuze; je identiteit wordt per apparaat onthouden.",
     "Inzichten in liquide versus niet-liquide vermogen en in vervroegd pensioen.",
     "De server legt de maand vast en stuurt mijlpalen eenmalig op de vastlegdag.",
@@ -3823,15 +3843,15 @@ function maakSneeuw(){
   if(typeof container.replaceChildren === "function") container.replaceChildren();
   else container.innerHTML = "";
   if(!kerstModus || typeof document.createElement !== "function") return;
-  for(let i=0; i<8; i++){
+  for(let i=0; i<14; i++){
     const vlok = document.createElement("span");
     vlok.className = "sneeuwvlok";
     vlok.textContent = "❄";
     vlok.style.left = `${Math.random()*100}%`;
-    vlok.style.animationDuration = `${18+Math.random()*10}s`;
-    vlok.style.animationDelay = `${-Math.random()*28}s`;
-    vlok.style.fontSize = `${0.45+Math.random()*0.45}rem`;
-    vlok.style.opacity = `${0.12+Math.random()*0.18}`;
+    vlok.style.animationDuration = `${12+Math.random()*8}s`;
+    vlok.style.animationDelay = `${-Math.random()*20}s`;
+    vlok.style.fontSize = `${0.55+Math.random()*0.5}rem`;
+    vlok.style.opacity = `${0.35+Math.random()*0.3}`;
     container.appendChild(vlok);
   }
 }
