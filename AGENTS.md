@@ -105,6 +105,12 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
   zowel in compacte als volledige modus).
 
+## Grafiekstapeling
+- Historie en Projectie sorteren gestackte lagen **per maand/projectiepunt**: niet-liquide onderop,
+  liquide bovenop; binnen beide groepen aflopend op bedrag, zodat grotere lagen lager liggen dan kleinere.
+- Kinderpotjes met dezelfde liquiditeit blijven één groep. Bij een mix splitsen ze in
+  `kidsNietLiquide` en `kidsLiquide`; totalen en de gezamenlijke projectie-toggle blijven behouden.
+
 ## Historie en maanddetails
 - Algemene en kinderpotjes hebben `createdAt`, `historieVoorAanmaak` en `historieMaanden`.
   Standaard tellen ze in maandtotalen, grafieken, mijlpalen en details pas vanaf de aanmaakmaand;

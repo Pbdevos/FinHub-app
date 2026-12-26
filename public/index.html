@@ -1321,7 +1321,8 @@ function potVooruit(start, settings, family = REAL_FAM){
   const inlegTotaal = peopleInleg(settings, family);
   let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
       belegd = num(start, "bux") + num(start, "ing");
-  const kidAmounts = kidsFor(family).map((kid) => savingsValue(kid, start));
+  const familyKids = kidsFor(family);
+  const kidAmounts = familyKids.map((kid) => savingsValue(kid, start));
   const kidOpgenomen = kidAmounts.map(() => false);
   const customPots = potsFor(family);
   const potAmounts = customPots.map((pot) => savingsValue(pot, start));
@@ -1346,7 +1347,7 @@ function potVooruit(start, settings, family = REAL_FAM){
         else { buffer = bufferDoel; spaar += inlegTotaal - ruimte; }
       }
       else{ spaar = spaar + inlegTotaal; }
-      kidsFor(family).forEach((kid, index) => {
+      familyKids.forEach((kid, index) => {
         const end = savingsEndIndex(kid);
         if(kidOpgenomen[index] || (end !== null && t >= end)){
           kidAmounts[index] = 0;
@@ -1378,12 +1379,13 @@ function potVooruit(start, settings, family = REAL_FAM){
     }
     const isForecast = t > t0;
     const kids = kidAmounts.reduce((sum, value) => sum + value, 0);
+    const kidsLiquide = familyKids.reduce((sum, kid, index) => sum + (kid.liquide === true ? kidAmounts[index] || 0 : 0), 0);
     const custom = potAmounts.reduce((sum, value) => sum + value, 0);
     const row = { label:`${MAANDEN[maand-1]} ${jaar}`, jaar, maand,
       totaal: isForecast ? null : buffer + spaar + belegd + kids + custom,
       forecast: buffer + spaar + belegd + kids + custom,
       buffer: isForecast ? null : buffer, bufferFc: buffer, spaarFc: spaar,
-      belegdFc: belegd, kids, potsFc:custom };
+      belegdFc: belegd, kids, kidsLiquide, kidsNietLiquide:kids-kidsLiquide, potsFc:custom };
     customPots.forEach((pot, index) => {
       row[pot.key] = isForecast ? null : potAmounts[index];
       row[potForecastKey(pot)] = potAmounts[index];
@@ -1485,6 +1487,27 @@ function toCsv(entries, family = REAL_FAM){
 
 /* ==================== Mini SVG-grafieken ==================== */
 function niceMax(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v/p; return Math.ceil(m<=1?1:m<=2?2:m<=5?5:10)*p; }
+function stackOrder(series, point){
+  return series.map((s, index) => ({s, index})).sort((a, b) => {
+    const liquidity = (a.s.liquide === true ? 1 : 0) - (b.s.liquide === true ? 1 : 0);
+    if(liquidity) return liquidity;
+    const size = (Number(point[b.s.key]) || 0) - (Number(point[a.s.key]) || 0);
+    return size || a.index - b.index;
+  }).map(item => item.s);
+}
+function stackLayerBounds(series, pts){
+  const bounds = new Map(series.map(s => [s, {lower:Array(pts.length).fill(0), upper:Array(pts.length).fill(0)}]));
+  pts.forEach((point, i) => {
+    let cumulative = 0;
+    for(const s of stackOrder(series, point)){
+      const bound = bounds.get(s);
+      bound.lower[i] = cumulative;
+      cumulative += Number(point[s.key]) || 0;
+      bound.upper[i] = cumulative;
+    }
+  });
+  return bounds;
+}
 
 function chart(data, series, opts){
   // Desktop: bredere, mindre hoge grafiek met kleinere teksten en dunnere lijnen
@@ -1527,13 +1550,12 @@ function chart(data, series, opts){
 
   const stackSeries = series.filter(s=>s.stack);
   if(stackSeries.length){
-    let cum = pts.map(()=>0);
+    const bounds = stackLayerBounds(stackSeries, pts);
     for(const s of stackSeries){
-      const nextCum = pts.map((d,i)=>cum[i] + (Number(d[s.key])||0));
-      const path = pts.map((d,i)=>`${i===0?"M":"L"}${X(i).toFixed(1)},${Y(nextCum[i]).toFixed(1)}`).join(" ")
-        + ` L${X(pts.length-1).toFixed(1)},${Y(cum[cum.length-1]??0)}` + pts.slice().reverse().map((d,i)=>`L${X(pts.length-1-i).toFixed(1)},${Y(cum[pts.length-1-i]).toFixed(1)}`).join(" ") + " Z";
-      el += `<path d="${path}" fill="${s.color}" fill-opacity="0.25" stroke="${s.color}" stroke-width="${1.5*lw}"/>`;
-      cum = nextCum;
+      const bound = bounds.get(s);
+      const path = pts.map((d,i)=>`${i===0?"M":"L"}${X(i).toFixed(1)},${Y(bound.upper[i]).toFixed(1)}`).join(" ")
+        + ` L${X(pts.length-1).toFixed(1)},${Y(bound.lower[bound.lower.length-1]??0)}` + pts.slice().reverse().map((d,i)=>`L${X(pts.length-1-i).toFixed(1)},${Y(bound.lower[bound.lower.length-1-i]).toFixed(1)}`).join(" ") + " Z";
+      el += `<path class="stack-layer" data-stack-key="${esc(s.key)}" data-liquide="${s.liquide === true}" d="${path}" fill="${s.color}" fill-opacity="0.25" stroke="${s.color}" stroke-width="${1.5*lw}"/>`;
     }
   }
   for(const s of series.filter(s=>!s.stack)){
@@ -2368,9 +2390,12 @@ function render(){
   const latest = sorted[sorted.length-1];
 
   const history = sorted.map(e=>{
+    const kids = kidsTotal(e, FAM);
+    const kidsLiquide = kidsFor(FAM).reduce((sum, kid) => sum + (kid.liquide === true ? savingsValue(kid, e) : 0), 0);
     const row = {
       label:`${MAANDEN[e.maand-1]} ${e.jaar}`, tijd:e.jaar*12+e.maand, jaar:e.jaar, maand:e.maand,
-      buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids:kidsTotal(e, FAM),
+      buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids,
+      kidsLiquide, kidsNietLiquide:kids-kidsLiquide,
       totaal:entryTotal(e, FAM),
     };
     potsFor(FAM).forEach(pot => { row[pot.key] = savingsHistorieActief(pot, e) ? num(e, pot.entryKey) : null; });
@@ -2907,14 +2932,28 @@ function render(){
 
   const totaalKleur = THEMA_DONKER.includes(thema) ? "#ffffff" : "#0f172a";
   potsFor(FAM).forEach(pot => { if(series[pot.key] === undefined) series[pot.key] = true; });
+  const kidChartSeries = (forecast = false) => {
+    const kids = kidsFor(FAM);
+    const liquide = kids.filter(kid => kid.liquide === true);
+    const nietLiquide = kids.filter(kid => kid.liquide !== true);
+    const suffix = forecast ? " (verwacht)" : "";
+    const style = {seriesKey:"kids", ...(forecast ? {width:3, dash:"8 5"} : {})};
+    if(!liquide.length || !nietLiquide.length) return [{
+      key:"kids", ...style, name:KIND_NAMEN+suffix, color:"#EC4899", liquide:liquide.length > 0, stack:"1",
+    }];
+    return [
+      {key:"kidsNietLiquide", ...style, name:`${KIND_NAMEN} (niet liquide)${suffix}`, color:"#EC4899", liquide:false, stack:"1"},
+      {key:"kidsLiquide", ...style, name:`${KIND_NAMEN} (liquide)${suffix}`, color:"#EC4899", liquide:true, stack:"1"},
+    ];
+  };
   const projSeries = [
     {key:"totaal",seriesKey:"totaal",name:"Werkelijk",color:totaalKleur,width:3},
     {key:"forecast",seriesKey:"totaal",name:"Verwacht (totaal)",color:totaalKleur,width:3,dash:"8 5"},
-    {key:"belegdFc",seriesKey:"belegd",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5",stack:"1"},
-    {key:"kids",seriesKey:"kids",name:KIND_NAMEN+" (verwacht)",color:"#EC4899",width:3,dash:"8 5",stack:"1"},
-    {key:"spaarFc",seriesKey:"spaar",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5",stack:"1"},
-    {key:"bufferFc",seriesKey:"buffer",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5",stack:"1"},
-    ...potsFor(FAM).map(pot => ({key:potForecastKey(pot),seriesKey:pot.key,name:`${pot.naam} (verwacht)`,color:pot.kleur,width:2,dash:"8 5",stack:"1"})),
+    {key:"belegdFc",seriesKey:"belegd",name:"Beleggingen (verwacht)",color:"#FA500F",width:3,dash:"8 5",liquide:false,stack:"1"},
+    ...kidChartSeries(true),
+    {key:"spaarFc",seriesKey:"spaar",name:"Spaargeld (verwacht)",color:"#3AA475",width:3,dash:"8 5",liquide:true,stack:"1"},
+    {key:"bufferFc",seriesKey:"buffer",name:"Buffer (verwacht)",color:"#2A9AF0",width:3,dash:"8 5",liquide:true,stack:"1"},
+    ...potsFor(FAM).map(pot => ({key:potForecastKey(pot),seriesKey:pot.key,name:`${pot.naam} (verwacht)`,color:pot.kleur,width:2,dash:"8 5",liquide:pot.liquide === true,stack:"1"})),
   ];
   const projToggles = [
     {key:"totaal",label:"Totaal",kleur:totaalKleur},{key:"belegd",label:"Beleggingen",kleur:"#FA500F"},
@@ -3243,20 +3282,21 @@ function render(){
       </div>
     </div>`;
 
+  const historySeries = [
+    {key:"belegd", name:"Belegd", legend:"Beleggingen", color:"#FA500F", liquide:false, stack:"1"},
+    ...kidChartSeries(false),
+    {key:"spaar", name:"Spaargeld", color:"#3AA475", liquide:true, stack:"1"},
+    {key:"buffer", name:"Buffer", legend:"Noodbuffer", color:"#2A9AF0", liquide:true, stack:"1"},
+    ...potsFor(FAM).map(pot => ({key:pot.key, name:pot.naam, color:pot.kleur, liquide:pot.liquide === true, stack:"1"})),
+  ];
   const historie = `
     ${history.length>1 ? `
     <div class="card" ${inklapAttrs("toggleHistChart")} style="margin-bottom:.5rem">
       ${sectieKop("Historie", latest?eur(totaalNu):"", histChartOpen, "toggleHistChart()", "Historie-grafiek")}
       ${histChartOpen ? `
-      ${chart(histFiltered, [
-        {key:"belegd",name:"Belegd",color:"#FA500F",stack:"1"},
-        {key:"kids",name:KIND_NAMEN,color:"#EC4899",stack:"1"},
-        {key:"spaar",name:"Spaargeld",color:"#3AA475",stack:"1"},
-        {key:"buffer",name:"Buffer",color:"#2A9AF0",stack:"1"},
-        ...potsFor(FAM).map(pot => ({key:pot.key,name:pot.naam,color:pot.kleur,stack:"1"})),
-      ], { height:480, step:num(UI, "historyChartStep"), id:"hist" })}
+      ${chart(histFiltered, historySeries, { height:480, step:num(UI, "historyChartStep"), id:"hist" })}
       <div class="pillrow" style="margin-top:.45rem;gap:.75rem;flex-wrap:wrap">
-        ${[["Beleggingen","#FA500F"],["Kinderpotjes","#EC4899"],["Spaargeld","#3AA475"],["Noodbuffer","#2A9AF0"], ...potsFor(FAM).map(pot => [pot.naam,pot.kleur])].map(l=>`
+        ${historySeries.map(s => [s.legend || s.name, s.color]).map(l=>`
         <span class="muted" style="font-size:.65rem;font-weight:600;display:inline-flex;align-items:center;gap:.3rem">
           <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${esc(l[0])}
         </span>`).join("")}
@@ -3443,7 +3483,7 @@ function render(){
 
   document.querySelectorAll("svg[data-chart]").forEach(svg=>{
     const id = svg.dataset.chart;
-    if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:[{key:"belegd",name:"Belegd",color:"#FA500F"},{key:"kids",name:KIND_NAMEN,color:"#EC4899"},{key:"spaar",name:"Spaargeld",color:"#3AA475"},{key:"buffer",name:"Buffer",color:"#2A9AF0"}, ...potsFor(FAM).map(pot => ({key:pot.key,name:pot.naam,color:pot.kleur}))]});
+    if(id==="hist") svg.dataset.tip = JSON.stringify({data:histFiltered, series:historySeries});
     if(id==="proj") svg.dataset.tip = JSON.stringify({data:projFiltered, series:projSeries});
   });
   wireTooltips();

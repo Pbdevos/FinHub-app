@@ -155,6 +155,48 @@ const jaarGrafiek = context.chart([
 ], [{key:"totaal", name:"Totaal", color:"#2A9AF0"}], {height:300, id:"jaar-test"});
 assert.strictEqual((jaarGrafiek.match(/class="jaarlijn"/g) || []).length, 1, "een jaarovergang krijgt precies één verticale jaarlijn");
 assert.ok(jaarGrafiek.includes('class="jaarlijn"') && jaarGrafiek.includes('stroke-dasharray="4 4"'), "de jaarlijn blijft een subtiele gestippelde lijn");
+const stapelSeries = [
+  {key:"smallLiquid", name:"Klein liquide", color:"#111111", liquide:true, stack:"1"},
+  {key:"smallNon", name:"Klein niet-liquide", color:"#222222", liquide:false, stack:"1"},
+  {key:"bigLiquid", name:"Groot liquide", color:"#333333", liquide:true, stack:"1"},
+  {key:"bigNon", name:"Groot niet-liquide", color:"#444444", liquide:false, stack:"1"},
+];
+const stapelPunten = [
+  {label:"m1", jaar:2025, maand:1, smallLiquid:200, smallNon:1000, bigLiquid:800, bigNon:100},
+  {label:"m2", jaar:2025, maand:2, smallLiquid:900, smallNon:100, bigLiquid:100, bigNon:1000},
+];
+assert.strictEqual(JSON.stringify(context.stackOrder(stapelSeries, stapelPunten[0]).map(s => s.key)), '["smallNon","bigNon","bigLiquid","smallLiquid"]', "niet-liquide staat onderop en liquide bovenop, binnen groepen groot naar klein");
+assert.strictEqual(JSON.stringify(context.stackOrder(stapelSeries, stapelPunten[1]).map(s => s.key)), '["bigNon","smallNon","smallLiquid","bigLiquid"]', "de volgorde wisselt mee met de saldi");
+const stapelBounds = context.stackLayerBounds(stapelSeries, stapelPunten);
+const bound = key => stapelBounds.get(stapelSeries.find(s => s.key === key));
+assert.strictEqual(bound("smallNon").lower[0], 0);
+assert.strictEqual(bound("smallNon").lower[1], 1000, "de voorheen grootste niet-liquide pot schuift omhoog");
+assert.strictEqual(bound("bigNon").lower[0], 1000);
+assert.strictEqual(bound("bigNon").lower[1], 0, "de nieuwe grootste niet-liquide pot komt onderop");
+assert.strictEqual(bound("bigLiquid").lower[0], 1100);
+assert.strictEqual(bound("bigLiquid").lower[1], 2000, "ook liquide lagen wisselen dynamisch");
+assert.strictEqual(bound("smallLiquid").lower[0], 1900);
+assert.strictEqual(bound("smallLiquid").lower[1], 1100);
+assert.strictEqual(bound("bigLiquid").upper[1], 2100, "de totale stapelhoogte blijft behouden");
+const stapelSvg = context.chart(stapelPunten, stapelSeries, {height:300, id:"stapel-test"});
+assert.strictEqual((stapelSvg.match(/class="stack-layer"/g) || []).length, 4, "elke reeks krijgt een eigen stapellaag");
+assert.ok(stapelSvg.includes('data-stack-key="smallNon" data-liquide="false"') && stapelSvg.includes('data-stack-key="smallLiquid" data-liquide="true"'), "lagen dragen hun sleutel en liquiditeit");
+const mixedKids = [
+  {...config.kids[0], id:"kid_nonliquid", key:"kid_nonliquid", naam:"Niet-liquide kind", liquide:false, inlegKey:"inleg_kid_nonliquid", doelKey:"doel_kid_nonliquid"},
+  {...config.kids[0], id:"kid_liquid", key:"kid_liquid", naam:"Liquide kind", liquide:true, inlegKey:"inleg_kid_liquid", doelKey:"doel_kid_liquid"},
+];
+const mixedContext = makeContext({...config, kids:mixedKids, pots:[], entries:config.entries.map(entry => ({...entry, kid_nonliquid:100, kid_liquid:50})), settings:{...config.settings, inleg_kid_nonliquid:10, doel_kid_nonliquid:1000, inleg_kid_liquid:20, doel_kid_liquid:1000}});
+mixedContext.setTab("historie");
+const mixedHistoryHtml = mixedContext.elements.get("app").innerHTML;
+assert.ok(mixedHistoryHtml.includes('data-stack-key="kidsNietLiquide" data-liquide="false"'), "Historie splitst niet-liquide kinderpotjes af");
+assert.ok(mixedHistoryHtml.includes('data-stack-key="kidsLiquide" data-liquide="true"'), "Historie splitst liquide kinderpotjes af");
+mixedContext.setTab("projectie");
+const mixedProjectieHtml = mixedContext.elements.get("app").innerHTML;
+assert.ok(mixedProjectieHtml.includes('data-stack-key="kidsNietLiquide" data-liquide="false"'), "Projectie splitst niet-liquide kinderpotjes af");
+assert.ok(mixedProjectieHtml.includes('data-stack-key="kidsLiquide" data-liquide="true"'), "Projectie splitst liquide kinderpotjes af");
+mixedContext.toggleSeries("kids");
+const mixedProjectieZonderKidsHtml = mixedContext.elements.get("app").innerHTML;
+assert.ok(!mixedProjectieZonderKidsHtml.includes('data-stack-key="kidsNietLiquide"') && !mixedProjectieZonderKidsHtml.includes('data-stack-key="kidsLiquide"'), "de gezamenlijke projectie-toggle verbergt beide kinderpotlagen");
 assert.ok(pageSource.includes(".dark .bar{background:#1e293b}"), "andere voortgangsbalken behouden hun rustige dark-mode track");
 assert.ok(pageSource.includes(".dark .noodbuffer-voortgang,.dark .hypotheek-voortgang,.dark .hypotheek-compact-voortgang{background:#243349}"), "alleen noodbuffer en hypotheek krijgen een subtiel zichtbare track");
 assert.ok(legacyDarkContext.elements.get("app").innerHTML.includes('class="bar noodbuffer-voortgang"'), "de noodbufferbalk heeft een eigen dark-mode track");
@@ -424,6 +466,7 @@ context.setTab("historie");
 const historyHtml = context.elements.get("app").innerHTML;
 assert.ok(historyHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, toggleHistChart)"'), "de historie-grafiek is via de hele kaart te bedienen");
 assert.ok(historyHtml.includes('class="periode-slider periode-slider-reverse"') && historyHtml.includes("setHistoryRangeIdx"), "Historie gebruikt de omgekeerde periode-schuif");
+assert.ok(historyHtml.includes('data-stack-key="kids" data-liquide="false"'), "kinderpotjes met gelijke liquiditeit blijven één niet-liquide laag");
 assert.ok(historyHtml.includes("history-month"));
 assert.ok(historyHtml.includes("history-meta"));
 assert.ok(historyHtml.includes('title="1 opmerking"'));
