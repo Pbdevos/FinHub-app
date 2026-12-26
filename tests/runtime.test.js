@@ -91,16 +91,14 @@ assert.ok(!releaseFeedHtml.includes("v1.7.6 uitgebracht"), "de huidige tussenver
 const kerstContext = makeContext(config, { "finhub-thema": "kerst" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.api.getThema(), "kerst");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 12, "subtiele sneeuw: 12 vlokken");
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 8, "rustige sneeuw: 8 vlokken");
 assert.ok(kerstContext.elements.get("kerst-sneeuw").children.every(v => v.className === "sneeuwvlok"));
 const pageSource = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
 assert.ok(pageSource.includes("body.kerst .card{"));
 assert.ok(pageSource.includes("body.kerst{"));
 assert.ok(pageSource.includes("kerst-sterren"), "sterrenhemel aanwezig");
-assert.ok(pageSource.includes("kerst-twinkle"), "fonkel-animatie aanwezig");
-assert.ok(pageSource.includes("animation:kerst-twinkle 3.5s"), "de sterren fonkelen sneller");
-assert.ok(pageSource.includes("@keyframes kerst-twinkle{from{opacity:.15"), "de fonkeling heeft meer contrast");
-assert.ok(pageSource.includes("drop-shadow(0 0 5px rgba(255,255,255,.8))"), "de sterren krijgen een sterkere gloed");
+assert.ok(pageSource.includes("animation:kerst-twinkle 8s"), "de sterren fonkelen langzaam en rustig");
+assert.ok(pageSource.includes("@keyframes kerst-twinkle{from{opacity:.18;filter:none}to{opacity:.42;filter:none}}"), "de fonkeling blijft laag in contrast zonder harde gloed");
 assert.ok(pageSource.includes(".vaste-potten{gap:.5rem}"), "vaste potten hebben minder tussenruimte op mobiel");
 assert.ok(pageSource.includes(".vaste-pot{padding:.55rem .65rem}"), "vaste potten hebben minder padding op mobiel");
 assert.ok(pageSource.includes(".vaste-pot-details{margin-top:.2rem}"), "vaste potdetails hebben minder marge op mobiel");
@@ -108,6 +106,50 @@ assert.ok(pageSource.includes("body.thema-roze{"), "roze thema aanwezig");
 assert.ok(pageSource.includes("body.thema-lente{"), "lente thema aanwezig");
 assert.ok(pageSource.includes("body.thema-ocean{"), "ocean thema aanwezig");
 assert.ok(pageSource.includes("body.thema-sunset{"), "sunset thema aanwezig");
+const refinementStart = pageSource.indexOf("  body.kerst{\n    --t-bg:#081226");
+assert.ok(refinementStart >= 0, "de gezamenlijke thema-verfijning is aanwezig");
+const refinementCss = pageSource.slice(refinementStart, pageSource.indexOf("</style>", refinementStart));
+const themeSelectors = {kerst:"body.kerst", roze:"body.thema-roze", lente:"body.thema-lente", ocean:"body.thema-ocean", sunset:"body.thema-sunset"};
+const themeVariables = selector => {
+  const start = refinementCss.indexOf(`  ${selector}{`);
+  const end = refinementCss.indexOf("\n  }", start);
+  assert.ok(start >= 0 && end > start, `${selector}: themavariabelen zijn vindbaar`);
+  const block = refinementCss.slice(start, end);
+  return Object.fromEntries([...block.matchAll(/--(t-[\w-]+):([^;}+]+)/g)].map(match => [match[1], match[2].trim()]));
+};
+const luminance = hex => {
+  const normalized = hex.length === 4 ? `#${hex.slice(1).split("").map(value => value + value).join("")}` : hex;
+  const values = normalized.match(/[a-f\d]{2}/gi).map(value => parseInt(value, 16) / 255).map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+};
+const contrast = (a, b) => {
+  const high = Math.max(luminance(a), luminance(b)), low = Math.min(luminance(a), luminance(b));
+  return (high + 0.05) / (low + 0.05);
+};
+for(const [theme, selector] of Object.entries(themeSelectors)){
+  const variables = themeVariables(selector);
+  const fillContrast = contrast(variables["t-slider-fill"], variables["t-card"]);
+  const trackContrast = contrast(variables["t-track"], variables["t-card"]);
+  const borderContrast = contrast(variables["t-border"], variables["t-card"]);
+  assert.ok(fillContrast > trackContrast * 1.5, `${theme}: het gebruikte slider-deel is duidelijk prominenter dan het ongevulde deel`);
+  assert.ok(borderContrast < 1.6 && borderContrast < fillContrast, `${theme}: panelranden blijven subtieler dan de slider-vulling`);
+  assert.ok(contrast(variables["t-text"], variables["t-card"]) >= 7, `${theme}: hoofdtekst blijft goed leesbaar`);
+  assert.ok(contrast(variables["t-muted"], variables["t-card"]) >= 4.5 && contrast(variables["t-muted"], variables["t-card2"]) >= 4.5, `${theme}: kleine tekst heeft voldoende contrast op beide oppervlakken`);
+  assert.ok(contrast(variables["t-accent"], "#fff") >= 4.5, `${theme}: witte tekst op actieve knoppen blijft leesbaar`);
+}
+assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
+assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
+assert.ok(pageSource.includes('const THEMA_DONKER = ["donker","kerst"]'), "Ocean wordt als licht thema behandeld");
+assert.ok(pageSource.includes("background:linear-gradient(to right,var(--t-slider-fill) 0 var(--periode-pct),var(--t-track) var(--periode-pct) 100%)"), "projectie-sliders vullen met de thema-accentkleur en laten de rest subtiel");
+assert.ok(refinementCss.includes(".periode-slider input[type=range]::-moz-range-track{height:.35rem;border:0;border-radius:9999px;background:var(--t-track)}"), "Firefox gebruikt een subtiele ongevulde projectie-track");
+assert.ok(refinementCss.includes(".periode-slider input[type=range]::-moz-range-progress{height:.35rem;border-radius:9999px;background:var(--t-slider-fill)}"), "Firefox geeft het gebruikte projectie-deel de accentkleur");
+assert.strictEqual(refinementCss.split("background:linear-gradient(to right,var(--t-track) 0 var(--periode-pct),var(--t-slider-fill) var(--periode-pct) 100%)").length - 1, 2, "WebKit en Firefox houden bij historie de vulling richting nu en een subtiele linkerkant");
+assert.ok(pageSource.includes("#thema-atmosfeer{display:none;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}"), "themadecoratie blijft niet-interactief");
+assert.ok(pageSource.includes('<div id="thema-atmosfeer" aria-hidden="true"></div>'), "de decoratielaag is altijd aanwezig maar alleen per thema zichtbaar");
+for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed"]){
+  assert.ok(refinementCss.includes(marker), `unieke subtiele thema-decoratie: ${marker}`);
+}
+assert.ok(refinementCss.includes("@media(prefers-reduced-motion:reduce)") && refinementCss.includes("#thema-atmosfeer::before,#thema-atmosfeer::after"), "alle thema-animaties respecteren reduced motion");
 assert.ok(pageSource.includes(".dark .periode-slider input[type=range]::-webkit-slider-runnable-track{height:.35rem;border-radius:9999px;background:linear-gradient(to right,#94a3b8 0 var(--periode-pct),#243349 var(--periode-pct) 100%)}"), "WebKit toont een lichte vulling en donkere ongevulde periode-track");
 assert.ok(pageSource.includes(".dark .periode-slider input[type=range]::-moz-range-track{height:.35rem;border:0;border-radius:9999px;background:#243349}"), "Firefox gebruikt een donkere ongevulde periode-track");
 assert.ok(pageSource.includes(".dark .periode-slider input[type=range]::-moz-range-progress{height:.35rem;border-radius:9999px;background:#94a3b8}"), "Firefox gebruikt een lichtere gevulde periode-track");
