@@ -191,6 +191,12 @@
   .history-delta,.history-total{white-space:nowrap}
   .ptick:hover{color:var(--slate-700)}
   .ptick.on{color:var(--slate-900)}
+  .periode-slider-reverse input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;accent-color:var(--slate-700)}
+  .periode-slider-reverse input[type=range]::-webkit-slider-runnable-track{height:.35rem;border:0;border-radius:9999px;background:linear-gradient(to right,var(--slate-200) 0 var(--periode-pct),var(--slate-700) var(--periode-pct) 100%)}
+  .periode-slider-reverse input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:.9rem;height:.9rem;margin-top:-.275rem;border:0;border-radius:50%;background:var(--slate-900)}
+  .periode-slider-reverse input[type=range]::-moz-range-track{height:.35rem;border:0;border-radius:9999px;background:linear-gradient(to right,var(--slate-200) 0 var(--periode-pct),var(--slate-700) var(--periode-pct) 100%)}
+  .periode-slider-reverse input[type=range]::-moz-range-progress{background:transparent}
+  .periode-slider-reverse input[type=range]::-moz-range-thumb{width:.9rem;height:.9rem;border:0;border-radius:50%;background:var(--slate-900)}
 
   /* ---------- Dark mode ---------- */
   body.dark{background:#0f172a;color:#e2e8f0}
@@ -256,6 +262,9 @@
   .dark .periode-slider input[type=range]::-moz-range-track{height:.35rem;border:0;border-radius:9999px;background:#243349}
   .dark .periode-slider input[type=range]::-moz-range-progress{height:.35rem;border-radius:9999px;background:#94a3b8}
   .dark .periode-slider input[type=range]::-moz-range-thumb{width:.9rem;height:.9rem;border:0;border-radius:50%;background:#cbd5e1}
+  .dark .periode-slider-reverse input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,#243349 0 var(--periode-pct),#94a3b8 var(--periode-pct) 100%)}
+  .dark .periode-slider-reverse input[type=range]::-moz-range-track{background:linear-gradient(to right,#243349 0 var(--periode-pct),#94a3b8 var(--periode-pct) 100%)}
+  .dark .periode-slider-reverse input[type=range]::-moz-range-progress{background:transparent}
   .dark .toggle.on{background:#10b981}
   body.dark button{color:#e2e8f0}
   body.dark [style*="color:var(--slate-700)"]{color:#e2e8f0 !important}
@@ -1744,6 +1753,37 @@ function periodeSlider(key, fn){
   </div>`;
 }
 
+const HISTORIE_PERIODEN = [
+  {key:"alles", label:"Alles", tick:"alles"},
+  {key:"10j", label:"10 jaar", tick:"10j"},
+  {key:"5j", label:"5 jaar", tick:"5j"},
+  {key:"1j", label:"1 jaar", tick:"1j"},
+  {key:"3m", label:"3 maanden", tick:"3m"},
+  {key:"1m", label:"Nu", tick:"nu"},
+];
+function historiePeriodeIdx(key){
+  const index = HISTORIE_PERIODEN.findIndex(periode => periode.key === key);
+  return index < 0 ? 2 : index;
+}
+function historieSlider(key){
+  const idx = historiePeriodeIdx(key), n = HISTORIE_PERIODEN.length;
+  return `<div class="periode-slider periode-slider-reverse" style="width:100%;--periode-pct:${(idx/(n-1)*100).toFixed(2)}%">
+    <div class="flexrow" style="gap:.6rem">
+      <b class="historie-selected-label" style="font-size:.8rem;white-space:nowrap">${HISTORIE_PERIODEN[idx].label}</b>
+      <input type="range" min="0" max="${n-1}" step="1" value="${idx}"
+        onchange="setHistoryRangeIdx(Number(this.value))" aria-label="Historieperiode" style="flex:1;min-width:0">
+      <b class="historie-nu-label" style="font-size:.8rem;white-space:nowrap">Nu</b>
+    </div>
+    <div style="position:relative;height:1.1rem;margin:.1rem .5rem 0">
+      ${HISTORIE_PERIODEN.map((periode,i)=>{
+        const anchor = i===0 ? "left:0" : i===n-1 ? "right:0" : `left:${(i/(n-1)*100).toFixed(2)}%;transform:translateX(-50%)`;
+        return `<button class="ptick ${i===idx?"on":""}" style="position:absolute;${anchor};top:0"
+          onclick="setHistoryRangeIdx(${i})" title="${periode.label}" aria-label="${periode.label}">${periode.tick}</button>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+
 function sortedEntries(){ return state.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)); }
 
 function setSettings(patch){
@@ -3221,7 +3261,7 @@ function render(){
           <span class="dot" style="width:.5rem;height:.5rem;background:${l[1]}"></span>${esc(l[0])}
         </span>`).join("")}
       </div>
-      <div style="margin-top:.4rem">${periodeSlider(range,"setRangeIdx")}</div>` : ""}
+      <div style="margin-top:.4rem">${historieSlider(range)}</div>` : ""}
     </div>` : ""}
     ${geschiedenisLijst}
     ${msg?`<div class="msg">${msg}</div>`:""}`;
@@ -3413,6 +3453,12 @@ function render(){
 function setTab(t){ tab = t; detailId = null; detailEdit = false; msg = ""; render(); }
 function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
+function setHistoryRangeIdx(i){
+  const periode = HISTORIE_PERIODEN[i];
+  if(!periode) return;
+  range = periode.key;
+  render();
+}
 function setProjRangeIdx(i){ projRange = PERIODES[i].key; render(); }
 function toggleSeries(k){ series[k] = !series[k]; render(); }
 function toggleInfo(k){ infoOpen[k] = !infoOpen[k]; render(); }
@@ -3810,7 +3856,7 @@ if("serviceWorker" in navigator){
 sync();
 initPush();
 
-window.setTab = setTab; window.toggleSettingsTab = toggleSettingsTab; window.setRangeIdx = setRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
+window.setTab = setTab; window.toggleSettingsTab = toggleSettingsTab; window.setRangeIdx = setRangeIdx; window.setHistoryRangeIdx = setHistoryRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
 window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;

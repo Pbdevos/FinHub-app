@@ -116,6 +116,9 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   en er worden geen nieuwe maandentries aangemaakt. `historieMaanden` begrenst welke oude maanden
   meetellen; een legacy-toggle zonder maanden blijft alle ruwe historie toestaan. Annuleren wijzigt
   niets. De regel is gespiegeld in `pots.js` en `mijlpalen.js`.
+- De historie-schuif loopt van **alles** links via **10j, 5j, 1j en 3m** naar **nu** rechts;
+  het gekozen periode-label staat links en de vulling loopt richting nu. Projectie behoudt de
+  bestaande periode-schuif.
 - Historie- en komende-maanddetails openen in dezelfde scrollbare blur-popup (`detail-popup`),
   met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties. Sluiten of een tabwissel
   sluit de popup.
