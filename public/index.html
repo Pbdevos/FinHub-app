@@ -1382,10 +1382,12 @@ function mergeStates(local, remote){
 }
 
 async function sync(){
+  if(AUTH.vergrendeld) return;
   if(!navigator.onLine) { SYNC.status = state.entries ? "pending" : "off"; render(); return; }
   SYNC.status = "busy";
   try{
     const res = await fetch("/api/state", { headers: { "Cache-Control":"no-store" } });
+    if(res.status === 401){ vergrendelNu(); return; }
     if(!res.ok) throw new Error("server onbereikbaar");
     const remote = await res.json();
     const merged = mergeStates(state, remote);
@@ -2596,6 +2598,12 @@ function renderWelcomeOverlay(s){
 }
 
 function render(){
+  if(AUTH.vergrendeld){
+    document.getElementById("app").innerHTML = lockscreenHtml();
+    const veld = document.getElementById(authAdminModus ? "admin-invoer" : "pin-invoer");
+    if(veld && typeof veld.focus === "function") veld.focus();
+    return;
+  }
   const D = demoMode && DEMO ? demoState : state;
   const FAM = demoMode && DEMO ? {...demoState.family, kids:normKids(demoState.family.kids), pots:normPots(demoState.family.pots)} : REAL_FAM;
   const KIND_NAMEN = "Kinderpotjes";
@@ -3673,6 +3681,46 @@ function render(){
             <button class="toggle ${demoMode?"on":""}" onclick="toggleDemo()" aria-label="Demo-modus aan/uit"><span></span></button>
           </div>
           ${demoMode?`<div class="demo" style="margin-top:.4rem">⚠ Demo-modus is actief: alle bedragen zijn verzonnen en wijzigingen worden niet opgeslagen.</div>`:""}
+          ${DEMO?`<div class="flexrow" style="margin-top:.4rem">
+            <button type="button" class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="resetDemoData()">Demo-data herstellen</button>
+          </div>`:""}
+        </div>
+
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;align-items:center">
+            <span style="font-size:.85rem;font-weight:600">Beveiliging</span>
+            ${AUTH.actief?`<span class="badge ok">Aan</span>`:`<span class="badge">Uit</span>`}
+          </div>
+          ${pinForm ? `
+          <div style="margin-top:.5rem">
+            <p class="muted" style="font-size:.75rem">${pinForm === "uitschakelen"
+              ? "Bevestig met de huidige code (of als beheerder) om de beveiliging uit te schakelen."
+              : pinForm === "wijzigen"
+                ? "Kies een nieuwe 6-cijferige code en admin-code."
+                : "Kies een 6-cijferige code voor dagelijkse toegang en een admin-code voor de beheerder. Met de admin-code kun je altijd binnenkomen en de code resetten."}</p>
+            ${pinForm !== "instellen" && !AUTH.admin ? `
+            <label class="welcome-label" for="pin-huidig">Huidige code</label>
+            <input id="pin-huidig" class="welcome-input" type="password" inputmode="numeric" maxlength="6" autocomplete="off">` : ""}
+            ${pinForm !== "uitschakelen" ? `
+            <label class="welcome-label" for="pin-nieuw">Nieuwe 6-cijferige code</label>
+            <input id="pin-nieuw" class="welcome-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+            <label class="welcome-label" for="pin-admin">Admin-code (minimaal 6 tekens)</label>
+            <input id="pin-admin" class="welcome-input" type="password" autocomplete="off">` : ""}
+            <div class="flexrow" style="gap:.4rem;margin-top:.6rem">
+              <button type="button" class="btn green" style="padding:.35rem .7rem;font-size:.78rem" onclick="submitPinForm()">${pinForm === "uitschakelen" ? "Uitschakelen" : "Opslaan"}</button>
+              <button type="button" class="btn outline" style="padding:.35rem .7rem;font-size:.78rem" onclick="sluitPinForm()">Annuleren</button>
+            </div>
+          </div>` : `
+          <p class="muted" style="font-size:.72rem;margin-top:.35rem">${AUTH.actief
+            ? "Bij het openen van de app is de 6-cijferige code verplicht. De beheerder kan altijd inloggen met de admin-code."
+            : "Beveilig de app met een 6-cijferige code die bij elke opening gevraagd wordt."}</p>
+          <div class="flexrow" style="gap:.4rem;margin-top:.45rem;flex-wrap:wrap">
+            ${AUTH.actief
+              ? `<button type="button" class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="toonPinForm('wijzigen')">Code wijzigen</button>
+                 <button type="button" class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="toonPinForm('uitschakelen')">Uitschakelen</button>`
+              : `<button type="button" class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="toonPinForm('instellen')">Beveiliging instellen</button>`}
+          </div>`}
+          ${msg?`<div class="msg" style="margin-top:.5rem">${msg}</div>`:""}
         </div>
 
         <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
@@ -3729,7 +3777,7 @@ function render(){
 }
 
 /* ==================== Acties ==================== */
-function setTab(t){ tab = t; detailId = null; detailEdit = false; potFormOpen = false; potForm = nieuwPotForm(); msg = ""; render(); }
+function setTab(t){ tab = t; detailId = null; detailEdit = false; potFormOpen = false; potForm = nieuwPotForm(); pinForm = null; msg = ""; render(); }
 function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setHistoryRangeIdx(i){
@@ -4090,6 +4138,157 @@ function autoPilot(){
   saveLocal(state); pushSoon(); render();
 }
 
+/* ==================== Beveiliging (PIN) ==================== */
+const AUTH = { vergrendeld:false, actief:false, admin:false };
+const PIN_FLAG = "finhub-pin-actief";
+const UNLOCK_FLAG = "finhub-ontgrendeld";
+let authMsg = "", authAdminModus = false, pinForm = null;
+
+function pinActiefLokaal(){
+  try{ return localStorage.getItem(PIN_FLAG) === "1"; }catch(e){ return false; }
+}
+function sessiesOntgrendeld(){
+  try{ return sessionStorage.getItem(UNLOCK_FLAG) === "1"; }catch(e){ return false; }
+}
+function markeerOntgrendeld(){
+  try{
+    sessionStorage.setItem(UNLOCK_FLAG, "1");
+    localStorage.setItem(PIN_FLAG, "1");
+  }catch(e){}
+}
+function vergrendelNu(){
+  try{ sessionStorage.removeItem(UNLOCK_FLAG); }catch(e){}
+  AUTH.vergrendeld = true;
+  AUTH.admin = false;
+  authMsg = "";
+  authAdminModus = false;
+  render();
+}
+function setAuthAdminModus(v){ authAdminModus = v; authMsg = ""; render(); }
+
+function lockscreenHtml(){
+  return `<div class="welcome-overlay" role="dialog" aria-modal="true" aria-label="Vergrendeld">
+    <div class="welcome-card">
+      <h2 class="welcome-title">🔒 Financiële Hub is vergrendeld</h2>
+      ${authAdminModus ? `
+        <p class="welcome-sub muted">Voer de admin-code in om als beheerder verder te gaan.</p>
+        <label class="welcome-label" for="admin-invoer">Admin-code</label>
+        <input id="admin-invoer" class="welcome-input" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')stuurAdminCode()">
+        <button class="welcome-btn-primary" onclick="stuurAdminCode()">Ontgrendel als beheerder</button>
+        <button class="welcome-btn-secondary" onclick="setAuthAdminModus(false)">Terug naar code-invoer</button>
+      ` : `
+        <p class="welcome-sub muted">Voer de 6-cijferige code in om verder te gaan.</p>
+        <label class="welcome-label" for="pin-invoer">Code</label>
+        <input id="pin-invoer" class="welcome-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" onkeydown="if(event.key==='Enter')stuurPin()">
+        <button class="welcome-btn-primary" onclick="stuurPin()">Ontgrendel</button>
+        <button class="welcome-btn-secondary" onclick="setAuthAdminModus(true)">Beheerder? Log in met admin-code</button>
+      `}
+      ${authMsg?`<p class="muted" style="font-size:.78rem;margin-top:.6rem">${esc(authMsg)}</p>`:""}
+    </div>
+  </div>`;
+}
+
+async function stuurPin(){
+  const veld = document.getElementById("pin-invoer");
+  const pin = (veld ? veld.value : "").trim();
+  authMsg = "";
+  if(!/^\d{6}$/.test(pin)){ authMsg = "Voer de 6-cijferige code in."; render(); return; }
+  try{
+    const res = await fetch("/api/auth/unlock", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ pin }) });
+    const d = await res.json().catch(()=>({}));
+    if(!res.ok){ authMsg = d.error || "Ontgrendelen mislukt."; render(); return; }
+    markeerOntgrendeld();
+    AUTH.vergrendeld = false; AUTH.actief = true; AUTH.admin = false;
+    authMsg = "";
+    startApp();
+  }catch(e){
+    authMsg = "Server onbereikbaar. Je moet verbinding hebben met het thuisnetwerk om te ontgrendelen.";
+    render();
+  }
+}
+
+async function stuurAdminCode(){
+  const veld = document.getElementById("admin-invoer");
+  const code = (veld ? veld.value : "").trim();
+  authMsg = "";
+  if(!code){ authMsg = "Voer de admin-code in."; render(); return; }
+  try{
+    const res = await fetch("/api/auth/admin", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ code }) });
+    const d = await res.json().catch(()=>({}));
+    if(!res.ok){ authMsg = d.error || "Ontgrendelen mislukt."; render(); return; }
+    markeerOntgrendeld();
+    AUTH.vergrendeld = false; AUTH.actief = true; AUTH.admin = true;
+    authMsg = ""; authAdminModus = false;
+    startApp();
+  }catch(e){
+    authMsg = "Server onbereikbaar. Je moet verbinding hebben met het thuisnetwerk om te ontgrendelen.";
+    render();
+  }
+}
+
+async function checkAuthStatus(){
+  try{
+    const res = await fetch("/api/auth/status", { headers:{ "Cache-Control":"no-store" } });
+    if(!res.ok) return;
+    const d = await res.json();
+    AUTH.actief = Boolean(d.vereist);
+    try{
+      if(d.vereist) localStorage.setItem(PIN_FLAG, "1");
+      else localStorage.removeItem(PIN_FLAG);
+    }catch(e){}
+    if(d.vereist && !sessiesOntgrendeld() && !AUTH.vergrendeld) vergrendelNu();
+    if(!d.vereist && AUTH.vergrendeld){
+      AUTH.vergrendeld = false;
+      startApp();
+    }
+    render();
+  }catch(e){/* server onbereikbaar: offline modus zoals voorheen */}
+}
+
+function toonPinForm(modus){ pinForm = modus; msg = ""; render(); }
+function sluitPinForm(){ pinForm = null; msg = ""; render(); }
+
+async function submitPinForm(){
+  const waarde = id => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  const modus = pinForm;
+  msg = "";
+  if(modus === "uitschakelen"){
+    try{
+      const res = await fetch("/api/auth/disable", { method:"POST", headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({ huidigePin: AUTH.admin ? undefined : waarde("pin-huidig") }) });
+      const d = await res.json().catch(()=>({}));
+      if(!res.ok){ msg = d.error || "Uitschakelen mislukt."; render(); return; }
+      AUTH.actief = false; AUTH.admin = false; pinForm = null;
+      try{ localStorage.removeItem(PIN_FLAG); sessionStorage.removeItem(UNLOCK_FLAG); }catch(e){}
+      msg = "Beveiliging is uitgeschakeld.";
+      render();
+    }catch(e){ msg = "Server onbereikbaar."; render(); }
+    return;
+  }
+  const pin = waarde("pin-nieuw"), adminCode = waarde("pin-admin");
+  if(!/^\d{6}$/.test(pin)){ msg = "De code moet uit precies 6 cijfers bestaan."; render(); return; }
+  if(adminCode.length < 6){ msg = "Kies een admin-code van minimaal 6 tekens."; render(); return; }
+  try{
+    const res = await fetch("/api/auth/set", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body:JSON.stringify({ pin, adminCode, huidigePin: AUTH.admin ? undefined : waarde("pin-huidig") }) });
+    const d = await res.json().catch(()=>({}));
+    if(!res.ok){ msg = d.error || "Opslaan mislukt."; render(); return; }
+    markeerOntgrendeld();
+    AUTH.actief = true; AUTH.admin = true; pinForm = null;
+    msg = modus === "wijzigen" ? "Code en admin-code zijn gewijzigd." : "Beveiliging is ingesteld. Noteer de admin-code goed: daarmee kun je altijd weer binnenkomen.";
+    render();
+  }catch(e){ msg = "Server onbereikbaar."; render(); }
+}
+
+async function resetDemoData(){
+  if(!confirm("Demo-data herstellen naar de standaard? Eigen aanpassingen aan de demo vervalen.")) return;
+  try{
+    const res = await fetch("/api/demo/reset", { method:"POST", headers:{ "Content-Type":"application/json" }, body:"{}" });
+    if(!res.ok){ msg = "Herstellen mislukt."; render(); return; }
+    location.reload();
+  }catch(e){ msg = "Server onbereikbaar."; render(); }
+}
+
 /* ==================== Start ==================== */
 try{
   const opgeslagenThema = localStorage.getItem("finhub-thema");
@@ -4116,26 +4315,36 @@ try{
   potjesCompact = uiPots===null ? mobiel : uiPots==="compact";
 }catch(e){}
 applyThema();
-(function releaseCheck(){
-  if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
-    const release = { versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` };
-    state.releases = mergeReleases(state.releases || [], [release]);
-    state.releasesUpdatedAt = Math.max(state.releasesUpdatedAt || 0, release.tijd);
-    saveLocal(state);
-    pushSoon();
-  }
-})();
-saveLocal(state);
-if(demoMode && !DEMO) demoMode = false;
-toonWelcome();
-checkReleaseNotes();
-render();
-autoPilot();
+function startApp(){
+  (function releaseCheck(){
+    if(isReleaseMilestone(APP_VERSION) && !(state.releases || []).some(r => r.versie === APP_VERSION)){
+      const release = { versie: APP_VERSION, tijd: Date.now(), tekst: `🚀 Financiële Hub ${APP_VERSION} uitgebracht` };
+      state.releases = mergeReleases(state.releases || [], [release]);
+      state.releasesUpdatedAt = Math.max(state.releasesUpdatedAt || 0, release.tijd);
+      saveLocal(state);
+      pushSoon();
+    }
+  })();
+  saveLocal(state);
+  if(demoMode && !DEMO) demoMode = false;
+  toonWelcome();
+  checkReleaseNotes();
+  render();
+  autoPilot();
+  sync();
+  initPush();
+}
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
-sync();
-initPush();
+if(pinActiefLokaal() && !sessiesOntgrendeld()){
+  AUTH.actief = true;
+  AUTH.vergrendeld = true;
+  render();
+} else {
+  startApp();
+}
+checkAuthStatus();
 
 window.setTab = setTab; window.toggleSettingsTab = toggleSettingsTab; window.setRangeIdx = setRangeIdx; window.setHistoryRangeIdx = setHistoryRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
 window.toggleSeries = toggleSeries;
@@ -4154,6 +4363,8 @@ window.toggleInfo = toggleInfo; window.toggleGezinIcoon = toggleGezinIcoon; wind
 window.toonPushInfo = toonPushInfo; window.sluitPushInfo = sluitPushInfo;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.togglePensioen = togglePensioen; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
+window.stuurPin = stuurPin; window.stuurAdminCode = stuurAdminCode; window.setAuthAdminModus = setAuthAdminModus;
+window.toonPinForm = toonPinForm; window.sluitPinForm = sluitPinForm; window.submitPinForm = submitPinForm; window.resetDemoData = resetDemoData;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
 window.toonBufferBeheer = toonBufferBeheer; window.sluitBufferBeheer = sluitBufferBeheer; window.setBufferBeheerVeld = setBufferBeheerVeld; window.pasBufferBeheerToe = pasBufferBeheerToe;
 </script>

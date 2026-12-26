@@ -36,7 +36,47 @@ cd /pad/naar/finhub
 FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
 ```
 
-Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk. Op TrueNAS kan de map ook als Custom App op `/app` worden gemount met image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
+Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk.
+
+## Installatie op TrueNAS (stap voor stap)
+
+1. **Kopieer de app naar je NAS.** Kloond de repository naar een map op je NAS, bijvoorbeeld `/mnt/tank/apps/finhub`. Op TrueNAS kan dat via de shell, of door de bestanden via SMB/netwerk-share te kopiëren. Je hebt alleen de bestanden uit de repository nodig; de map `data/` wordt zelf aangemaakt.
+2. **Maak een Custom App aan.** Ga naar **Apps → Discover Apps → (via "Custom App" / "Add custom app")** en vul in:
+   - **Image:** `node:22-alpine`
+   - **Command:** `node /app/server.js`
+   - **Port:** `8322` (host poort 8322 → container poort 8322)
+   - **Volume:** mount je app-map op `/app` in de container
+   - **Environment:** `PORT=8322` en `HOST=0.0.0.0`
+3. **Start de app** en open `http://<nas-adres>:8322` in je browser. De welkomstwizard vraagt je naam en die van je eventuele partner; daarna kun je direct potjes aanmaken.
+4. **Zet HTTPS op voor volledig gebruik.** Offline modus, installatie als app op je telefoon en push-notificaties vereisen HTTPS. De eenvoudigste manier is **Tailscale**: installeer Tailscale op je NAS en op je telefoon, en open de app via je Tailscale-adres (`https://<nas-tailscale-naam>:8322`). Zonder HTTPS werkt de app alleen online via een gewone browser.
+5. **Installeer als app (optioneel).** Open de app via het HTTPS-adres in je browser en kies **"Zet op beginscherm"** / **"App installeren"**. Daarna opent Financiële Hub net als een gewone app.
+
+### Bijwerken naar een nieuwe versie
+
+Vervang de bestanden in je app-map door de nieuwste versie (bijv. opnieuw klonen of een zip uitpakken), **behoud de map `data/`**, en herstart de app. In `data/` staan al je gegevens; die map wordt nooit overschreven door een update. Maak vooraf een back-up als je twijfelt.
+
+## Beveiliging met een 6-cijferige code (optioneel)
+
+Standaard is de app niet afgeschermd: iedereen die je NAS-netwerk kan bereiken, kan de app openen. Je kunt een code instellen via **⚙️ Instellingen → Beveiliging**:
+
+- **Dagelijkse code:** 6 cijfers. Bij elke keer dat je de app opent, moet je deze eerst invoeren.
+- **Admin-code:** kies je zelf bij het instellen (minimaal 6 tekens). Onder het code-invoerscherm staat een knop **"Beheerder? Log in met admin-code"**. Hiermee kan de beheerder altijd binnenkomen, ook als de dagelijkse code vergeten is, en de code resetten via Instellingen.
+
+Good om te weten:
+
+- De codes worden **gehasht** opgeslagen in `data/auth.json`; niemand kan ze uitlezen.
+- Na 5 mislukte pogingen volgt een tijdelijke blokkade van 15 minuten.
+- Zolang de code aan staat, zijn de data-endpoints van de server afgeschermd. Ontgrendelen vereist verbinding met je server; **offline ontgrendelen kan niet**.
+- Dit is een afschermlaag voor thuisgebruik, geen versleuteling. Wie fysieke toegang heeft tot een ontgrendeld apparaat of de browser-opslag, kan technisch nog steeds bij lokaal gecachte gegevens. Gebruik daarnaast dus altijd een beveiligd netwerk (bijv. Tailscale).
+- Verloor je zowel de code als de admin-code? Verwijder dan `data/auth.json` op je NAS en herstart de app; de beveiliging is dan volledig gereset.
+
+## Demo-modus
+
+Via **⚙️ Instellingen → Demo-modus** bekijk je de app met fictieve voorbeeldgegevens (het gezin "Alex en Sam", met spaarpotjes en een kinderpotje). Handig om de app eerst uit te proberen zonder eigen cijfers in te voeren. Wijzigingen in de demo worden niet opgeslagen.
+
+- De standaard demo-data staat in `demo.default.json` in de repository.
+- **Eigen demo-data:** zet een bestand `demo.json` in de map `data/` op je server. Die overschrijft de standaard en blijft behouden bij updates.
+- **Herstellen:** met de knop **"Demo-data herstellen"** in Instellingen verwijder je je eigen `data/demo.json`; de app valt dan terug op de standaard demo-data.
 
 ## Privé en onder jullie controle
 

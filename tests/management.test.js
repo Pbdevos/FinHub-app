@@ -458,8 +458,11 @@ async function testServerManagement() {
 
     response = await request(port, "/runtime-config.js");
     assert.ok(response.body.includes("kid_newkid01"));
-    assert.ok(!response.body.includes("Noor"));
-    assert.ok(!response.body.includes("Vakantie"));
+    assert.ok(response.body.includes("Vakantie"), "standaard demo-data zit in de runtime-config");
+    fs.writeFileSync(path.join(dataDir, "demo.json"), JSON.stringify({family:{people:[],kids:[],pots:[]},settings:{},entries:[],hypotheek:{},eigenDemo:"Maatwerk"}));
+    response = await request(port, "/runtime-config.js");
+    assert.ok(response.body.includes("Maatwerk"), "eigen demo-data overschrijft de standaard");
+    assert.ok(!response.body.includes("Vakantie"), "standaard demo wordt niet gemengd met eigen demo");
 
     const newKid = afterStale.kids.find(kid => kid.key === "kid_newkid01");
     const updatedKid = {...newKid, doel:1500, inleg:35, updatedAt:(newKid.updatedAt || 0) + 1};

@@ -22,8 +22,10 @@ const STATE_FILE = path.join(DATA_DIR, "state.json");
 const DEFAULT_CONFIG_FILE = path.join(__dirname, "config.default.json");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const DEMO_FILE = path.join(DATA_DIR, "demo.json");
+const DEMO_DEFAULT_FILE = path.join(__dirname, "demo.default.json");
 
 const push = require("./push.js")(DATA_DIR, process.env.PUSH_CONTACT);
+const auth = require("./auth.js")(DATA_DIR);
 
 function readJson(file, fallback) {
   try {
@@ -55,7 +57,7 @@ function loadRuntimeConfig() {
     settings: { ...(base.settings || {}), ...(custom.settings || {}) },
     presentation: { ...(base.presentation || {}), ...(custom.presentation || {}) },
     entries: Array.isArray(custom.entries) ? custom.entries : (base.entries || []),
-    demo: readJson(DEMO_FILE, null),
+    demo: readJson(DEMO_FILE, null) || readJson(DEMO_DEFAULT_FILE, null),
   };
 }
 
@@ -272,9 +274,102 @@ const planner = require("./planner.js")({
 });
 setInterval(() => planner.tick(), 60 * 1000).unref?.();
 
+const AUTH_PUBLIEK = ["/api/auth/status", "/api/auth/unlock", "/api/auth/admin", "/api/auth/set", "/api/auth/disable"];
+const COOKIE_NAAM = "finhub_sessie";
+
+function zetSessieCookie(res, token) {
+  res.setHeader("Set-Cookie", `${COOKIE_NAAM}=${token}; HttpOnly; SameSite=Strict; Path=/`);
+}
+
+function wisSessieCookie(res) {
+  res.setHeader("Set-Cookie", `${COOKIE_NAAM}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   res.setHeader("Cache-Control", "no-store");
+
+  if (url.pathname === "/api/auth/status" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify(auth.status()));
+  }
+
+  if (url.pathname === "/api/auth/unlock" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const result = auth.unlock(req, body.pin);
+      if (!result.ok) {
+        res.writeHead(result.status, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: result.error }));
+      }
+      zetSessieCookie(res, result.token);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true }));
+    } catch (e) {
+      res.writeHead(400); return res.end("bad request");
+    }
+  }
+
+  if (url.pathname === "/api/auth/admin" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const result = auth.unlockAdmin(req, body.code);
+      if (!result.ok) {
+        res.writeHead(result.status, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: result.error }));
+      }
+      zetSessieCookie(res, result.token);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true, admin: true }));
+    } catch (e) {
+      res.writeHead(400); return res.end("bad request");
+    }
+  }
+
+  if (url.pathname === "/api/auth/set" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const result = auth.setPin(req, body);
+      if (!result.ok) {
+        res.writeHead(result.status, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: result.error }));
+      }
+      zetSessieCookie(res, result.token);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true }));
+    } catch (e) {
+      res.writeHead(400); return res.end("bad request");
+    }
+  }
+
+  if (url.pathname === "/api/auth/disable" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const result = auth.disable(req, body);
+      if (!result.ok) {
+        res.writeHead(result.status, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: result.error }));
+      }
+      auth.verwijderSessie(req);
+      wisSessieCookie(res);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true }));
+    } catch (e) {
+      res.writeHead(400); return res.end("bad request");
+    }
+  }
+
+  if (url.pathname.startsWith("/api/") && url.pathname !== "/api/health"
+      && !AUTH_PUBLIEK.includes(url.pathname) && !auth.authOk(req)) {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "Ontgrendelen vereist." }));
+  }
+
+  if (url.pathname === "/api/demo/reset" && req.method === "POST") {
+    try { fs.unlinkSync(DEMO_FILE); } catch {}
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ ok: true, demo: readJson(DEMO_DEFAULT_FILE, null) }));
+  }
 
   if (url.pathname === "/api/state") {
     if (req.method === "GET") {
