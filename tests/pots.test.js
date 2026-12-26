@@ -178,10 +178,14 @@ async function testClient() {
   assert.ok(!overview.includes("+ voeg kinderpotje toe"));
   const formContext = makeContext(config);
   formContext.togglePotForm();
-  assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-type"'));
-  assert.ok(formContext.elements.get("app").innerHTML.includes("Vast geld-einddoel"));
-  assert.ok(formContext.elements.get("app").innerHTML.includes("Einddatum"));
-  assert.ok(formContext.elements.get("app").innerHTML.includes("Jaarrente (%) — per potje"));
+  const formPopupHtml = formContext.elements.get("app").innerHTML;
+  assert.ok(formPopupHtml.includes('class="welcome-card pot-form-popup"'), "nieuw potje opent in een blur-popup");
+  assert.ok(formPopupHtml.includes('role="dialog"') && formPopupHtml.includes('aria-label="Nieuwe spaarpot"'));
+  assert.ok(formPopupHtml.includes("Annuleren"), "de popup kan zonder toevoegen worden gesloten");
+  assert.ok(formPopupHtml.includes('id="nieuw-pot-type"'));
+  assert.ok(formPopupHtml.includes("Vast geld-einddoel"));
+  assert.ok(formPopupHtml.includes("Einddatum"));
+  assert.ok(formPopupHtml.includes("Jaarrente (%) — per potje"));
   formContext.setPotFormOptie("doelActief", false);
   assert.ok(!formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
   formContext.setPotFormOptie("einddatumActief", true);
@@ -189,6 +193,15 @@ async function testClient() {
   formContext.setPotFormOptie("doelActief", true);
   assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
   assert.ok(formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-einddatum"'));
+  await formContext.voegPotToe();
+  assert.ok(formContext.elements.get("app").innerHTML.includes("Vul een naam"), "een validatiefout blijft zichtbaar in de popup");
+  assert.ok(formContext.elements.get("app").innerHTML.includes("pot-form-popup"), "een ongeldig formulier blijft open");
+  formContext.togglePotForm("custom");
+  assert.ok(!formContext.elements.get("app").innerHTML.includes("pot-form-popup"), "annuleren sluit de popup");
+  assert.strictEqual(formContext.api.getPots().length, config.pots.length, "annuleren voegt geen potje toe");
+  formContext.togglePotForm("custom");
+  formContext.setTab("projectie");
+  assert.ok(!formContext.elements.get("app").innerHTML.includes("pot-form-popup"), "een tabwissel sluit de popup");
 
   const rentedContext = makeContext({...config, pots:[{...customPot, doelActief:false, einddatumActief:true, eindJaar:2025, eindMaand:4, rente:12}]});
   const rentedPot = rentedContext.api.getPots()[0];

@@ -557,7 +557,8 @@
   .welcome-card{background:#fff;color:var(--slate-900);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);border:1px solid var(--slate-200)}
   .detail-popup{max-width:44rem;max-height:90vh;overflow-y:auto;padding:0}
   .detail-popup .card{border:0;box-shadow:none;padding:1.25rem}
-  @media(max-width:767px){.detail-popup{max-height:92vh}.detail-popup .card{padding:1rem}}
+  .pot-form-popup{max-width:36rem;max-height:90vh;overflow-y:auto}
+  @media(max-width:767px){.detail-popup{max-height:92vh}.detail-popup .card{padding:1rem}.pot-form-popup{max-height:92vh}}
   .welcome-title{margin:0 0 .25rem;font-size:1.2rem}
   .welcome-sub{font-size:.85rem;margin:0 0 .5rem}
   .welcome-label{font-size:.8rem;font-weight:600;display:block;margin-top:.7rem}
@@ -1909,7 +1910,7 @@ const THEMA_DONKER = ["donker","kerst"];
 let thema = "licht", dark = false, demoMode = false, kerstModus = false;
 let demoState = nieuweDemoState();
 let updatePaneelDicht = false, hypoOpen = false, hypoEdit = false, histMeer = false, opnameOpen = false, opnameEdit = false, stortingOpen = false, stortingEdit = false;
-let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, aannamesOpen = true, potjesCompact = false;
+let inzichtenOpen = true, histChartOpen = true, projChartOpen = true, aannamesOpen = true, pensioenOpen = true, potjesCompact = false;
 let bufferOpen = true, beleggingenOpen = true;
 let gezinIcoonOpen = false;
 let openPotjes = {};
@@ -2923,12 +2924,13 @@ function render(){
       </div>`;
   };
   const formIsKid = potForm.type === "kid";
-  const potFormKaart = potFormOpen ? `
-    <div class="card" style="margin-top:.6rem;border-style:dashed">
-      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h3>${formIsKid?"Nieuw kinderpotje":"Nieuwe spaarpot"}</h3>
-        <button class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="togglePotForm('${potForm.type}')">Sluiten ${collapseIcon(true)}</button>
-      </div>
+  const potFormPopup = potFormOpen ? `
+    <div class="welcome-overlay" onclick="if(event.target===this)togglePotForm('${potForm.type}')">
+      <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="${formIsKid?"Nieuw kinderpotje":"Nieuwe spaarpot"}">
+        <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+          <h2 class="welcome-title">${formIsKid?"Nieuw kinderpotje":"Nieuwe spaarpot"}</h2>
+          <button class="sluit" onclick="togglePotForm('${potForm.type}')" aria-label="Sluiten">✕</button>
+        </div>
       <div class="grid g2" style="margin-top:.7rem">
         <div><label for="nieuw-pot-type">Categorie</label>
           <select id="nieuw-pot-type" onchange="setPotFormType(this.value)">
@@ -2974,7 +2976,12 @@ function render(){
         </div>
         <p class="muted" style="font-size:.72rem;margin-top:.3rem">Automatisch kiest een willekeurige kleur die nog niet in gebruik is.</p>
       </div>
-      <button class="btn green" style="width:100%;margin-top:.7rem" onclick="${formIsKid?"voegKidToe":"voegPotToe"}()" ${potSaving?"disabled":""}>${potSaving?"Bezig met toevoegen…":formIsKid?"Kinderpotje toevoegen":"Spaarpot toevoegen"}</button>
+      ${msg?`<div class="msg" style="margin-top:.7rem">${esc(msg)}</div>`:""}
+      <div class="flexrow" style="gap:.5rem;margin-top:.7rem">
+        <button class="btn outline" style="flex:1" onclick="togglePotForm('${potForm.type}')" ${potSaving?"disabled":""}>Annuleren</button>
+        <button class="btn green" style="flex:1" onclick="${formIsKid?"voegKidToe":"voegPotToe"}()" ${potSaving?"disabled":""}>${potSaving?"Bezig met toevoegen…":formIsKid?"Kinderpotje toevoegen":"Spaarpot toevoegen"}</button>
+      </div>
+      </div>
     </div>` : "";
   const customPotsKaart = (!demoMode || savingsItems.length || Boolean(DEMO)) ? `
     <div class="card" style="margin:.5rem 0">
@@ -2990,10 +2997,9 @@ function render(){
         : `<div class="grid g2 potlijst" style="margin-top:.6rem">${savingsItems.map(item=>savingsCard(item)).join("")}</div>`)
       : `<p class="muted" style="margin-top:.45rem">Maak een apart potje voor een kind, vakantie, auto of verbouwing.</p>`}
       <div class="flexrow" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
-        <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-expanded="${potFormOpen}">${potFormOpen?"Sluiten":"+ voeg spaarpotje toe"}</button>
+        <button class="btn outline" style="flex:1;min-width:10rem;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePotForm('custom')" aria-haspopup="dialog" aria-expanded="${potFormOpen}">+ voeg spaarpotje toe</button>
       </div>
       ${demoMode?`<p class="muted" style="font-size:.75rem;margin-top:.45rem">Potwijzingen in demo zijn tijdelijk en worden niet opgeslagen of gesynchroniseerd.</p>`:""}
-      ${potFormKaart}
     </div>` : "";
 
   const signaalLabels = {goed:"Sterk", medium:"Opbouw", laag:"Aandacht", neutraal:"Doel nodig"};
@@ -3193,9 +3199,11 @@ function render(){
     ? "Eén gezamenlijk moment · leeftijd van de jongste partner"
     : "Eén leeftijd voor jullie samen";
   const vervroegdPensioen = `
-    <div class="card" style="margin:.5rem 0">
-      <div class="flexrow" style="justify-content:space-between;align-items:flex-start;gap:.75rem;flex-wrap:wrap">
-        <div><h3 style="margin:0">Samen eerder met pensioen</h3><div class="muted" style="font-size:.75rem">${esc(pensioenSubtitle)}</div></div>
+    <div class="card" ${inklapAttrs("togglePensioen")} style="margin:.5rem 0">
+      ${sectieKop("Samen eerder met pensioen", pensioenLeeftijdTekst, pensioenOpen, "togglePensioen()", "Eerdere pensioenleeftijd")}
+      ${pensioenOpen ? `
+      <div class="flexrow" style="justify-content:space-between;align-items:flex-start;gap:.75rem;flex-wrap:wrap;margin-top:.5rem">
+        <div class="muted" style="font-size:.75rem">${esc(pensioenSubtitle)}</div>
         <button class="btn outline" onclick="setPensioenEdit(${!pensioenEdit})" aria-expanded="${pensioenEdit}" aria-label="Pensioenaannames aanpassen">${pensioenEdit?"Gereed":"Aanpassen"}</button>
       </div>
       <div style="margin-top:.8rem;border:1px solid var(--slate-200);border-radius:.6rem;padding:1rem;background:var(--slate-50);text-align:center">
@@ -3210,7 +3218,7 @@ function render(){
           <input id="pensioen-jaarkosten" type="number" min="0" step="500" value="${amount(s.pensioenJaarkosten)}" onchange="setSettings({pensioenJaarkosten:Math.max(0,Number(this.value)||0)})"></div>
         <p class="muted" style="font-size:.75rem;margin:.5rem 0 0">Geboortejaren aan te passen via Instellingen → Persoonlijke gegevens.</p>
       </div>` : ""}
-      <p class="muted" style="font-size:.72rem;margin:.8rem 0 0">Eenvoudige indicatie: de beleggingstand in het pensioenjaar gedeeld door jaarkosten. Opbouw na eerder stoppen, rendement tijdens opname, belasting, AOW en pensioeninkomsten zijn niet meegerekend.</p>
+      <p class="muted" style="font-size:.72rem;margin:.8rem 0 0">Eenvoudige indicatie: de beleggingstand in het pensioenjaar gedeeld door jaarkosten. Opbouw na eerder stoppen, rendement tijdens opname, belasting, AOW en pensioeninkomsten zijn niet meegerekend.</p>` : ""}
     </div>`;
 
   const projectie = `
@@ -3338,6 +3346,12 @@ function render(){
   if(!demoMode && komende) D.vooruit = komende;
   const detailEntry = detailId ? (D.entries.find(e=>e.id===detailId) || (komende && komende.id===detailId ? komende : null)) : null;
   const detailIsVooruit = !!(komende && detailEntry && detailEntry.id===komende.id);
+  const detailMaanden = [...sorted];
+  if(komende && !detailMaanden.some(e=>e.id===komende.id)) detailMaanden.push(komende);
+  detailMaanden.sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
+  const detailNavIdx = detailEntry ? detailMaanden.findIndex(e=>e.id===detailEntry.id) : -1;
+  const detailVorige = detailNavIdx > 0 ? detailMaanden[detailNavIdx-1] : null;
+  const detailVolgende = detailNavIdx >= 0 && detailNavIdx < detailMaanden.length-1 ? detailMaanden[detailNavIdx+1] : null;
   const detailIdx = detailEntry && !detailIsVooruit ? sorted.indexOf(detailEntry) : -1;
   const detailMijlpalen = detailIdx>0 ? mijlPerMaand[detailIdx] : [];
   const detailPotjes = POTJES.filter(p => {
@@ -3433,18 +3447,22 @@ function render(){
           <button class="btn outline" onclick="closeDetail()">‹ Terug</button>
           <h3 style="margin-left:.4rem">${MAANDEN[detailEntry.maand-1]} ${detailEntry.jaar}${detailIsVooruit?` <span class="badge amber">komende inleg</span>`:""}</h3>
         </div>
-        <button class="btn ${detailEdit?"green":"outline"}" onclick="setDetailEdit(${!detailEdit})">${detailEdit?"Opslaan (stap 2)":"Bedragen aanpassen"}</button>
+        ${!detailEdit?`<button class="btn outline" onclick="setDetailEdit(true)">Bedragen aanpassen</button>`:""}
+      </div>
+      <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
+        <button class="btn outline" style="flex:1" ${detailVorige?`onclick="openDetail('${detailVorige.id}')"`:""} ${!detailVorige||detailEdit?"disabled":""} aria-label="Vorige maand${detailVorige?` · ${MAANDEN[detailVorige.maand-1]} ${detailVorige.jaar}`:""}">‹ Vorige maand</button>
+        <button class="btn outline" style="flex:1" ${detailVolgende?`onclick="openDetail('${detailVolgende.id}')"`:""} ${!detailVolgende||detailEdit?"disabled":""} aria-label="Volgende maand${detailVolgende?` · ${MAANDEN[detailVolgende.maand-1]} ${detailVolgende.jaar}`:""}">Volgende maand ›</button>
       </div>
 
       <div class="space" style="margin-top:.8rem">
         ${detailEdit ? `
-          <p class="muted">Pas de bedragen aan en tik daarna op <b>Opslaan</b> hieronder.</p>
+          <p class="muted">Pas de bedragen aan en tik daarna op <b>Nieuwe waarden accepteren</b>.</p>
           ${detailPotjes.map(p=>`
           <div class="flexrow" style="justify-content:space-between;gap:.75rem">
             <label class="flexrow" style="gap:.4rem"><span class="dot" style="width:.5rem;height:.5rem;background:${p.kleur}"></span>${esc(p.label)}</label>
             <input type="number" inputmode="numeric" id="ed-${p.key}" value="${num(detailEntry,p.key)}" style="width:7.5rem;text-align:right;flex:none">
           </div>`).join("")}
-          <button class="btn green" style="width:100%;padding:.7rem" onclick="saveDetail()">Opslaan</button>
+          <button class="btn green" style="width:100%;padding:.7rem" onclick="saveDetail()">Nieuwe waarden accepteren</button>
         ` : `
           ${detailPotjes.map(p=>`
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--slate-200);border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
@@ -3559,6 +3577,7 @@ function render(){
     ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
     ${bufferBeheerOpen && bufferBeheerDraft ? renderBufferBeheerPopup(bufferBeheerDraft) : ""}
+    ${potFormPopup}
     ${detailPopup}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
@@ -3710,7 +3729,7 @@ function render(){
 }
 
 /* ==================== Acties ==================== */
-function setTab(t){ tab = t; detailId = null; detailEdit = false; msg = ""; render(); }
+function setTab(t){ tab = t; detailId = null; detailEdit = false; potFormOpen = false; potForm = nieuwPotForm(); msg = ""; render(); }
 function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setHistoryRangeIdx(i){
@@ -3758,6 +3777,7 @@ function toggleInzichten(){ inzichtenOpen = !inzichtenOpen; try{ localStorage.se
 function toggleHistChart(){ histChartOpen = !histChartOpen; try{ localStorage.setItem("finhub-ui-histchart", histChartOpen?"1":"0"); }catch(e){} render(); }
 function toggleProjChart(){ projChartOpen = !projChartOpen; try{ localStorage.setItem("finhub-ui-projchart", projChartOpen?"1":"0"); }catch(e){} render(); }
 function toggleAannames(){ aannamesOpen = !aannamesOpen; try{ localStorage.setItem("finhub-ui-aannames", aannamesOpen?"1":"0"); }catch(e){} render(); }
+function togglePensioen(){ pensioenOpen = !pensioenOpen; if(!pensioenOpen) pensioenEdit = false; try{ localStorage.setItem("finhub-ui-pensioen", pensioenOpen?"1":"0"); }catch(e){} render(); }
 function setPotjesCompact(v){ potjesCompact = !!v; try{ localStorage.setItem("finhub-ui-potjes", potjesCompact?"compact":"volledig"); }catch(e){} render(); }
 function togglePotRow(type, id){ const k = savingsStateKey(type, id); openPotjes[k] = !openPotjes[k]; render(); }
 function setHypoEdit(v){ hypoEdit = v; if(!v) msg = "Hypotheekgegevens opgeslagen."; render(); }
@@ -4083,7 +4103,7 @@ try{
   const mobiel = typeof window.matchMedia==="function" && window.matchMedia("(max-width: 767px)").matches;
   const ui = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const uiInzichten = ui("finhub-ui-inzichten"), uiHypo = ui("finhub-ui-hypo"),
-    uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiAannames = ui("finhub-ui-aannames"), uiPots = ui("finhub-ui-potjes"),
+    uiHist = ui("finhub-ui-histchart"), uiProj = ui("finhub-ui-projchart"), uiAannames = ui("finhub-ui-aannames"), uiPensioen = ui("finhub-ui-pensioen"), uiPots = ui("finhub-ui-potjes"),
     uiBuffer = ui("finhub-ui-buffer"), uiBeleggingen = ui("finhub-ui-beleggingen");
   inzichtenOpen = uiInzichten===null ? !mobiel : uiInzichten==="1";
   hypoOpen = uiHypo===null ? false : uiHypo==="1";
@@ -4092,6 +4112,7 @@ try{
   histChartOpen = uiHist===null ? !mobiel : uiHist==="1";
   projChartOpen = uiProj===null ? !mobiel : uiProj==="1";
   aannamesOpen = uiAannames===null ? !mobiel : uiAannames==="1";
+  pensioenOpen = uiPensioen===null ? !mobiel : uiPensioen==="1";
   potjesCompact = uiPots===null ? mobiel : uiPots==="compact";
 }catch(e){}
 applyThema();
@@ -4132,7 +4153,7 @@ window.komendeInlegMaand = komendeInlegMaand; window.autoPilot = autoPilot; wind
 window.toggleInfo = toggleInfo; window.toggleGezinIcoon = toggleGezinIcoon; window.sluitGezinIcoon = sluitGezinIcoon; window.kiesGezinIcoon = kiesGezinIcoon; window.toggleDark = toggleDark; window.toggleDemo = toggleDemo; window.toggleKerst = toggleKerst; window.togglePush = togglePush; window.verstuurTestPush = verstuurTestPush; window.setThema = setThema;
 window.toonPushInfo = toonPushInfo; window.sluitPushInfo = sluitPushInfo;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
-window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
+window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.togglePensioen = togglePensioen; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
 window.toonBufferBeheer = toonBufferBeheer; window.sluitBufferBeheer = sluitBufferBeheer; window.setBufferBeheerVeld = setBufferBeheerVeld; window.pasBufferBeheerToe = pasBufferBeheerToe;
 </script>

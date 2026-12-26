@@ -101,4 +101,18 @@ assert.ok(html.includes("leeftijd van de jongste partner"));
 context.setPensioenEdit(false);
 assert.ok(!context.elements.get("app").innerHTML.includes('id="pensioen-jaarkosten"'));
 
+context.togglePensioen();
+html = context.elements.get("app").innerHTML;
+assert.ok(html.includes('aria-label="Eerdere pensioenleeftijd uitvouwen"'), "de pensioenkaart is inklapbaar");
+assert.strictEqual(bigAge(html), undefined, "ingeklapt verdwijnt het grote leeftijdspaneel");
+assert.ok(html.includes("45 jaar"), "de leeftijd blijft als kerncijfer in de kop staan");
+assert.ok(!html.includes('onclick="setPensioenEdit'), "ingeklapt zijn de pensioenaannames verborgen");
+assert.strictEqual(context.storage.get("finhub-ui-pensioen"), "0", "de inklapvoorkeur wordt bewaard");
+context.togglePensioen();
+assert.strictEqual(bigAge(context.elements.get("app").innerHTML), "45 jaar", "uitvouwen toont het leeftijdspaneel weer");
+assert.strictEqual(context.storage.get("finhub-ui-pensioen"), "1");
+const collapsedPensioenContext = makeContext(config, {"finhub-ui-pensioen":"0"});
+collapsedPensioenContext.setTab("projectie");
+assert.strictEqual(bigAge(collapsedPensioenContext.elements.get("app").innerHTML), undefined, "een opgeslagen inklapvoorkeur wordt bij het openen toegepast");
+
 console.log("Pensioentests: OK");

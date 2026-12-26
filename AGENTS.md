@@ -61,11 +61,12 @@ Geboortedatum hebben zichtbare kleine titels.
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
 - Potjes staan op mobiel standaard als **compacte rijen** (naam, bedrag, %, mini-balk); tikken
   klapt de volledige kaart open. Schakelen via de knop "Compact/Volledig" bij Spaarpotjes.
-- **Inzichten, Hypotheek, Historie, Projectie-grafiek en Aannames zijn inklapbaar** via
-  `sectieKop()`; de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde", "Nog € 100.000").
+- **Inzichten, Hypotheek, Historie, Projectie-grafiek, Aannames en Eerdere pensioenleeftijd zijn
+  inklapbaar** via `sectieKop()`; de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde",
+  "Nog € 100.000" of de gezamenlijke pensioenleeftijd).
 - Voorkeuren worden bewaard in localStorage: `finhub-ui-inzichten`, `finhub-ui-hypo`,
   `finhub-ui-histchart`, `finhub-ui-projchart`, `finhub-ui-aannames`, `finhub-ui-potjes`,
-  `finhub-ui-buffer`, `finhub-ui-beleggingen`.
+  `finhub-ui-buffer`, `finhub-ui-beleggingen`, `finhub-ui-pensioen`.
 - Default op mobiel (max-width 767px) = compact/ingeklapt; op desktop = open/volledig.
 - Op mobiel staan Liquide en Niet liquide met hun SVG-iconen in twee kolommen; daaronder staan
   totaal vermogen exclusief en inclusief overwaarde, met het overwaardebedrag vermeld.
@@ -83,6 +84,9 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   Het kerncijfer `x/y op orde` blijft staan; uitgeklapt tonen de bestaande volledige signaalrijen.
 
 ## Potkaarten (afspraak met de eigenaar)
+- **Nieuw potje aanmaken** opent via "+ voeg spaarpotje toe" een blur-popup (`pot-form-popup`) met
+  **Annuleren** en **Toevoegen**. De categorie Kinderen kies je binnen die popup. Validatiefouten blijven
+  in de popup zichtbaar; annuleren en een tabwissel sluiten de popup zonder iets toe te voegen.
 - De **beheer-knop (⚙ + woord "beheer")** staat in de **bovenrij**, links naast het
   inklap-pijltje. Die opent een **pop-up met blurry achtergrond** (`renderBeheerPopup`,
   hergebruik van `welcome-overlay`/`welcome-card`).
@@ -142,6 +146,11 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - Historie- en komende-maanddetails openen in dezelfde scrollbare blur-popup (`detail-popup`),
   met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties. Sluiten of een tabwissel
   sluit de popup.
+- Binnen de maanddetail-popup wisselen **Vorige maand** en **Volgende maand** door alle historie-
+  maanden en de komende inleg. Tijdens bedragen bewerken zijn deze knoppen uitgeschakeld, zodat
+  niet-opgeslagen invoer niet stilletjes verloren gaat.
+- Bedragen bewerken heeft één groene knop **Nieuwe waarden accepteren**. De voormalige tweestaps-
+  bediening en dubbele opslaanknoppen zijn verwijderd.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
