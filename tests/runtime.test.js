@@ -871,7 +871,46 @@ async function testServer() {
   }
 }
 
-testClientVerstuurtGeenPushes().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
+async function testClientLockscreen() {
+  const locked = makeContext(config, { "finhub-pin-actief": "1" });
+  const lockedHtml = locked.elements.get("app").innerHTML;
+  assert.ok(lockedHtml.includes("pin-invoer"), "met actieve code verschijnt het lockscreen");
+  assert.ok(lockedHtml.includes("Vergrendeld"));
+  assert.ok(!lockedHtml.includes("admin-invoer"), "admin-veld is standaard verborgen");
+  assert.ok(lockedHtml.includes("setAuthAdminModus(true)"), "admin-knop staat onder de code-invoer");
+
+  locked.window.setAuthAdminModus(true);
+  assert.ok(locked.elements.get("app").innerHTML.includes("admin-invoer"), "admin-knop toont het admin-veld");
+  locked.window.setAuthAdminModus(false);
+
+  locked.fetch = async (route) => {
+    if (route === "/api/auth/unlock") {
+      return { ok: false, status: 401, json: async () => ({ error: "Onjuiste code." }) };
+    }
+    throw new Error("offline");
+  };
+  locked.elements.get("pin-invoer").value = "000000";
+  await locked.window.stuurPin();
+  assert.ok(locked.elements.get("app").innerHTML.includes("Onjuiste code."), "verkeerde code toont een foutmelding");
+  assert.ok(locked.elements.get("app").innerHTML.includes("pin-invoer"), "bij een verkeerde code blijft de app vergrendeld");
+
+  locked.fetch = async (route) => {
+    if (route === "/api/auth/unlock") {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    throw new Error("offline");
+  };
+  locked.elements.get("pin-invoer").value = "123456";
+  await locked.window.stuurPin();
+  const unlockedHtml = locked.elements.get("app").innerHTML;
+  assert.ok(!unlockedHtml.includes("pin-invoer"), "na ontgrendelen verdwijnt het lockscreen");
+  assert.ok(unlockedHtml.includes("Overzicht"), "na ontgrendelen start de gewone app");
+
+  const openContext = makeContext(config);
+  assert.ok(!openContext.elements.get("app").innerHTML.includes("pin-invoer"), "zonder code geen lockscreen");
+}
+
+testClientVerstuurtGeenPushes().then(testClientLockscreen).then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

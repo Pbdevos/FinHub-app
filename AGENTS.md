@@ -155,3 +155,23 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
 committen. In de broncode staat alleen de placeholder "Mijn familie".
+
+## Beveiliging (optionele PIN)
+- `auth.js` (server) beheert de 6-cijferige code en admin-code: scrypt-hashes in `data/auth.json`,
+  sessies in geheugen via een `finhub_sessie`-cookie (HttpOnly, SameSite=Strict). Vijf mislukte
+  pogingen per IP geven een blokkade van 15 minuten.
+- Zolang een code actief is, geeft de server 401 op alle `/api/*`-routes behalve `/api/health` en
+  `/api/auth/*`. `/runtime-config.js` en de statische bestanden blijven publiek zodat het
+  lockscreen kan laden; echte cijfers staan in `state.json` achter `/api/state`.
+- Client: `AUTH` + `lockscreenHtml()` in `public/index.html`. De localStorage-sleutel
+  `finhub-pin-actief` onthoudt dat er een code is; `sessionStorage` `finhub-ontgrendeld` geldt per
+  tabblad. Bij 401 in `sync()` vergrendelt de app opnieuw. Offline ontgrendelen kan niet.
+- De admin-code wordt door de eigenaar zelf gekozen bij het instellen. Nooit een hardcoded
+  admin-account in de (publieke) repo zetten: dat zou een backdoor op elke installatie zijn.
+
+## Demo-data
+- Standaard demo staat in `demo.default.json` (repo-root); een eigen `data/demo.json` overschrijft
+  die en blijft bij updates behouden. `POST /api/demo/reset` verwijdert `data/demo.json`.
+- Demo is fictief: geen echte namen of bedragen in `demo.default.json` zetten.
+- De Dockerfile kopieert alle vereiste bestanden mee (`auth.js`, `planner.js`, `mijlpalen.js`,
+  `demo.default.json` inclusief); bij nieuwe server-bestanden de COPY-regel bijwerken.

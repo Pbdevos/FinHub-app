@@ -1,0 +1,125 @@
+{
+  "family": {
+    "people": [
+      {
+        "key": "personA",
+        "naam": "Alex",
+        "entryKey": "bufferA",
+        "inlegKey": "inlegPersonA",
+        "csvKey": "bufferA",
+        "avatarClass": "person-a"
+      },
+      {
+        "key": "personB",
+        "naam": "Sam",
+        "entryKey": "bufferB",
+        "inlegKey": "inlegPersonB",
+        "csvKey": "bufferB",
+        "avatarClass": "person-b"
+      }
+    ],
+    "kids": [
+      {
+        "key": "kidNoor",
+        "naam": "Noor",
+        "geboortejaar": 2018,
+        "volwassen": 2036,
+        "volwassenMaand": 6,
+        "inlegKey": "inlegKidNoor",
+        "doelKey": "doelKidNoor",
+        "csvKey": "kidNoor",
+        "createdAt": 1
+      }
+    ],
+    "pots": [
+      {
+        "id": "demopotVakantie",
+        "naam": "Vakantie",
+        "kleur": "#2A9AF0",
+        "doel": 3000,
+        "inleg": 100,
+        "rente": 0,
+        "doelActief": true,
+        "liquide": true,
+        "createdAt": 1,
+        "updatedAt": 1
+      },
+      {
+        "id": "demopotKeuken1",
+        "naam": "Nieuwe keuken",
+        "kleur": "#8B5CF6",
+        "doel": 10000,
+        "inleg": 150,
+        "rente": 1.5,
+        "doelActief": true,
+        "einddatumActief": true,
+        "eindJaar": 2030,
+        "eindMaand": 12,
+        "liquide": true,
+        "createdAt": 1,
+        "updatedAt": 1
+      }
+    ]
+  },
+  "settings": {
+    "familyLabel": "Demo gezin",
+    "rendement": 4,
+    "inlegPersonA": 200,
+    "inlegPersonB": 150,
+    "inlegBux": 50,
+    "inlegIng": 50,
+    "inlegKidNoor": 25,
+    "bufferDoel": 5000,
+    "doelKidNoor": 5000,
+    "kindRente": 2,
+    "doel_pot_demopotVakantie": 3000,
+    "inleg_pot_demopotVakantie": 100,
+    "doel_pot_demopotKeuken1": 10000,
+    "inleg_pot_demopotKeuken1": 150,
+    "pensioenJaar": 2060,
+    "pensioenJaarkosten": 40000,
+    "pensioenGeboortejaar_personA": 1990,
+    "pensioenGeboortejaar_personB": 1992,
+    "autoPilot": false,
+    "autoDag": 6,
+    "opnameSim": false,
+    "opnameSpaarKeren": 0,
+    "opnameSpaarBedrag": 0,
+    "opnameBufferKeren": 0,
+    "opnameBufferBedrag": 0,
+    "stortingSim": false,
+    "stortingSpaarKeren": 0,
+    "stortingSpaarBedrag": 0,
+    "vastlegUur": 17,
+    "kindDoel": 5000,
+    "hypoOrigineel": 250000,
+    "hypoRest": 180000,
+    "hypoMaandlast": 1200,
+    "hypoWoz": 350000,
+    "hypoWozPeildatum": "2025-01-01",
+    "hypoRente": 3.5,
+    "hypoStartJaar": 2020,
+    "hypoAuto": false,
+    "hypoMijlpaal": 0,
+    "inzichtLeeftijd": 0,
+    "inzichtMediaanVermogen": 0,
+    "inzichtMediaanLiquide": 0,
+    "inzichtMediaanBeleggingen": 0,
+    "inzichtBenchmarkLabel": ""
+  },
+  "entries": [
+    { "id": "demo-e1", "jaar": 2025, "maand": 1, "bufferA": 1200, "bufferB": 800, "spaar": 3000, "bux": 500, "ing": 1000, "kidNoor": 300, "pot_demopotVakantie": 400, "pot_demopotKeuken1": 900, "updatedAt": 1 },
+    { "id": "demo-e2", "jaar": 2025, "maand": 2, "bufferA": 1400, "bufferB": 950, "spaar": 3200, "bux": 550, "ing": 1050, "kidNoor": 330, "pot_demopotVakantie": 500, "pot_demopotKeuken1": 1060, "updatedAt": 2 },
+    { "id": "demo-e3", "jaar": 2025, "maand": 3, "bufferA": 1600, "bufferB": 1100, "spaar": 3450, "bux": 620, "ing": 1100, "kidNoor": 360, "pot_demopotVakantie": 600, "pot_demopotKeuken1": 1225, "updatedAt": 3 },
+    { "id": "demo-e4", "jaar": 2025, "maand": 4, "bufferA": 1800, "bufferB": 1250, "spaar": 3700, "bux": 700, "ing": 1150, "kidNoor": 390, "pot_demopotVakantie": 700, "pot_demopotKeuken1": 1390, "updatedAt": 4 },
+    { "id": "demo-e5", "jaar": 2025, "maand": 5, "bufferA": 2000, "bufferB": 1400, "spaar": 3950, "bux": 780, "ing": 1200, "kidNoor": 420, "pot_demopotVakantie": 800, "pot_demopotKeuken1": 1560, "updatedAt": 5 },
+    { "id": "demo-e6", "jaar": 2025, "maand": 6, "bufferA": 2200, "bufferB": 1550, "spaar": 4200, "bux": 860, "ing": 1250, "kidNoor": 450, "pot_demopotVakantie": 900, "pot_demopotKeuken1": 1735, "updatedAt": 6 }
+  ],
+  "hypotheek": {
+    "origineel": 250000,
+    "resterend": 180000,
+    "maandlast": 1200,
+    "woz": 350000,
+    "wozPeildatum": "2025-01-01"
+  }
+}
