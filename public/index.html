@@ -130,13 +130,13 @@
   .toggle.on span{left:1.55rem}
   .flexrow{display:flex;align-items:center;gap:.75rem}
   .space>*+*{margin-top:.5rem}
-  .ibtn{width:1.2rem;height:1.2rem;border-radius:9999px;border:1px solid var(--slate-300);background:#fff;color:var(--slate-500);font-size:.7rem;font-weight:700;cursor:pointer;flex:none;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+  .ibtn{width:1rem;height:1rem;border-radius:9999px;border:1px solid var(--slate-300);background:#fff;color:var(--slate-500);font-size:.62rem;font-weight:700;cursor:pointer;flex:none;line-height:1;display:inline-flex;align-items:center;justify-content:center}
   .ibtn.on{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
   .infonote{background:#eef2ff;border:1px solid #c7d2fe;border-radius:.5rem;padding:.5rem .7rem;font-size:.75rem;color:#3730a3;margin-top:.5rem}
   .savings-card-header{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
   .savings-title{min-width:0;overflow-wrap:anywhere}
   .savings-actions{display:flex;align-items:center;gap:.35rem;flex:none}
-  .savings-manage-button{border-radius:9999px;padding:.3rem .65rem;font-size:.72rem;display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+  .savings-manage-button{border-radius:9999px;padding:.2rem .5rem;font-size:.65rem;display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}
   .potlijst{display:grid;gap:.75rem}
   .potlijst.compact{grid-template-columns:1fr}
   .optie-rij{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--slate-200)}
@@ -1914,6 +1914,7 @@ let gezinIcoonOpen = false;
 let openPotjes = {};
 let pensioenEdit = false;
 let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
+let bufferBeheerOpen = false, bufferBeheerDraft = null;
 let potFormOpen = false, potSaving = false;
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
@@ -2044,6 +2045,23 @@ function setBeheerVeld(veld, waarde){
   render();
 }
 function sluitBeheer(){ beheerPot = null; beheerDraft = null; render(); }
+function toonBufferBeheer(){
+  const D = demoMode && DEMO ? demoState : state;
+  bufferBeheerDraft = { doel: num(D.settings, "bufferDoel") };
+  bufferBeheerOpen = true;
+  render();
+}
+function sluitBufferBeheer(){ bufferBeheerOpen = false; bufferBeheerDraft = null; render(); }
+function setBufferBeheerVeld(veld, waarde){
+  if(!bufferBeheerDraft) return;
+  bufferBeheerDraft[veld] = waarde;
+  render();
+}
+function pasBufferBeheerToe(){
+  if(!bufferBeheerDraft) return;
+  setSettings({ bufferDoel: Math.max(0, Number(bufferBeheerDraft.doel) || 0) });
+  sluitBufferBeheer();
+}
 function verwachteHistorieBedrag(huidig, inleg, maandenTerug){
   const value = (Number(huidig) || 0) - (Number(inleg) || 0) * Math.max(0, Number(maandenTerug) || 0);
   return Math.max(0, Math.round(value * 100) / 100);
@@ -2482,6 +2500,25 @@ function renderBeheerPopup(item, d){
       <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
         <button class="btn outline" style="flex:1" onclick="sluitBeheer()">Annuleren</button>
         <button class="btn green" style="flex:1" onclick="pasBeheerToe()">Toepassen</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderBufferBeheerPopup(d){
+  return `<div class="welcome-overlay" onclick="if(event.target===this)sluitBufferBeheer()">
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer noodbuffer">
+      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+        <h2 class="welcome-title" style="display:flex;align-items:center;gap:.45rem;min-width:0"><span class="dot" style="background:var(--sky);flex:none"></span><span>Beheer · Noodbuffer</span></h2>
+        <button class="sluit" onclick="sluitBufferBeheer()" aria-label="Sluiten">✕</button>
+      </div>
+      <div style="margin-top:.6rem">
+        ${optieRij(`<label for="buffer-doel">Bufferdoel</label>`, `<input id="buffer-doel" type="number" min="0" step="500" value="${d.doel}" onchange="setBufferBeheerVeld('doel',this.value)">`)}
+      </div>
+      <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">Zodra de noodbuffer dit doel bereikt, schuift de maandelijkse inleg automatisch door naar het gezamenlijke spaargeld.</p>
+      <div class="flexrow" style="gap:.5rem;margin-top:.9rem">
+        <button class="btn outline" style="flex:1" onclick="sluitBufferBeheer()">Annuleren</button>
+        <button class="btn green" style="flex:1" onclick="pasBufferBeheerToe()">Toepassen</button>
       </div>
     </div>
   </div>`;
@@ -3026,12 +3063,13 @@ function render(){
           <span class="badge ${bufferOpDoel?"ok":""}" style="margin-left:auto">
             ${bufferDoel<=0 ? "Doel instellen" : bufferOpDoel ? "Doel gehaald" : Math.round(bufferPct*100)+"%"}
           </span>
+          <button class="btn outline savings-manage-button" onclick="toonBufferBeheer()" aria-haspopup="dialog" aria-expanded="${bufferBeheerOpen}"><span aria-hidden="true">⚙</span><span>beheer</span></button>
           <button class="sluit" onclick="toggleBuffer()" aria-label="Noodbuffer ${bufferOpen?"inklappen":"uitvouwen"}" aria-expanded="${bufferOpen}" aria-controls="noodbuffer-details">${collapseIcon(bufferOpen)}</button>
         </h3>
         <div class="big" style="color:var(--sky)">${eur(bufferNu)}</div>
         <div class="bar noodbuffer-voortgang"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
         <div class="flexrow" style="justify-content:space-between;margin-top:.2rem">
-          <span class="muted" style="font-size:.72rem;font-weight:600">${bufferVol?`Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}`:"Op doel"}</span>
+          <span class="muted" style="font-size:.72rem;font-weight:600">${bufferDoel<=0 ? "Stel een doel in" : bufferOpDoel ? "Op doel" : bufferVol ? `Vol verwacht: ${MAANDEN[bufferVol.maand-1]} ${bufferVol.jaar}` : `Nog ${eur(bufferDoel-bufferNu)} te gaan`}</span>
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
         </div>
         ${bufferOpen ? `<div id="noodbuffer-details" class="vaste-pot-details">
@@ -3519,6 +3557,7 @@ function render(){
     ${pushInfoOpen ? renderPushInfo(s) : ""}
     ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
+    ${bufferBeheerOpen && bufferBeheerDraft ? renderBufferBeheerPopup(bufferBeheerDraft) : ""}
     ${detailPopup}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
@@ -4094,6 +4133,7 @@ window.toonPushInfo = toonPushInfo; window.sluitPushInfo = sluitPushInfo;
 window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPanel = toggleUpdatePaneelFromPanel; window.handleUpdatePaneelKeydown = handleUpdatePaneelKeydown; window.meerUpdates = meerUpdates; window.toggleHypo = toggleHypo; window.setHypoEdit = setHypoEdit; window.setOpnameOpen = setOpnameOpen; window.setOpnameEdit = setOpnameEdit; window.setStortingOpen = setStortingOpen; window.setStortingEdit = setStortingEdit; window.setKindEdit = setKindEdit; window.setHistMeer = setHistMeer;
 window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
+window.toonBufferBeheer = toonBufferBeheer; window.sluitBufferBeheer = sluitBufferBeheer; window.setBufferBeheerVeld = setBufferBeheerVeld; window.pasBufferBeheerToe = pasBufferBeheerToe;
 </script>
 </body>
 </html>
