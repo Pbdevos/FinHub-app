@@ -241,6 +241,7 @@
   .dark .msg{color:#34d399}
   .dark .chartbox svg text{fill:#94a3b8}
   .dark .chartbox svg line{stroke:#1e293b !important}
+  .dark .chartbox svg line.jaarlijn{stroke:#334155 !important}
   .dark .updatepanel{background:#172033;border-color:#1e293b}
   .dark .sluit{color:#94a3b8}
   .dark .collapse-icon{color:#94a3b8}
@@ -1493,7 +1494,7 @@ function chart(data, series, opts){
   }
   el += `<line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="#cbd5e1"/>`;
   pts.forEach((d,i)=>{
-    if(d.maand===1 && i>0) el += `<line x1="${X(i).toFixed(1)}" y1="${padT}" x2="${X(i).toFixed(1)}" y2="${padT+innerH}" stroke="#94a3b8" stroke-width="${1.5*lw}" stroke-dasharray="4 4"/>`;
+    if(d.maand===1 && i>0) el += `<line class="jaarlijn" x1="${X(i).toFixed(1)}" y1="${padT}" x2="${X(i).toFixed(1)}" y2="${padT+innerH}" stroke="#94a3b8" stroke-width="${1.5*lw}" stroke-dasharray="4 4"/>`;
   });
 
   const stackSeries = series.filter(s=>s.stack);

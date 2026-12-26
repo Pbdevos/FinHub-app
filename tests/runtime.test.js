@@ -120,6 +120,14 @@ const legacyKerstContext = makeContext(config, { "finhub-kerst": "1" });
 assert.strictEqual(legacyKerstContext.api.getThema(), "kerst", "oude kerst-sleutel migreert naar thema");
 const legacyDarkContext = makeContext(config, { "finhub-dark": "1" });
 assert.strictEqual(legacyDarkContext.api.getThema(), "donker", "oude dark-sleutel migreert naar thema");
+assert.ok(pageSource.includes(".dark .chartbox svg line{stroke:#1e293b !important}"), "overige rasterlijnen blijven subtiel in dark mode");
+assert.ok(pageSource.includes(".dark .chartbox svg line.jaarlijn{stroke:#334155 !important}"), "verticale jaarlijnen krijgen een eigen subtiele dark-mode kleur");
+const jaarGrafiek = context.chart([
+  {label:"dec 2025", jaar:2025, maand:12, totaal:100},
+  {label:"jan 2026", jaar:2026, maand:1, totaal:200},
+], [{key:"totaal", name:"Totaal", color:"#2A9AF0"}], {height:300, id:"jaar-test"});
+assert.strictEqual((jaarGrafiek.match(/class="jaarlijn"/g) || []).length, 1, "een jaarovergang krijgt precies één verticale jaarlijn");
+assert.ok(jaarGrafiek.includes('class="jaarlijn"') && jaarGrafiek.includes('stroke-dasharray="4 4"'), "de jaarlijn blijft een subtiele gestippelde lijn");
 assert.ok(pageSource.includes(".dark .bar{background:#1e293b}"), "andere voortgangsbalken behouden hun rustige dark-mode track");
 assert.ok(pageSource.includes(".dark .noodbuffer-voortgang,.dark .hypotheek-voortgang,.dark .hypotheek-compact-voortgang{background:#243349}"), "alleen noodbuffer en hypotheek krijgen een subtiel zichtbare track");
 assert.ok(legacyDarkContext.elements.get("app").innerHTML.includes('class="bar noodbuffer-voortgang"'), "de noodbufferbalk heeft een eigen dark-mode track");
