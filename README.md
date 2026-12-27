@@ -1,5 +1,7 @@
 # Financiële Hub
 
+> **Status: hobbyproject.** Dit is een persoonlijk leer- en hobbyproject, geen ondersteund product. Installatie en updates vereisen technische kennis. Gebruik de app op eigen risico, maak regelmatig back-ups en stel hem niet openbaar op internet beschikbaar. Er is momenteel geen volwaardige authenticatie; gebruik daarom alleen een vertrouwd en afgeschermd netwerk.
+
 **Jullie geld. Jullie doelen. Eén helder overzicht.**
 
 Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig financieel dashboard voor jullie gezin. Leg periodiek de stand vast en zie direct waar jullie staan, wat er groeit en welke stap de volgende is. Geen versnipperde sheets meer—wel één duidelijk beeld van jullie financiële toekomst.
