@@ -802,9 +802,14 @@ async function testCompactSyncLabel() {
   const label = html.match(/<span class="sync ok"[^>]*>[^<]*<\/span>/)?.[0];
   assert.ok(label, "de gesynchroniseerde status blijft zichtbaar");
   const visible = label.replace(/<[^>]+>/g, "");
-  assert.ok(visible.startsWith("⟳ · "), "het sync-icoon en de datum vormen de compacte status");
+  assert.ok(/^⟳ \d/.test(visible), "het sync-icoon en de datum staan zonder scheidingsstipje in het label");
   assert.ok(!visible.includes("Gesynchroniseerd"), "de volledige statustekst staat niet meer in het label");
   assert.ok(label.includes('title="Gesynchroniseerd · ') && label.includes('aria-label="Gesynchroniseerd · '), "tooltip en schermlezer behouden de volledige status");
+  const header = html.match(/<div class="header"[\s\S]*?<div class="tabs-row">/)?.[0] || "";
+  const familyIndex = header.indexOf("Testfamilie");
+  const syncIndex = header.indexOf('class="sync ok"');
+  const totalIndex = header.indexOf('class="header-vermogen"');
+  assert.ok(familyIndex >= 0 && familyIndex < syncIndex && syncIndex < totalIndex && !header.includes('class="pillrow"'), "sync staat bij de familienaam en niet op een eigen rij onder de header");
 }
 
 async function testServer() {

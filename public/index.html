@@ -42,10 +42,13 @@
   .dot{display:inline-block;width:.75rem;height:.75rem;border-radius:9999px;flex:none}
   .big{font-size:1.6rem;font-weight:700}
   .header{display:flex;flex-direction:column;gap:.5rem}
+  .header-top{align-items:center}
   @media(max-width:767px){
     .header{gap:.35rem}
     .header h1{font-size:1.4rem}
-    .header .header-totaal{font-size:1.3rem;position:relative;top:.15rem}
+    .header .header-top{align-items:flex-start}
+    .header .header-vermogen{padding-top:.65rem}
+    .header .header-totaal{font-size:1.3rem}
     .header .header-totaal-rij{flex-direction:column;align-items:flex-end;gap:0}
     .sync{font-size:.6rem;padding:0;gap:.15rem}
   }
@@ -3575,9 +3578,9 @@ function render(){
       SYNC.lastOk.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})
     : "";
   const syncOmschrijving = `Gesynchroniseerd${syncDatum ? ` · ${syncDatum}` : ""}`;
-  const syncPill = (()=>{
+  const syncLabel = (()=>{
     if(SYNC.status==="busy") return `<span class="sync">⟳ synchroniseren…</span>`;
-    if(SYNC.status==="ok" && !SYNC.dirty) return `<span class="sync ok" title="${syncOmschrijving}" aria-label="${syncOmschrijving}">⟳${syncDatum ? ` · ${syncDatum}` : ""}</span>`;
+    if(SYNC.status==="ok" && !SYNC.dirty) return `<span class="sync ok" title="${syncOmschrijving}" aria-label="${syncOmschrijving}">⟳${syncDatum ? ` ${syncDatum}` : ""}</span>`;
     if(SYNC.status==="ok" && SYNC.dirty) return `<span class="sync warn">… wijzigingen worden nog gesynchroniseerd</span>`;
     if(SYNC.status==="pending" || SYNC.dirty) return `<span class="sync warn">Offline · wijzigingen bewaard op je telefoon</span>`;
     return `<span class="sync off">Offline · laatste bekende stand</span>`;
@@ -4456,7 +4459,7 @@ function render(){
     ${transferTarget ? renderTransferPopup() : ""}
     ${detailPopup}
     <div class="header" style="gap:.5rem">
-      <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+      <div class="flexrow header-top" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
         <div style="min-width:0">
           <h1 style="margin:0">Financiële Hub</h1>
           <div class="flexrow" style="gap:.4rem;margin-top:.15rem;align-items:center">
@@ -4464,17 +4467,15 @@ function render(){
               ? `<span style="color:var(--emerald);font-size:.85rem;font-weight:600">Demo-modus</span>`
               : `<span class="muted" style="font-size:.85rem">${esc(gezin.icoon)} ${esc(gezin.label)}</span>`}
           </div>
+          <div style="margin-top:.15rem">${syncLabel}</div>
         </div>
-        <div style="text-align:right">
+        <div class="header-vermogen" style="text-align:right">
           <div class="muted" style="font-size:.72rem">Totaal vermogen</div>
           <div class="flexrow header-totaal-rij" style="gap:.45rem;justify-content:flex-end;align-items:baseline;flex-wrap:wrap">
             <div class="big header-totaal">${eur(totaalNu)}</div>
             ${ytdDelta!==null?`<div style="font-size:.72rem;font-weight:700;flex:none;color:${ytdDelta>=0?"var(--emerald)":"var(--red)"}">${ytdDelta>=0?"+":""}${eur(ytdDelta)} YTD</div>`:""}
           </div>
         </div>
-      </div>
-      <div class="pillrow" style="align-items:center">
-        ${syncPill}
       </div>
     </div>
 
