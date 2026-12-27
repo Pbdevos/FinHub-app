@@ -32,7 +32,7 @@ async function testClientInvestments() {
   const config = {
     ...defaultConfig,
     people:[{key:"personA", naam:"Alex", entryKey:"bufferA", inlegKey:"inlegPersonA", csvKey:"bufferA", avatarClass:"person-a"}],
-    investments:[{id:"inv_meesman", key:"inv_meesman", entryKey:"inv_meesman", inlegKey:"inleg_inv_meesman", csvKey:"inv_meesman", naam:"Meesman", kleur:"#FA500F", inleg:25, createdAt:0, updatedAt:0}],
+    investments:[{id:"inv_meesman", key:"inv_meesman", entryKey:"inv_meesman", inlegKey:"inleg_inv_meesman", csvKey:"inv_meesman", naam:"Meesman", kleur:"#123456", inleg:25, createdAt:0, updatedAt:0}],
     settings:{...defaultConfig.settings, inlegPersonA:100, inleg_inv_meesman:25, bufferDoel:1000, pensioenJaar:2060},
     entries:[{id:"one", jaar:2025, maand:1, bufferA:100, spaar:200, inv_meesman:300, updatedAt:1}],
     kids:[], pots:[], demo:null,
@@ -43,31 +43,43 @@ async function testClientInvestments() {
   assert.strictEqual(context.api.csvHeader(), "jaar;maand;bufferA;spaar;inv_meesman");
   assert.ok(!context.elements.get("app").innerHTML.includes("BUX"));
   assert.ok(!context.elements.get("app").innerHTML.includes("ING (belegd)"));
+  assert.ok(!context.elements.get("app").innerHTML.includes("#123456"), "een afwijkende oude rekeningkleur wordt niet meer getoond");
   assert.ok(context.elements.get("app").innerHTML.includes("+ Beleggingsrekening toevoegen"));
+  context.api.toggleInvestmentForm();
+  const investmentFormHtml = context.elements.get("app").innerHTML;
+  assert.ok(investmentFormHtml.includes('aria-label="Beleggingsrekening toevoegen"'));
+  assert.ok(!investmentFormHtml.includes('id="investment-kleur"'), "beleggingen hebben geen kleurkeuze");
   context.api.setInvestmentFormVeld("naam", "Indexfonds");
   context.api.setInvestmentFormVeld("inleg", "40");
   await context.api.addInvestment();
   assert.strictEqual(context.api.getInvestments().length, 2);
   const added = context.api.getInvestments().find(item => item.naam === "Indexfonds");
   assert.ok(added);
+  assert.strictEqual(added.kleur, "#FA500F");
   assert.strictEqual(context.api.getState().settings[added.inlegKey], 40);
   assert.ok(context.elements.get("app").innerHTML.includes("Indexfonds"));
 
   context.api.openArchive("person", "personA");
   assert.strictEqual(context.api.archivePreview(), null, "het laatste profiel kan niet worden gearchiveerd");
   const inlegBeforePerson = context.api.totalInleg(context.api.getState().settings);
+  context.api.togglePersonForm();
+  const personFormHtml = context.elements.get("app").innerHTML;
+  assert.ok(personFormHtml.includes('aria-label="Noodbuffer toevoegen"'));
+  assert.ok(!personFormHtml.includes('id="person-kleur"'), "noodbuffers hebben geen kleurkeuze");
+  assert.ok(!personFormHtml.includes('id="person-geboortejaar"'), "toevoegen vraagt geen geboortejaar");
   context.api.setPersonFormVeld("naam", "Sam");
   context.api.setPersonFormVeld("inleg", "50");
   await context.api.addPerson();
   assert.strictEqual(context.api.activePeople(context.api.getPeople()).length, 2);
   const addedPerson = context.api.getPeople().find(item => item.naam === "Sam");
   assert.ok(addedPerson);
+  assert.strictEqual(addedPerson.kleur, "#2A9AF0");
   assert.strictEqual(context.api.getState().settings[addedPerson.inlegKey], 50);
   assert.strictEqual(context.api.getState().settings[`pensioenGeboortejaar_${addedPerson.key}`], null);
   assert.strictEqual(context.api.totalInleg(context.api.getState().settings) - inlegBeforePerson, 50);
-  assert.ok(context.elements.get("app").innerHTML.includes("+ Inlegger toevoegen"));
+  assert.ok(context.elements.get("app").innerHTML.includes("+ Noodbuffer toevoegen"));
   context.api.openArchive("person", addedPerson.id);
-  assert.strictEqual(context.api.archivePreview().amount, 0, "een nieuwe inlegger heeft nog geen actueel saldo");
+  assert.strictEqual(context.api.archivePreview().amount, 0, "een nieuwe noodbuffer heeft nog geen actueel saldo");
   assert.ok(context.elements.get("app").innerHTML.includes("Overgeboekt naar een bestaand potje"));
   assert.ok(context.elements.get("app").innerHTML.includes("Opgenomen of niet meer ondergebracht in een potje"));
   context.api.closeArchive();
@@ -207,7 +219,7 @@ async function testServerArchive() {
     state = JSON.parse(secondPersonTransfer.body).state;
     assert.strictEqual(state.vooruit.bufferA, 0);
     assert.strictEqual(state.vooruit[newPersonBody.person.entryKey], 300);
-    assert.strictEqual(state.vooruit.spaar, 700, "ook de volgende inleg van de tweede inlegger stopt");
+    assert.strictEqual(state.vooruit.spaar, 700, "ook de volgende inleg van de tweede noodbuffer stopt");
     family = {people:state.people, investments:state.investments, kids:[], pots:[]};
     assert.strictEqual(entryTotal(state.vooruit, family), 1000);
     const lastNewPerson = await request(port, "/api/people/archive", "POST", {id:"person_new", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});

@@ -40,9 +40,9 @@ FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
 
 Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk. Op TrueNAS kan de map ook als Custom App op `/app` worden gemount met image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
 
-## Beleggingsrekeningen en noodbufferinleggers
+## Beleggingsrekeningen en noodbuffers
 
-Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbufferinleggers beheer je via **Noodbuffer → + Inlegger toevoegen**.
+Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbuffers beheer je via **Noodbuffer → + Noodbuffer toevoegen**.
 
 Bij het weghalen van een beleggingsrekening of noodbufferrekening kies je wat er met het actuele saldo is gebeurd. De volgende maandelijkse inleg is niet bij dat bedrag inbegrepen en stopt na het weghalen:
 

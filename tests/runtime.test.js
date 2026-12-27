@@ -41,6 +41,11 @@ const config = {
 };
 
 const context = makeContext(config);
+const welcomeContext = makeContext({...config, people:[{...config.people[0], naam:"Persoon A"}]});
+const welcomeHtml = welcomeContext.elements.get("app").innerHTML;
+assert.ok(welcomeHtml.includes("Jouw naam"));
+assert.ok(!welcomeHtml.includes("Geboortejaar"), "de welkomstflow vraagt geen geboortejaar");
+assert.ok(!welcomeHtml.includes("Jouw kleur"), "de welkomstflow heeft geen profielkleurkeuze");
 assert.strictEqual(context.api.isReleaseMilestone("v1.7"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.7.2"), true);
 assert.strictEqual(context.api.isReleaseMilestone("v1.6.1"), true);
@@ -640,8 +645,10 @@ assert.ok(!projectieHtml.match(/<input id="stortingkeren"[^>]+>/)[0].includes("d
 context.setStortingOpen(false);
 context.setStortingOpen(true);
 assert.ok(context.elements.get("app").innerHTML.match(/<input id="stortingkeren"[^>]+>/)[0].includes("disabled"));
+context.setSettings({personKleur_personA:"#123456"});
 context.setTab("instellingen");
 const settingsHtml = context.elements.get("app").innerHTML;
+assert.ok(!settingsHtml.includes("#123456"), "een oude profielkleur wordt genegeerd");
 assert.ok(settingsHtml.includes("settings-gear"));
 assert.ok(settingsHtml.includes("v1.7.7"));
 assert.ok(settingsHtml.includes("b59"));
@@ -654,10 +661,12 @@ assert.ok(settingsHtml.includes('id="gezin-naam"'), "familienaam is invoerbaar")
 assert.ok(settingsHtml.includes("Familienaam"));
 assert.ok(settingsHtml.includes('id="gezin-icoon"'), "het gekozen familieicoon staat naast de naam");
 assert.ok(settingsHtml.indexOf('id="gezin-icoon"') < settingsHtml.indexOf('id="gezin-naam"'), "het familieicoon staat links van de familienaam");
-assert.ok(settingsHtml.indexOf('aria-label="Kleur wijzigen"') < settingsHtml.indexOf('id="profiel-naam"'), "het profielicoon staat links van de eigen naam");
+assert.ok(settingsHtml.includes('class="avatar" style="background:#2A9AF0;width:1.8rem;height:1.8rem;font-size:.75rem;margin-bottom:.1rem"'), "het profiel gebruikt de vaste noodbufferkleur");
+assert.ok(!settingsHtml.includes('aria-label="Kleur wijzigen"'), "profielinstellingen hebben geen kleurkiezer");
 assert.ok(settingsHtml.includes('for="profiel-naam"'), "het naamveld heeft een zichtbare titel");
-assert.ok(settingsHtml.includes('for="profiel-geboortejaar"'), "het geboortedatumveld heeft een zichtbare titel");
-assert.ok(settingsHtml.includes("Geboortedatum (jaar)"));
+assert.ok(!settingsHtml.includes('id="profiel-geboortejaar"'), "profielinstellingen vragen geen geboortejaar");
+assert.ok(!settingsHtml.includes("Geboortedatum (jaar)"));
+assert.ok(!settingsHtml.includes('aria-label="Geboortejaar"'));
 assert.ok(!settingsHtml.includes('class="gezin-icoon-grid"'), "de icoonpopup is standaard gesloten");
 assert.ok(settingsHtml.includes("🦊"), "icoon-keuze met vosje aanwezig");
 assert.ok(settingsHtml.includes("Thema"));

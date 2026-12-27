@@ -566,7 +566,6 @@
   .welcome-btn-primary{width:100%;padding:.6rem;border:0;border-radius:.6rem;background:var(--slate-900);color:#fff;font-size:.9rem;font-weight:600;cursor:pointer;margin-top:1rem}
   .welcome-btn-secondary{width:100%;padding:.6rem;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:var(--slate-700);font-size:.9rem;font-weight:600;cursor:pointer;margin-top:.5rem}
   .welcome-identity-btn{display:flex;align-items:center;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--slate-200);border-radius:.7rem;background:transparent;color:var(--slate-900);cursor:pointer;font-size:.95rem;font-weight:600;text-align:left;width:100%}
-  .welcome-color-dot{width:1.8rem;height:1.8rem;border-radius:9999px;cursor:pointer;padding:0}
   .gezin-icoon-trigger{width:2.6rem;height:2.6rem;flex:none;border:1px solid var(--slate-300);border-radius:.6rem;background:transparent;color:inherit;font-size:1.35rem;cursor:pointer;padding:0;line-height:1}
   .gezin-icoon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.6rem,1fr));gap:.4rem;max-height:60vh;overflow-y:auto;margin-top:.75rem;padding:.15rem}
   .gezin-icoon-option{width:100%;aspect-ratio:1;border:1px solid var(--slate-200);border-radius:.55rem;background:transparent;color:inherit;font-size:1.35rem;cursor:pointer;padding:.35rem;line-height:1}
@@ -858,7 +857,8 @@ function inzichtBenchmark(settings = {}){
 const POT_COLORS = (Array.isArray(CONFIG.potColors) ? CONFIG.potColors : []).filter(isHexColor);
 if(!POT_COLORS.length) POT_COLORS.push("#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16", "#06B6D4", "#F43F5E", "#A855F7", "#A16207");
 const NOODBUFFER_KLEUR = "#2A9AF0";
-const FIXED_POT_COLORS = [NOODBUFFER_KLEUR, "#38BDF8", "#3AA475", "#FA500F", "#EC4899"];
+const BELEGGING_KLEUR = "#FA500F";
+const FIXED_POT_COLORS = [NOODBUFFER_KLEUR, "#38BDF8", "#3AA475", BELEGGING_KLEUR, "#EC4899"];
 const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const cleanKey = value => String(value || "").replace(/[^A-Za-z0-9_]/g, "");
 const safeKey = (value, fallback) => /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(String(value || "")) ? String(value) : fallback;
@@ -1084,9 +1084,6 @@ const potKeys = (family = REAL_FAM) => potsFor(family).map((pot) => pot.entryKey
 const potForecastKey = pot => `${pot.key}Fc`;
 const pensioenGeboortejaarKey = person => `pensioenGeboortejaar_${cleanKey(person.key)}`;
 const personNaamKey = person => `personNaam_${cleanKey(person.key)}`;
-const personKleurKey = person => `personKleur_${cleanKey(person.key)}`;
-const PERSON_KLEUREN = ["#2A9AF0", "#EC4899", "#3AA475", "#FA500F", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16"];
-const defaultPersonKleur = person => isHexColor(person.kleur) ? person.kleur : person.avatarClass === "person-a" ? "#2A9AF0" : person.avatarClass === "person-b" ? "#EC4899" : "#64748b";
 function personGeboortejaar(settings, person){
   const value = Number(settings?.[pensioenGeboortejaarKey(person)]);
   return Number.isInteger(value) && value >= 1900 && value <= new Date().getFullYear() ? value : null;
@@ -1095,9 +1092,8 @@ function personNaam(person, settings){
   const custom = String(settings?.[personNaamKey(person)] || "").trim().slice(0, 60);
   return custom || person.naam || "Persoon";
 }
-function personKleur(person, settings){
-  const custom = settings?.[personKleurKey(person)];
-  return isHexColor(custom) ? custom : defaultPersonKleur(person);
+function personKleur(){
+  return NOODBUFFER_KLEUR;
 }
 for(const person of activePeople(PEOPLE)){
   const key = pensioenGeboortejaarKey(person);
@@ -1885,7 +1881,6 @@ function wisselProfiel(){
   welcomeStap = 4;
   render();
 }
-function toggleKleurPicker(key){ kleurPickerOpen = kleurPickerOpen === key ? null : key; render(); }
 
 function isNieuweInstallatie(){
   const people = activePeople(PEOPLE);
@@ -1908,7 +1903,7 @@ function markeerWelcomeDone(){
 }
 
 let welcomeStap = 0; // 0=verborgen, 1=setup naam, 2=partner ja/nee, 3=partner info, 4=wie ben jij
-let welcomeForm = { naam:"", geboortejaar:"", kleur:"", partnerNaam:"", partnerGeboortejaar:"", partnerKleur:"", heeftPartner:false };
+let welcomeForm = { naam:"", partnerNaam:"", heeftPartner:false };
 function toonWelcome(){
   if(welcomeDone()) { welcomeStap = 0; return; }
   try{
@@ -1925,11 +1920,8 @@ function welcomeStapVolgende(){
   if(welcomeStap === 1){
     if(!welcomeForm.naam.trim()) return;
     const patch = {};
-    const jaar = new Date().getFullYear();
     if(activePeople(PEOPLE)[0]){
       patch[personNaamKey(activePeople(PEOPLE)[0])] = welcomeForm.naam.trim().slice(0, 60);
-      if(welcomeForm.geboortejaar) patch[pensioenGeboortejaarKey(activePeople(PEOPLE)[0])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.geboortejaar))));
-      if(isHexColor(welcomeForm.kleur)) patch[personKleurKey(activePeople(PEOPLE)[0])] = welcomeForm.kleur;
     }
     setSettings(patch);
     welcomeStap = 2;
@@ -1943,11 +1935,8 @@ function welcomeStapVolgende(){
 }
 function welcomeOpslaanEnDoorgaan(){
   const patch = {};
-  const jaar = new Date().getFullYear();
   if(welcomeForm.heeftPartner && activePeople(PEOPLE)[1]){
     patch[personNaamKey(activePeople(PEOPLE)[1])] = welcomeForm.partnerNaam.trim().slice(0, 60);
-    if(welcomeForm.partnerGeboortejaar) patch[pensioenGeboortejaarKey(activePeople(PEOPLE)[1])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.partnerGeboortejaar))));
-    if(isHexColor(welcomeForm.partnerKleur)) patch[personKleurKey(activePeople(PEOPLE)[1])] = welcomeForm.partnerKleur;
   }
   setSettings(patch);
   welcomeStap = 4;
@@ -1989,17 +1978,16 @@ let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
 let bufferBeheerOpen = false, bufferBeheerDraft = null;
 let potFormOpen = false, potSaving = false;
 let investmentFormOpen = false, investmentSaving = false, investmentError = "";
-let investmentForm = {naam:"", inleg:"0", kleur:""};
+let investmentForm = {naam:"", inleg:"0"};
 let archiveTarget = null, archiveChoice = "", archiveDestination = "", archiveError = "";
 let personFormOpen = false, personSaving = false, personError = "";
-let personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
+let personForm = {naam:"", inleg:"0"};
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
   return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid, historieVoorAanmaak:false};
 }
 let potForm = nieuwPotForm();
 let updateMeer = 3; // aantal zichtbare update-rijen (start 3, +10 per klik)
-let kleurPickerOpen = null; // person.key waarvan de kleurkiezer open is
 let vastlegEdit = false;
 function setHistMeer(v){ histMeer = v; render(); }
 
@@ -2510,7 +2498,7 @@ function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 function togglePersonForm(){
   personFormOpen = !personFormOpen;
   personError = "";
-  if(personFormOpen) personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
+  if(personFormOpen) personForm = {naam:"", inleg:"0"};
   render();
 }
 function setPersonFormVeld(key, value){
@@ -2519,9 +2507,9 @@ function setPersonFormVeld(key, value){
 }
 function renderPersonFormPopup(){
   return `<div class="welcome-overlay" onclick="if(event.target===this)togglePersonForm()">
-    <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="Inlegger toevoegen">
+    <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="Noodbuffer toevoegen">
       <div class="flexrow" style="justify-content:space-between;gap:.5rem">
-        <h2 class="welcome-title">Inlegger toevoegen</h2>
+        <h2 class="welcome-title">Noodbuffer toevoegen</h2>
         <button class="sluit" onclick="togglePersonForm()" aria-label="Sluiten">✕</button>
       </div>
       <div class="space" style="margin-top:.7rem">
@@ -2529,13 +2517,6 @@ function renderPersonFormPopup(){
           <input id="person-naam" type="text" maxlength="60" value="${esc(personForm.naam)}" oninput="setPersonFormVeld('naam',this.value)"></div>
         <div><label for="person-inleg">Maandelijkse inleg in de noodbuffer</label>
           <input id="person-inleg" type="number" min="0" step="10" value="${esc(personForm.inleg)}" oninput="setPersonFormVeld('inleg',this.value)"></div>
-        <div><label for="person-geboortejaar">Geboortejaar (optioneel)</label>
-          <input id="person-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${esc(personForm.geboortejaar)}" oninput="setPersonFormVeld('geboortejaar',this.value)"></div>
-        <div><label for="person-kleur">Profielkleur</label>
-          <select id="person-kleur" onchange="setPersonFormVeld('kleur',this.value)">
-            <option value="">Automatisch</option>
-            ${PERSON_KLEUREN.map(kleur => `<option value="${kleur}" ${personForm.kleur===kleur?"selected":""}>${kleur}</option>`).join("")}
-          </select></div>
       </div>
       ${personError?`<div class="msg">${esc(personError)}</div>`:""}
       <div class="flexrow" style="gap:.5rem;margin-top:.7rem">
@@ -2548,22 +2529,17 @@ function renderPersonFormPopup(){
 async function addPerson(){
   const naam = personForm.naam.trim();
   const inleg = Number(personForm.inleg);
-  const geboortejaar = personForm.geboortejaar === "" ? null : Number(personForm.geboortejaar);
   if(!naam || naam.length > 60){ personError = "Vul een geldige naam van maximaal 60 tekens in."; render(); return; }
   if(!Number.isFinite(inleg) || inleg < 0){ personError = "De maandelijkse inleg moet nul of hoger zijn."; render(); return; }
-  if(geboortejaar !== null && (!Number.isInteger(geboortejaar) || geboortejaar < 1900 || geboortejaar > new Date().getFullYear())){
-    personError = "Vul een geldig geboortejaar in of laat het veld leeg."; render(); return;
-  }
   const timestamp = now();
-  const kleur = personForm.kleur || PERSON_KLEUREN[activePeople(PEOPLE).length % PERSON_KLEUREN.length];
-  const person = normalizePerson({id:`person_${uid()}${uid()}`, naam, inleg, kleur, avatarClass:"person-custom", createdAt:timestamp, updatedAt:timestamp});
-  if(!person){ personError = "De inlegger kon niet worden aangemaakt."; render(); return; }
-  const settingsPatch = {[person.inlegKey]:inleg, [pensioenGeboortejaarKey(person)]:geboortejaar, [personKleurKey(person)]:kleur};
+  const person = normalizePerson({id:`person_${uid()}${uid()}`, naam, inleg, kleur:NOODBUFFER_KLEUR, avatarClass:"person-custom", createdAt:timestamp, updatedAt:timestamp});
+  if(!person){ personError = "De noodbuffer kon niet worden aangemaakt."; render(); return; }
+  const settingsPatch = {[person.inlegKey]:inleg, [pensioenGeboortejaarKey(person)]:null};
   if(demoMode){
     demoState.family.people = [...(demoState.family.people || []), person];
     demoState.settings = {...demoState.settings, ...settingsPatch};
     personFormOpen = false;
-    msg = "Inlegger toegevoegd aan de demo.";
+    msg = "Noodbuffer toegevoegd aan de demo.";
     render(); return;
   }
   state.people = [...(state.people || []), person];
@@ -2572,9 +2548,9 @@ async function addPerson(){
   state.peopleUpdatedAt = timestamp;
   state.people = setPeople(state.people);
   personFormOpen = false;
-  personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
+  personForm = {naam:"", inleg:"0"};
   saveLocal(state); pushSoon();
-  msg = "Inlegger toegevoegd; de wijziging wordt gesynchroniseerd.";
+  msg = "Noodbuffer toegevoegd; de wijziging wordt gesynchroniseerd.";
   render();
   if(!navigator.onLine) return;
   personSaving = true;
@@ -2590,9 +2566,9 @@ async function addPerson(){
       state.kids = setKids(state.kids, state.verwijderdeKids);
       saveLocal(state);
     }
-    msg = "Inlegger toegevoegd.";
+    msg = "Noodbuffer toegevoegd.";
   }catch(e){
-    msg = "Server onbereikbaar; de inlegger is lokaal bewaard en wordt later gesynchroniseerd.";
+    msg = "Server onbereikbaar; de noodbuffer is lokaal bewaard en wordt later gesynchroniseerd.";
   }finally{
     personSaving = false;
     render();
@@ -2602,7 +2578,7 @@ async function addPerson(){
 function toggleInvestmentForm(){
   investmentFormOpen = !investmentFormOpen;
   investmentError = "";
-  if(investmentFormOpen) investmentForm = {naam:"", inleg:"0", kleur:""};
+  if(investmentFormOpen) investmentForm = {naam:"", inleg:"0"};
   render();
 }
 function setInvestmentFormVeld(key, value){
@@ -2621,11 +2597,6 @@ function renderInvestmentFormPopup(){
           <input id="investment-naam" type="text" maxlength="60" value="${esc(investmentForm.naam)}" placeholder="Bijvoorbeeld Meesman" oninput="setInvestmentFormVeld('naam',this.value)"></div>
         <div><label for="investment-inleg">Maandelijkse inleg</label>
           <input id="investment-inleg" type="number" min="0" step="10" value="${esc(investmentForm.inleg)}" oninput="setInvestmentFormVeld('inleg',this.value)"></div>
-        <div><label for="investment-kleur">Kleur</label>
-          <select id="investment-kleur" onchange="setInvestmentFormVeld('kleur',this.value)">
-            <option value="">Automatisch</option>
-            ${POT_COLORS.map(kleur => `<option value="${kleur}" ${investmentForm.kleur===kleur?"selected":""}>${kleur}</option>`).join("")}
-          </select></div>
       </div>
       <p class="muted" style="font-size:.75rem">De rekening is niet liquide en gebruikt het algemene rendement in de prognose. De actuele stand kun je daarna in het maandoverzicht invullen.</p>
       ${investmentError?`<div class="msg">${esc(investmentError)}</div>`:""}
@@ -2641,11 +2612,10 @@ async function addInvestment(){
   const inleg = Number(investmentForm.inleg);
   if(!naam || naam.length > 60){ investmentError = "Vul een geldige naam van maximaal 60 tekens in."; render(); return; }
   if(!Number.isFinite(inleg) || inleg < 0){ investmentError = "De maandelijkse inleg moet nul of hoger zijn."; render(); return; }
-  if(investmentForm.kleur && !isHexColor(investmentForm.kleur)){ investmentError = "Kies een geldige kleur."; render(); return; }
   const timestamp = now();
   const investment = normalizeInvestment({
     id:`investment_${uid()}${uid()}`, naam, inleg,
-    kleur:investmentForm.kleur || kiesVrijePotKleur(),
+    kleur:BELEGGING_KLEUR,
     createdAt:timestamp, updatedAt:timestamp,
   });
   if(!investment){ investmentError = "De beleggingsrekening kon niet worden aangemaakt."; render(); return; }
@@ -2662,7 +2632,7 @@ async function addInvestment(){
   state.investmentsUpdatedAt = timestamp;
   state.investments = setInvestments(state.investments);
   investmentFormOpen = false;
-  investmentForm = {naam:"", inleg:"0", kleur:""};
+  investmentForm = {naam:"", inleg:"0"};
   saveLocal(state); pushSoon();
   msg = "Beleggingsrekening toegevoegd; de wijziging wordt gesynchroniseerd.";
   render();
@@ -2703,7 +2673,7 @@ function archivePreview(){
 }
 function openArchive(type, id){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
-  if(type === "person" && activePeople(PEOPLE).length <= 1){ msg = "Het laatste profiel kan niet worden weggehaald. Voeg eerst een andere inlegger toe."; render(); return; }
+  if(type === "person" && activePeople(PEOPLE).length <= 1){ msg = "Het laatste profiel kan niet worden weggehaald. Voeg eerst een andere noodbuffer toe."; render(); return; }
   archiveTarget = {type, id};
   archiveChoice = ""; archiveDestination = ""; archiveError = "";
   render();
@@ -2908,12 +2878,6 @@ function renderWelcomeOverlay(s){
       <p class="muted welcome-sub">Laten we jouw profiel instellen.</p>
       <label class="welcome-label">Jouw naam</label>
       <input type="text" maxlength="60" value="${esc(welcomeForm.naam)}" placeholder="Bijv. Peter" class="welcome-input" onchange="welcomeForm.naam=this.value" oninput="welcomeForm.naam=this.value">
-      <label class="welcome-label">Geboortejaar</label>
-      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.geboortejaar)}" placeholder="Bijv. 1985" class="welcome-input" onchange="welcomeForm.geboortejaar=this.value" oninput="welcomeForm.geboortejaar=this.value">
-      <label class="welcome-label">Jouw kleur</label>
-      <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
-        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.kleur='${k}';render()" aria-label="Kleur ${k}" class="welcome-color-dot" style="border:2px solid ${welcomeForm.kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k}"></button>`).join("")}
-      </div>
       <button type="button" class="welcome-btn-primary" onclick="welcomeStapVolgende()">Doorgaan</button>`;
   } else if(welcomeStap === 2){
     inhoud = `
@@ -2927,12 +2891,6 @@ function renderWelcomeOverlay(s){
       <p class="muted welcome-sub">De gegevens van je partner.</p>
       <label class="welcome-label">Naam partner</label>
       <input type="text" maxlength="60" value="${esc(welcomeForm.partnerNaam)}" placeholder="Bijv. Cristine" class="welcome-input" onchange="welcomeForm.partnerNaam=this.value" oninput="welcomeForm.partnerNaam=this.value">
-      <label class="welcome-label">Geboortejaar</label>
-      <input type="number" min="1900" max="${new Date().getFullYear()}" value="${esc(welcomeForm.partnerGeboortejaar)}" placeholder="Bijv. 1988" class="welcome-input" onchange="welcomeForm.partnerGeboortejaar=this.value" oninput="welcomeForm.partnerGeboortejaar=this.value">
-      <label class="welcome-label">Kleur partner</label>
-      <div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.35rem">
-        ${PERSON_KLEUREN.map(k => `<button type="button" onclick="welcomeForm.partnerKleur='${k}';render()" aria-label="Kleur ${k}" class="welcome-color-dot" style="border:2px solid ${welcomeForm.partnerKleur === k ? 'var(--slate-900)' : 'transparent'};background:${k}"></button>`).join("")}
-      </div>
       <button type="button" class="welcome-btn-primary" onclick="welcomeOpslaanEnDoorgaan()">Opslaan en doorgaan</button>`;
   } else if(welcomeStap === 4){
     const personen = activePeople(PEOPLE).map(p => ({ person:p, naam:personNaam(p, s), kleur:personKleur(p, s) }));
@@ -3445,7 +3403,7 @@ function render(){
             <span class="flexrow" style="gap:.35rem">+${eur(s[person.inlegKey] ?? person.inleg)}/m <b>${eur(latest?personValue(person, latest):0)}</b>
               <button class="sluit" onclick="openArchive('person','${person.id}')" aria-label="${esc(personNaam(person, s))} weghalen" ${activePeople(FAM.people).length<=1?"disabled title=\"Voeg eerst een ander profiel toe\"":""}>×</button>
             </span></div>`).join("")}
-          <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePersonForm()" aria-haspopup="dialog" aria-expanded="${personFormOpen}">+ Inlegger toevoegen</button>
+          <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePersonForm()" aria-haspopup="dialog" aria-expanded="${personFormOpen}">+ Noodbuffer toevoegen</button>
         </div>` : ""}
       </div>
       <div class="card vaste-pot">
@@ -3465,7 +3423,7 @@ function render(){
         <div class="big" style="color:var(--orange)">${eur(belegdNu)}</div>
         ${beleggingenOpen ? `<div id="beleggingen-details" class="vaste-pot-details">
           ${activeInvestments(FAM.investments).map(investment=>`
-            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:${investment.kleur}"></span><b>${esc(investment.naam)}</b></span>
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:${BELEGGING_KLEUR}"></span><b>${esc(investment.naam)}</b></span>
             <span class="flexrow" style="gap:.35rem">+${eur(s[investment.inlegKey] ?? investment.inleg)}/m <b>${eur(latest?investmentValue(investment, latest):0)}</b>
               <button class="sluit" onclick="openArchive('investment','${investment.id}')" aria-label="${esc(investment.naam)} weghalen">×</button>
             </span></div>`).join("")}
@@ -3558,7 +3516,7 @@ function render(){
   const pensioenLeeftijdTekst = pensioen.leeftijd !== null ? `${aantal(pensioen.leeftijd)} jaar` : "—";
   const pensioenKeerTekst = pensioen.keerJaarkosten !== null ? `${aantal(pensioen.keerJaarkosten)}×` : "—";
   const pensioenDetails = pensioen.referentieGeboortejaar === null
-    ? "Vul een geldig geboortejaar in om de pensioenleeftijd te berekenen."
+    ? "Zonder bekend geboortejaar is geen pensioenleeftijd te berekenen."
     : !pensioen.pensioenPunt
     ? "Het ingestelde pensioenjaar valt buiten de projectie."
     : pensioen.jaarkosten <= 0 ? "Vul gezamenlijke jaarkosten hoger dan nul in."
@@ -3706,7 +3664,7 @@ function render(){
       kleur: NOODBUFFER_KLEUR, inlegKey: person.inlegKey, archivedAt:person.archivedAt,
     })),
     { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
-    ...investmentsForFamily(FAM).map((investment) => ({ id:investment.id, key:investment.entryKey, label:`${investment.naam} (belegd)`, kleur:investment.kleur, inlegKey:investment.inlegKey, inleg:investment.inleg, type:"investment", archivedAt:investment.archivedAt })),
+    ...investmentsForFamily(FAM).map((investment) => ({ id:investment.id, key:investment.entryKey, label:`${investment.naam} (belegd)`, kleur:BELEGGING_KLEUR, inlegKey:investment.inlegKey, inleg:investment.inleg, type:"investment", archivedAt:investment.archivedAt })),
     ...kidsFor(FAM).map((kid) => ({ key:kid.key, label:kid.naam, kleur:kid.kleur, inlegKey:kid.inlegKey, doelKey:kid.doelKey, inleg:kid.inleg, type:"kid" })),
     ...potsFor(FAM).map((pot) => ({ key:pot.entryKey, label:pot.naam, kleur:pot.kleur, inlegKey:pot.inlegKey, doelKey:pot.doelKey, inleg:pot.inleg, type:"custom" })),
   ];
@@ -4012,27 +3970,15 @@ function render(){
           if(!person) return "";
           const naam = personNaam(person, s);
           const kleur = personKleur(person, s);
-          const gebKey = pensioenGeboortejaarKey(person);
-          const geboortejaar = personGeboortejaar(s, person);
-          const pickerOpen = kleurPickerOpen === person.key;
           return `<div>
           <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
             <div class="flexrow" style="gap:.55rem;align-items:flex-end;flex-wrap:wrap">
-              <button type="button" onclick="toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur wijzigen" aria-expanded="${pickerOpen}" style="border:0;background:transparent;cursor:pointer;padding:0;display:inline-flex;margin-bottom:.1rem">
-                <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem">${esc(naam[0] || "?")}</span>
-              </button>
+              <span class="avatar" style="background:${kleur};width:1.8rem;height:1.8rem;font-size:.75rem;margin-bottom:.1rem">${esc(naam[0] || "?")}</span>
               <div style="flex:1;min-width:8rem">
                 <label for="profiel-naam" style="font-size:.72rem;display:block;margin-bottom:.2rem">Naam</label>
                 <input id="profiel-naam" type="text" maxlength="60" value="${esc(naam)}" placeholder="${esc(person.naam)}" aria-label="Naam" onchange="setSettings({['${personNaamKey(person)}']:this.value.trim()})" style="width:100%;min-width:0;font-weight:600">
               </div>
-              <div style="flex:none">
-                <label for="profiel-geboortejaar" style="font-size:.72rem;display:block;margin-bottom:.2rem">Geboortedatum (jaar)</label>
-                <input id="profiel-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar ?? ""}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:!this.value?null:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value))))})" style="width:7rem;flex:none;text-align:center">
-              </div>
             </div>
-            ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
-              ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
-            </div>` : ""}
           </div>
           ${activePeople(PEOPLE).length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
         </div>`;
@@ -4525,7 +4471,7 @@ window.openArchive = openArchive; window.closeArchive = closeArchive; window.set
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;
-window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity; window.toggleKleurPicker = toggleKleurPicker;
+window.saveDetail = saveDetail; window.plaatsComment = plaatsComment; window.setIdentity = setIdentity; window.resetIdentity = resetIdentity;
 window.welcomeStapVolgende = welcomeStapVolgende; window.welcomeOpslaanEnDoorgaan = welcomeOpslaanEnDoorgaan; window.welcomeKiesIdentiteit = welcomeKiesIdentiteit; window.sluitWelcome = sluitWelcome; window.wisselProfiel = wisselProfiel;
 window.toonReleaseNotes = toonReleaseNotes; window.sluitReleaseNotes = sluitReleaseNotes;
 window.verwijderComment = verwijderComment;

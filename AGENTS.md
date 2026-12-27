@@ -56,8 +56,8 @@ ene kop staan het familie-icoon links van de familienaam en het ronde profielico
 de eigen naam, zonder verklarende tekst. Klikken op het familie-icoon opent een blur-popup met
 40 keuzes uit `GEZIN_ICONEN`. Kiezen slaat `familyIcon` op en sluit de popup. De header toont
 "Financiële Hub" als grote titel met daaronder klein de familienaam met icoon (bewust zo
-gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`. De velden Naam en
-Geboortedatum hebben zichtbare kleine titels.
+gekozen door de eigenaar; niet groter maken). Zie `familieGegevens()`. Het veld Naam heeft een
+zichtbare kleine titel; naar een geboortejaar wordt nooit gevraagd.
 
 ## Mobiel compact (afspraak met de eigenaar)
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
@@ -106,19 +106,24 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Vaste potten compact**: de drie vaste kaarten hebben class `vaste-pot` (minder padding,
   kleinere `.big`, strakkere rijen); niet verder uithollen.
 - **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
-  individuelle persoonsrijen. Inleggers kunnen worden toegevoegd en gearchiveerd. De
-  informatieknop en -notitie zijn bewust weg. Mobiel start ingeklapt, desktop open; de keuze
-  wordt bewaard in `finhub-ui-buffer`.
+  individuelle persoonsrijen. Noodbuffers kunnen worden toegevoegd en gearchiveerd via
+  **Noodbuffer toevoegen**.
+  Alle profiel- en noodbufferweergaven gebruiken altijd `NOODBUFFER_KLEUR`; er is geen kleurkeuze
+  en er wordt nooit naar een geboortejaar gevraagd. De informatieknop en -notitie zijn bewust
+  weg. Mobiel start ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
   `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records en kunnen worden
-  toegevoegd en gearchiveerd; nieuwe installaties hebben geen vooringevulde rekeningen. Geen "pensioenpot"-badge:
+  toegevoegd en gearchiveerd; nieuwe installaties hebben geen vooringevulde rekeningen. Alle
+  beleggingsweergaven gebruiken `BELEGGING_KLEUR` (`#FA500F`); de toevoegdialoog heeft geen
+  kleurkeuze. Geen "pensioenpot"-badge:
   de informatieknop legt die functie uit in de infonote.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
   maandelijkse aanvulling uit de bufferinleg.
-- **Inlegtab**: noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`), nooit
-  de persoonlijke profielkleur of een themakleur. Gearchiveerde personen en rekeningen
-  verdwijnen uit deze lijst maar blijven in historische maanddetails beschikbaar.
+- **Inlegtab**: noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`) en
+  beleggingsrijen altijd `BELEGGING_KLEUR` (`#FA500F`), nooit een oude of themakleur.
+  Gearchiveerde personen en rekeningen verdwijnen uit deze lijst maar blijven in historische
+  maanddetails beschikbaar.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
