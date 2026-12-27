@@ -3295,7 +3295,10 @@ function renderBeheerPopup(item, d){
         ${savingsFields}
         ${inlegRow(item, d.inleg, true, true, "beheer-inleg")}
       </div>
-      <div style="margin-top:.9rem"><button class="btn red" style="width:100%" onclick="verwijderRekening('${type}','${id}')">Weghalen</button></div>
+      <div style="margin-top:.9rem;display:grid;gap:.5rem">
+        <button class="btn outline" style="width:100%" onclick="openTransfer('${type}','${id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
+        <button class="btn red" style="width:100%" onclick="verwijderRekening('${type}','${id}')">Weghalen</button>
+      </div>
       <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
         <button class="btn outline" style="flex:1" onclick="sluitBeheer()">Annuleren</button>
         <button class="btn green" style="flex:1" onclick="pasBeheerToe()">Toepassen</button>
@@ -3340,7 +3343,8 @@ function renderSpaarBeheerPopup(d){
         ${d.doelActie==="opname"?`${optieRij(`<label for="spaar-doel-bestemming">Bestemming</label>`, `<select id="spaar-doel-bestemming" onchange="setSpaarBeheerVeld('doelBestemming',this.value)"><option value="">Kies een potje</option>${goalDestinationOptions("savings","spaar",d.doelBestemming)}</select>`)}<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">${d.doelBestemming ? "Bij het behalen van het doel gaat het saldo eenmalig naar dit potje en stopt de eigen inleg." : "Kies een bestemming. Zonder bestemming blijft een bestaande oude opname ongewijzigd."}</p>`:""}`:""}
       </div>
       <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">De correctie wijzigt geen historie, maar wel de actuele totalen en prognose. De maandelijkse inleg gebruikt dezelfde rij als op het tabblad Inleg.</p>
-      <div class="flexrow" style="gap:.5rem;margin-top:.9rem">
+      <div style="margin-top:.9rem"><button class="btn outline" style="width:100%" onclick="openTransfer('savings','spaar')" aria-haspopup="dialog">Geld in ander potje storten</button></div>
+      <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
         <button class="btn outline" style="flex:1" onclick="sluitSpaarBeheer()">Annuleren</button>
         <button class="btn green" style="flex:1" onclick="pasSpaarBeheerToe()">Toepassen</button>
       </div>
@@ -3750,7 +3754,6 @@ function render(){
         ${endActive?`<div class="savings-detail-row"><span>Einddatum</span><b>${savingsDate(item)||"—"}</b></div>`:""}
         <div class="savings-detail-row"><span>Rente</span><b>${item.rente}%</b></div>
         ${statusLines.length?`<div class="${statusClass}">${statusLines.map(line=>`<div>${esc(line)}</div>`).join("")}</div>`:""}
-        <button type="button" class="btn outline" style="width:100%;margin-top:.55rem;padding:.4rem;font-size:.75rem" onclick="openTransfer('${item.type}','${item.id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
       </div>`;
   };
   // Compacte rij voor mobiel: naam, bedrag, percentage en mini-voortgangsbalk in één regel.
@@ -3768,7 +3771,6 @@ function render(){
           ${collapseIcon(false)}
         </button>
         <div class="savings-row-progress" style="height:3px;background:${shade(item.kleur,.35)}"><div style="height:100%;width:${item.doel>0?Math.min(100,Math.max(0,item.huidig/item.doel*100)):0}%;background:${item.kleur}"></div></div>
-        <button type="button" class="btn outline" style="width:calc(100% - 1.3rem);margin:.45rem .65rem .55rem;padding:.35rem;font-size:.72rem" onclick="openTransfer('${item.type}','${item.id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
       </div>`;
   };
   const formIsKid = potForm.type === "kid";
@@ -3936,12 +3938,10 @@ function render(){
         </div>
         ${bufferOpen ? `<div id="noodbuffer-details" class="vaste-pot-details">
           ${activePeople(FAM.people).map(person=>`
-            <div class="row" style="flex-wrap:wrap"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${esc(personNaam(person, s))}</b></span>
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${esc(personNaam(person, s))}</b></span>
             <span class="flexrow" style="gap:.35rem;flex-wrap:wrap;justify-content:flex-end">+${eur(s[person.inlegKey] ?? person.inleg)}/m <b>${eur(latest?personValue(person, latest):0)}</b>
               <button class="btn outline savings-manage-button" onclick="toonBeheer('person','${person.id}')" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>beheer</span></button>
-            </span>
-            <button class="btn outline" style="width:100%;margin-top:.35rem;padding:.35rem;font-size:.72rem" onclick="openTransfer('person','${person.id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
-            </div>`).join("")}
+            </span></div>`).join("")}
           <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePersonForm()" aria-haspopup="dialog" aria-expanded="${personFormOpen}">+ Noodbuffer toevoegen</button>
         </div>` : ""}
       </div>
@@ -3957,7 +3957,6 @@ function render(){
           : `<p class="muted vaste-pot-note" style="font-size:.72rem">Aanvulling zodra de noodbuffer op doel is.</p>`}
         ${spaarStorting!==0?`<div class="row" style="margin-top:.35rem"><span class="muted">Storting</span><span>${signedEur(spaarStorting)}/m</span></div>`:""}
         ${correctieActief(D, "spaar")?`<div class="flexrow" style="justify-content:space-between;gap:.5rem;margin-top:.35rem"><span class="muted" style="font-size:.7rem">Correctie actief · historie ongewijzigd</span><button type="button" class="del" onclick="herstelActueleWaarde('spaar')">Herstel</button></div>`:""}
-        <button type="button" class="btn outline" style="width:100%;margin-top:.55rem;padding:.4rem;font-size:.75rem" onclick="openTransfer('savings','spaar')" aria-haspopup="dialog">Geld in ander potje storten</button>
       </div>
       <div class="card vaste-pot" ${inklapAttrs("toggleBeleggingen")}>
         <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen
@@ -3968,13 +3967,11 @@ function render(){
         <div class="big" style="color:var(--orange)">${eur(belegdNu)}</div>
         ${beleggingenOpen ? `<div id="beleggingen-details" class="vaste-pot-details">
           ${activeInvestments(investmentsForFamily(FAM)).map(investment=>`
-            <div class="row" style="flex-wrap:wrap"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:${BELEGGING_KLEUR}"></span><b>${esc(investment.naam)}</b></span>
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:${BELEGGING_KLEUR}"></span><b>${esc(investment.naam)}</b></span>
             <span class="flexrow" style="gap:.35rem;flex-wrap:wrap;justify-content:flex-end">+${eur(s[investment.inlegKey] ?? investment.inleg)}/m <b>${eur(latest?investmentValue(investment, latest):0)}</b>
               ${accountDoel(s, investment)>0?`<span class="badge ${latest && investmentValue(investment, latest)>=accountDoel(s, investment)?"ok":""}">${latest && investmentValue(investment, latest)>=accountDoel(s, investment)?"Doel gehaald":"Doel "+eur(accountDoel(s, investment))}</span>`:""}
               <button class="btn outline savings-manage-button" onclick="toonBeheer('investment','${investment.id}')" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>beheer</span></button>
-            </span>
-            <button class="btn outline" style="width:100%;margin-top:.35rem;padding:.35rem;font-size:.72rem" onclick="openTransfer('investment','${investment.id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
-            </div>`).join("")}
+            </span></div>`).join("")}
           ${activeInvestments(investmentsForFamily(FAM)).length ? "" : `<p class="muted" style="font-size:.75rem">Nog geen beleggingsrekeningen toegevoegd.</p>`}
           <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="toggleInvestmentForm()" aria-haspopup="dialog" aria-expanded="${investmentFormOpen}">+ Beleggingsrekening toevoegen</button>
         </div>` : ""}

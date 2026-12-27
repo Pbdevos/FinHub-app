@@ -32,7 +32,7 @@ function testRowsAndAlignment() {
   const html = context.elements.get("app").innerHTML;
   assert.ok(html.includes("toonBeheer('person','personA')"), "elke noodbufferrekening heeft een beheerknop");
   assert.ok(!html.includes("openArchive('person','personA')"), "noodbufferrekeningen hebben geen direct verwijderkruisje meer");
-  assert.ok(html.includes("openTransfer('person','personA')"), "elke noodbufferrekening heeft een overboekingsknop");
+  assert.ok(!html.includes("openTransfer('person','personA')"), "de overboekenknop staat niet op de noodbufferentry");
   assert.ok(html.includes("toonBeheer('investment','inv_test1234')"), "beleggingen behouden hun beheerknop");
   assert.ok(!html.includes("openArchive('investment','inv_test1234')"), "beleggingen hebben geen direct verwijderkruisje meer");
   assert.ok(html.includes('class="vaste-pot-acties"'), "vaste potacties hebben een gezamenlijke rechts uitgelijnde container");
@@ -53,6 +53,7 @@ function testPersonManagement() {
   assert.ok(html.includes('id="beheer-actueel-person-personA"'));
   assert.ok(html.includes('id="beheer-inleg-person-personA"'));
   assert.ok(html.includes("verwijderRekening('person','personA')"), "weghalen blijft via de gedeelde archive-flow beschikbaar");
+  assert.ok(html.includes("openTransfer('person','personA')"), "het beheerpaneel heeft een overboekenknop");
   assert.ok(!html.includes('id="doel-person-personA"'), "een persoonsrekening heeft geen potdoel");
   assert.ok(!html.includes('id="rente-person-personA"'), "een persoonsrekening heeft geen potrente");
   assert.ok(!html.includes("Kies kleur"), "een persoonsrekening heeft geen kleurkeuze");

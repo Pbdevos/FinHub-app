@@ -147,9 +147,10 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   wordt gekozen. Legacy algemene potjes migreren naar `opname` met `legacyDoelActie` en legacy
   kinderpotjes naar `markeer`. `applyGoal()` mag een saldo bij `stop` nooit verlagen wanneer het al
   boven het doel staat.
-- **Geld in ander potje storten** staat op elke rekeningkaart, ook in compactweergave. De dialoog
-  vraagt bestemming en bedrag en werkt bron en bestemming atomair bij via `state.correcties`; historie
-  blijft ongewijzigd en synchronisatie gebruikt de bestaande correctiemerge.
+- **Geld in ander potje storten** staat in het beheerpaneel van elke rekening, niet op de
+  rekeningentry of compactrij. De dialoog vraagt bestemming en bedrag en werkt bron en bestemming
+  atomair bij via `state.correcties`; historie blijft ongewijzigd en synchronisatie gebruikt de
+  bestaande correctiemerge.
 - `spaarDoel`, `spaarDoelActief`, `spaarDoelActie` en `spaarDoelBestemming` sturen gezamenlijk sparen
   aan. Beleggingen hebben een eigen `doelKey`, `doel`, `doelActief`, `doelActie` en `doelBestemming`.
 - De maandelijkse opname uit beheer is verwijderd, inclusief `spaarOpname` en de bijbehorende

@@ -58,7 +58,7 @@ De rekening of het potje blijft in eerdere maanden zichtbaar. Archiveren vereist
 
 ## Geld overboeken zonder weghalen
 
-Met **Geld in ander potje storten** op een rekeningkaart kies je een bestemming en bedrag. De knop is ook in de compacte weergave beschikbaar. Alleen de actuele stand van bron en bestemming verandert; de historie blijft behouden en de wijziging synchroniseert via de bestaande correcties. Noodbufferrekeningen verwijder je niet langer via een direct kruisje, maar via **beheer → Weghalen**.
+Met **Geld in ander potje storten** in het beheerpaneel van een rekening kies je een bestemming en bedrag. De knop staat niet op de rekeningentry zelf. Alleen de actuele stand van bron en bestemming verandert; de historie blijft behouden en de wijziging synchroniseert via de bestaande correcties. Noodbufferrekeningen verwijder je niet langer via een direct kruisje, maar via **beheer → Weghalen**.
 
 Bij **Actie bij behalen doel → Geld in een ander potje storten** kies je ook een bestemming. Bij het behalen van het doel gaat het saldo eenmalig naar dat potje en stopt de eigen inleg. Een vastgelegde doeloverboeking wordt in een latere maand niet herhaald. Bestaande oude opname-acties zonder bestemming behouden hun oude gedrag totdat je een bestemming kiest.
 
