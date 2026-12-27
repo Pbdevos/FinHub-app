@@ -40,6 +40,17 @@ FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
 
 Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk. Op TrueNAS kan de map ook als Custom App op `/app` worden gemount met image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
 
+## Beleggingsrekeningen en noodbufferinleggers
+
+BUX en ING zijn geen standaardrekeningen meer. Nieuwe installaties starten zonder beleggingsrekeningen; bestaande BUX- en ING-gegevens worden eenmalig als echte rekeningen gemigreerd. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbufferinleggers beheer je via **Noodbuffer → + Inlegger toevoegen**.
+
+Bij het weghalen van een beleggingsrekening of noodbufferrekening kies je wat er met het volledige bedrag in de getoonde maand is gebeurd:
+
+- **Overgeboekt:** kies één bestaande bestemming. Het bedrag wordt daar eenmalig bij opgeteld en de bronrekening stopt met meetellen en met inleggen.
+- **Opgenomen of niet meer ondergebracht:** het bedrag wordt vanaf die maand niet meer aan een potje toegerekend.
+
+De rekening blijft in eerdere maanden zichtbaar. Archiveren met deze geldverplaatsing vereist een serververbinding en maakt een back-up. Het laatste actieve profiel kan niet worden gearchiveerd.
+
 ## Privé en onder jullie controle
 
 De echte configuratie en financiële gegevens staan op de server in `data/`. Die map staat in `.gitignore` en **moet nooit via Git worden gedeeld**. Gebruik afgeschermde toegang zoals Tailscale en stel de app niet onbeveiligd open op internet.

@@ -54,6 +54,8 @@ try {
 
   const config = JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8"));
   const demo = JSON.parse(fs.readFileSync(path.join(dataDir, "demo.json"), "utf8"));
+  assert.strictEqual(config.schemaVersion, 2);
+  assert.deepStrictEqual(config.investments.map(investment => investment.id), ["legacy_bux", "legacy_ing"]);
   assert.strictEqual(config.people.length, 2);
   assert.deepStrictEqual(config.people.map((person) => person.naam), ["Alex", "Sam"]);
   assert.deepStrictEqual(config.people.map((person) => person.entryKey), ["bufferA", "bufferB"]);

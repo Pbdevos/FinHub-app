@@ -169,14 +169,20 @@ const presentation = {
 };
 
 const config = {
+  schemaVersion:2,
   familyLabel,
   people,
+  investments:[],
   kids,
   presentation,
   settings,
   entries,
   hypotheek: legacy.HYPOTHEEK,
 };
+config.investments = [
+  {id:"legacy_bux", key:"bux", entryKey:"bux", inlegKey:"inlegBux", csvKey:"bux", naam:"BUX", kleur:"#FA500F", inleg:Number(settings.inlegBux) || 0, createdAt:0, updatedAt:0},
+  {id:"legacy_ing", key:"ing", entryKey:"ing", inlegKey:"inlegIng", csvKey:"ing", naam:"ING", kleur:"#FA500F", inleg:Number(settings.inlegIng) || 0, createdAt:0, updatedAt:0},
+];
 
 const demoPeople = people.map((person, index) => ({
   ...person,

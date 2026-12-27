@@ -3,6 +3,8 @@
 ## Project
 Offline-friendly PWA voor gezinsfinanciën: pure Node.js zonder frameworks of npm-dependencies.
 De client is één groot bestand: `public/index.html` (CSS + JS inline). Server: `server.js`.
+Het gedeelde model voor personen, beleggingsrekeningen, migraties en archiveringen staat in
+`public/accounts.js` en wordt door zowel client als server gebruikt.
 Rekenkern wordt gespiegeld tussen client en `mijlpalen.js` — wijzigingen in de een moeten
 in de ander worden doorgevoerd.
 
@@ -104,16 +106,19 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Vaste potten compact**: de drie vaste kaarten hebben class `vaste-pot` (minder padding,
   kleinere `.big`, strakkere rijen); niet verder uithollen.
 - **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
-  individuele persoonsrijen. De informatieknop en -notitie zijn bewust weg. Mobiel start
-  ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
+  individuelle persoonsrijen. Inleggers kunnen worden toegevoegd en gearchiveerd. De
+  informatieknop en -notitie zijn bewust weg. Mobiel start ingeklapt, desktop open; de keuze
+  wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
-  `finhub-ui-beleggingen`; BUX/ING zijn alleen zichtbaar wanneer uitgeklapt. Geen
-  "pensioenpot"-badge: de informatieknop legt die functie uit in de infonote.
+  `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records en kunnen worden
+  toegevoegd en gearchiveerd; BUX/ING zijn geen defaults meer. Geen "pensioenpot"-badge:
+  de informatieknop legt die functie uit in de infonote.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
   maandelijkse aanvulling uit de bufferinleg.
-- **Inlegtab**: beide noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`), nooit
-  de persoonlijke profielkleur of een themakleur.
+- **Inlegtab**: noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`), nooit
+  de persoonlijke profielkleur of een themakleur. Gearchiveerde personen en rekeningen
+  verdwijnen uit deze lijst maar blijven in historische maanddetails beschikbaar.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
@@ -151,6 +156,15 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   niet-opgeslagen invoer niet stilletjes verloren gaat.
 - Bedragen bewerken heeft één groene knop **Nieuwe waarden accepteren**. De voormalige tweestaps-
   bediening en dubbele opslaanknoppen zijn verwijderd.
+
+## Dynamische rekeningen archiveren
+Personen en beleggingsrekeningen hebben `createdAt`, `updatedAt`, `archivedAt` en optionele
+`archive`-metadata. Een rekening telt in maanden vóór de archiveermaand mee en vanaf die
+maand niet meer. Bij archiveren kiest de gebruiker het volledige bedrag overboeken naar een
+bestaande bestemming of opnemen/niet meer toerekenen. De server valideert het bedrag en de
+bestemming opnieuw en wijzigt bron, bestemming en metadata atomair. Het laatste actieve
+profiel kan niet worden gearchiveerd. Nieuwe installaties hebben geen legacy BUX/ING-records;
+bestaande records migreren eenmalig met back-up via `public/accounts.js`.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
