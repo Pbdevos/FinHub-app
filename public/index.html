@@ -15,6 +15,8 @@
     --sky:#2A9AF0; --sky-light:#38BDF8; --green:#3AA475; --orange:#FA500F;
     --pink:#EC4899; --emerald:#059669; --red:#ef4444;
     --pot-track:#e2e8f0;
+    --panel-base:#fff; --panel-glow:rgba(100,116,139,.09); --panel-fade:rgba(226,232,240,.38);
+    --bar-shine-opacity:.28; --bar-shine-duration:6.5s;
     --radius:0.75rem;
   }
   *{box-sizing:border-box}
@@ -205,7 +207,7 @@
   .periode-slider-reverse input[type=range]::-moz-range-thumb{width:.9rem;height:.9rem;border:0;border-radius:50%;background:var(--slate-900)}
 
   /* ---------- Dark mode ---------- */
-  body.dark{--pot-track:#475569;background:#0f172a;color:#e2e8f0}
+  body.dark{--pot-track:#475569;--panel-base:#1e293b;--panel-glow:rgba(148,163,184,.09);--panel-fade:rgba(255,255,255,.035);--bar-shine-opacity:.2;--bar-shine-duration:7s;background:#0f172a;color:#e2e8f0}
   .dark .card{background:#1e293b;border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.15)}
   .dark .muted{color:#94a3b8}
   .dark .row,.dark .note{background:#0f172a}
@@ -593,6 +595,7 @@
     --t-bg:#081226; --t-card:#101e35; --t-card2:#14263f; --t-border:#1d324e; --t-border-strong:#2b435f;
     --t-text:#d7e3f1; --t-heading:#f1f5fb; --t-muted:#91a4bd; --t-accent:#924149; --t-accent-soft:#e2c27a;
     --t-track:#182a42; --pot-track:#3b5478; --t-slider-fill:#b99a58; --t-slider-thumb:#e2c27a; --t-grid:#1a2d47; --t-year:#2b435f;
+    --bar-shine-opacity:.38; --bar-shine-duration:4.8s;
     --t-shadow:rgba(0,0,0,.16); --t-orange:#9a5b36; --t-positive:#2f6f57; --t-positive-bg:#12332a; --t-positive-border:#285a47; --t-positive-text:#8fd4b5;
     --t-warning-bg:#3a2b18; --t-warning-border:#6b4d25; --t-warning-text:#e7c77e;
     --t-danger-bg:#3b1d28; --t-danger-border:#66313f; --t-danger-text:#e5a3b1; --t-toggle-knob:#e7eef7;
@@ -604,6 +607,8 @@
     --t-text:#294b57; --t-heading:#153642; --t-muted:#526d77; --t-accent:#147a93; --t-accent-soft:#106b82;
     --t-track:#e4f0f2; --pot-track:#c7dfe4; --t-slider-fill:#48a7ba; --t-slider-thumb:#1985a0; --t-grid:#e7f0f2; --t-year:#cbdde2;
     --emerald:#2f8f70;
+    --panel-base:var(--t-card); --panel-glow:rgba(20,122,147,.07); --panel-fade:rgba(255,255,255,.7);
+    --bar-shine-opacity:.32; --bar-shine-duration:6s;
     color-scheme:light;color:var(--t-text);background-color:var(--t-bg);
     background-image:linear-gradient(180deg,#f6fbfc 0%,#eaf6f8 55%,#f3fafb 100%);
   }
@@ -611,6 +616,8 @@
     --t-bg:#fdf8fa; --t-card:#fff; --t-card2:#fbf1f6; --t-border:#f1e0e8; --t-border-strong:#e7cfdb;
     --t-text:#5c3547; --t-heading:#46283a; --t-muted:#86636f; --t-accent:#a94c74; --t-accent-soft:#974263;
     --t-track:#f5e8ee; --pot-track:#e7cfdb; --t-slider-fill:#d68aa9; --t-slider-thumb:#b85b82; --t-grid:#f5e8ee; --t-year:#e7cfdb;
+    --panel-base:var(--t-card); --panel-glow:rgba(169,76,116,.06); --panel-fade:rgba(255,255,255,.65);
+    --bar-shine-opacity:.3; --bar-shine-duration:5.8s;
     color:var(--t-text);background-color:var(--t-bg);
     background-image:linear-gradient(180deg,#fdf9fb 0%,#f9eff4 60%,#fdf8fa 100%);
   }
@@ -618,6 +625,8 @@
     --t-bg:#f7faf5; --t-card:#fff; --t-card2:#eff6ee; --t-border:#e1ecdf; --t-border-strong:#cfe2d0;
     --t-text:#314c38; --t-heading:#203c29; --t-muted:#62755f; --t-accent:#3f7353; --t-accent-soft:#376648;
     --t-track:#e8f1e7; --pot-track:#cfe2d0; --t-slider-fill:#83ad8d; --t-slider-thumb:#4f8662; --t-grid:#eaf2e8; --t-year:#d4e5d5;
+    --panel-base:var(--t-card); --panel-glow:rgba(63,115,83,.055); --panel-fade:rgba(255,255,255,.65);
+    --bar-shine-opacity:.26; --bar-shine-duration:6.4s;
     color:var(--t-text);background-color:var(--t-bg);
     background-image:linear-gradient(180deg,#fafcf7 0%,#eef6ec 60%,#f7faf5 100%);
   }
@@ -625,6 +634,8 @@
     --t-bg:#fdf8f3; --t-card:#fff; --t-card2:#fbf1e8; --t-border:#f0e2d5; --t-border-strong:#e8d2bf;
     --t-text:#5b4132; --t-heading:#452f23; --t-muted:#806858; --t-accent:#a85f38; --t-accent-soft:#934f2d;
     --t-track:#f5e9de; --pot-track:#e8d2bf; --t-slider-fill:#d9a37d; --t-slider-thumb:#b96f45; --t-grid:#f4e9df; --t-year:#e5d1bf;
+    --panel-base:var(--t-card); --panel-glow:rgba(168,95,56,.07); --panel-fade:rgba(255,250,245,.7);
+    --bar-shine-opacity:.34; --bar-shine-duration:5.6s;
     color:var(--t-text);background-color:var(--t-bg);
     background-image:linear-gradient(180deg,#fffaf5 0%,#f9eee3 60%,#fdf7f1 100%);
   }
@@ -632,6 +643,7 @@
     --t-bg:#090519; --t-card:#17102f; --t-card2:#21163f; --t-border:#372658; --t-border-strong:#55367d;
     --t-text:#f1ebff; --t-heading:#fff; --t-muted:#c7bcda; --t-accent:#7c3aed; --t-accent-soft:#f0abfc;
     --t-track:#352a4d; --pot-track:#55367d; --t-slider-fill:#c084fc; --t-slider-thumb:#f0abfc; --t-grid:#2b2145; --t-year:#4c3a6b;
+    --bar-shine-opacity:.75; --bar-shine-duration:2.6s;
     --t-shadow:rgba(0,0,0,.35); --t-orange:#c2410c; --t-positive:#047857; --t-positive-bg:#102f2a; --t-positive-border:#176553; --t-positive-text:#a7f3d0;
     --t-warning-bg:#3b2a12; --t-warning-border:#7c5a18; --t-warning-text:#fde68a;
     --t-danger-bg:#3b1d35; --t-danger-border:#74315f; --t-danger-text:#f5d0fe; --t-toggle-knob:#fff;
@@ -718,6 +730,7 @@
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset,body.thema-disco) [style*="background:#fffbeb"]{background:var(--t-warning-bg)!important;border-color:var(--t-warning-border)!important;color:var(--t-warning-text)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset,body.thema-disco) :is([style*="border:1px solid var(--slate-200)"],[style*="border:1px solid var(--slate-300)"]){border-color:var(--t-border)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset,body.thema-disco) :is([style*="border-top:1px solid var(--slate-200)"],[style*="border-top:1px solid var(--slate-300)"]){border-top-color:var(--t-border)!important}
+  body .wrap .card{background-color:var(--panel-base);background-image:radial-gradient(ellipse at 50% 0%,var(--panel-glow),transparent 62%),linear-gradient(145deg,var(--panel-fade),transparent 72%)}
   body.kerst :is(.card,.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.savings-warning,.savings-surplus,.demo,.welcome-card,.welcome-input){border:0}
   body.kerst .card{background:radial-gradient(ellipse at 50% 0%,rgba(226,194,122,.055),transparent 58%),linear-gradient(145deg,#12243f,#0f1d34);box-shadow:0 14px 32px rgba(0,0,0,.24),0 0 26px rgba(226,194,122,.025)}
   body.kerst :is(.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.welcome-card,.welcome-input){box-shadow:0 6px 18px rgba(0,0,0,.16)}
@@ -782,9 +795,9 @@
   @keyframes disco-puls{from{filter:brightness(1);box-shadow:0 0 0 rgba(240,171,252,0)}to{filter:brightness(1.25);box-shadow:0 0 18px rgba(240,171,252,.45)}}
   body.thema-disco .dot{animation:disco-stip 1.8s ease-in-out infinite alternate}
   @keyframes disco-stip{from{transform:scale(.85);filter:brightness(1)}to{transform:scale(1.2);filter:brightness(1.35)}}
-  body.thema-disco :is(.bar>div,.savings-row-progress>div){position:relative;overflow:hidden}
-  body.thema-disco :is(.bar>div,.savings-row-progress>div)::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.75) 50%,transparent 80%);animation:disco-glans 2.6s ease-in-out infinite}
-  @keyframes disco-glans{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+  body :is(.bar>div,.savings-row-progress>div){position:relative;overflow:hidden}
+  body :is(.bar>div,.savings-row-progress>div)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,var(--bar-shine-opacity)) 50%,transparent 80%);animation:bar-shine var(--bar-shine-duration) ease-in-out infinite}
+  @keyframes bar-shine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
   body.thema-disco #thema-atmosfeer{background-image:radial-gradient(circle,rgba(240,171,252,.35) 0 1px,transparent 1.5px),radial-gradient(circle,rgba(103,232,249,.3) 0 1px,transparent 1.5px);background-size:180px 180px,240px 240px;animation:disco-sterren 16s linear infinite}
   @keyframes disco-sterren{to{background-position:180px 360px,-240px 480px}}
   body.thema-disco #thema-atmosfeer::before,body.thema-disco #thema-atmosfeer::after{width:26rem;height:26rem;border-radius:50%;filter:blur(4rem);opacity:.28;animation:disco-orb 14s ease-in-out infinite alternate}
@@ -800,6 +813,7 @@
   @media(prefers-reduced-motion:reduce){
     #thema-atmosfeer::before,#thema-atmosfeer::after,body.kerst #kerst-sterren,body.kerst #kerst-sterren::after{animation:none!important}
     .sneeuwvlok{display:none}
+    body :is(.bar>div,.savings-row-progress>div)::after{display:none}
     body.thema-disco,body.thema-disco *,body.thema-disco *::before,body.thema-disco *::after{animation:none!important;transition:none!important}
     body.thema-disco .disco-confetti{display:none}
     :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset,body.thema-disco) .toggle span{transition:none}

@@ -125,13 +125,14 @@ const refinementStart = pageSource.indexOf("  body.kerst{\n    --t-bg:#081226");
 assert.ok(refinementStart >= 0, "de gezamenlijke thema-verfijning is aanwezig");
 const refinementCss = pageSource.slice(refinementStart, pageSource.indexOf("</style>", refinementStart));
 const themeSelectors = {kerst:"body.kerst", roze:"body.thema-roze", lente:"body.thema-lente", ocean:"body.thema-ocean", sunset:"body.thema-sunset", disco:"body.thema-disco"};
-const themeVariables = selector => {
-  const start = refinementCss.indexOf(`  ${selector}{`);
-  const end = refinementCss.indexOf("\n  }", start);
-  assert.ok(start >= 0 && end > start, `${selector}: themavariabelen zijn vindbaar`);
-  const block = refinementCss.slice(start, end);
-  return Object.fromEntries([...block.matchAll(/--(t-[\w-]+):([^;}+]+)/g)].map(match => [match[1], match[2].trim()]));
+const cssVariables = (selector, source) => {
+  const start = source.indexOf(`  ${selector}{`);
+  const end = source.indexOf("}", start);
+  assert.ok(start >= 0 && end > start, `${selector}: CSS-variabelen zijn vindbaar`);
+  const block = source.slice(start, end);
+  return Object.fromEntries([...block.matchAll(/--([\w-]+):([^;}+]+)/g)].map(match => [match[1], match[2].trim()]));
 };
+const themeVariables = selector => Object.fromEntries(Object.entries(cssVariables(selector, refinementCss)).filter(([name]) => name.startsWith("t-")));
 const luminance = hex => {
   const normalized = hex.length === 4 ? `#${hex.slice(1).split("").map(value => value + value).join("")}` : hex;
   const values = normalized.match(/[a-f\d]{2}/gi).map(value => parseInt(value, 16) / 255).map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
@@ -152,13 +153,30 @@ for(const [theme, selector] of Object.entries(themeSelectors)){
   assert.ok(contrast(variables["t-muted"], variables["t-card"]) >= 4.5 && contrast(variables["t-muted"], variables["t-card2"]) >= 4.5, `${theme}: kleine tekst heeft voldoende contrast op beide oppervlakken`);
   assert.ok(contrast(variables["t-accent"], "#fff") >= 4.5, `${theme}: witte tekst op actieve knoppen blijft leesbaar`);
 }
+const effectThemes = [
+  ["licht", ":root", pageSource],
+  ["donker", "body.dark", pageSource],
+  ...Object.entries(themeSelectors).map(([theme, selector]) => [theme, selector, refinementCss]),
+];
+for(const [theme, selector, source] of effectThemes){
+  const variables = cssVariables(selector, source);
+  assert.ok(Number(variables["bar-shine-opacity"]) > 0 && Number(variables["bar-shine-opacity"]) <= .75, `${theme}: balkglans heeft een vaste, geldige intensiteit`);
+  assert.ok(Number.parseFloat(variables["bar-shine-duration"]) > 0, `${theme}: balkglans heeft een vaste, geldige snelheid`);
+  if(!["kerst","disco"].includes(theme)){
+    for(const name of ["panel-base","panel-glow","panel-fade"]) assert.ok(variables[name], `${theme}: paneelverloop heeft een eigen ${name}`);
+  }
+}
+assert.ok(pageSource.includes("body .wrap .card{background-color:var(--panel-base);background-image:radial-gradient("), "alle gewone panelen delen het lichte verloop");
+assert.ok(pageSource.includes("body.kerst .card{background:radial-gradient(") && pageSource.includes("body.thema-disco .card{background:linear-gradient("), "Kerst en Disco behouden hun sterkere paneelverlopen");
+assert.ok(pageSource.includes("body :is(.bar>div,.savings-row-progress>div)::after{") && pageSource.includes("animation:bar-shine var(--bar-shine-duration)"), "alle gevulde balken delen de per thema afgestemde glansanimatie");
 assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
 assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
 assert.ok(pageSource.includes('<div id="thema-atmosfeer" aria-hidden="true"></div>'), "de decoratielaag is altijd aanwezig maar alleen per thema zichtbaar");
-for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed", "@keyframes disco-achtergrond", "@keyframes disco-kaart", "@keyframes disco-val-links", "@keyframes disco-glans"]){
-  assert.ok(refinementCss.includes(marker), `unieke subtiele thema-decoratie: ${marker}`);
+for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed", "@keyframes disco-achtergrond", "@keyframes disco-kaart", "@keyframes disco-val-links", "@keyframes bar-shine"]){
+  assert.ok(refinementCss.includes(marker), `thema-decoratie en gedeelde glans: ${marker}`);
 }
 assert.ok(refinementCss.includes("@media(prefers-reduced-motion:reduce)") && refinementCss.includes("#thema-atmosfeer::before,#thema-atmosfeer::after"), "alle thema-animaties respecteren reduced motion");
+assert.ok(refinementCss.includes("body :is(.bar>div,.savings-row-progress>div)::after{display:none}"), "balkglans verdwijnt in elk thema bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco,body.thema-disco *,body.thema-disco *::before,body.thema-disco *::after{animation:none!important;transition:none!important}"), "Disco zet alle animaties en transities stil bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco .disco-confetti{display:none}"), "confetti verdwijnt bij reduced motion");
 assert.ok(!refinementCss.includes("--sky:"), "thema's overschrijven de vaste potkleuren niet meer");
