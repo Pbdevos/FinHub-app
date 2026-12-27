@@ -1,11 +1,10 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const accounts = require("../public/accounts.js");
 const {entryTotal} = require("../mijlpalen.js");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 
 const root = path.resolve(__dirname, "..");
 const defaultConfig = JSON.parse(fs.readFileSync(path.join(root, "config.default.json"), "utf8"));
@@ -131,22 +130,7 @@ async function testClientInvestments() {
   assert.strictEqual(transferred.spaar, 150);
 }
 
-function request(port, route, method = "GET", body) {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {}}, res => {
-      let text = "";
-      res.on("data", chunk => { text += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body:text}));
-    });
-    req.on("error", reject);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
 async function testServerArchive() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-accounts-test-");
   const config = {
     schemaVersion:1,
     familyLabel:"Testfamilie",
@@ -161,19 +145,11 @@ async function testServerArchive() {
     ],
     pots:[], kids:[], presentation:{},
   };
-  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(config));
-  fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries:config.entries, settings:config.settings, settingsUpdatedAt:2, pots:[], kids:[], verwijderd:{}, releases:[]}));
   const port = 18423;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
-  try {
-    let ready = false;
-    for (let i = 0; i < 50; i++) {
-      try {
-        if ((await request(port, "/api/health")).status === 200) { ready = true; break; }
-      } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
+  return withServer({prefix:"/tmp/finhub-accounts-test-", port, setup:dataDir => {
+    fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(config));
+    fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries:config.entries, settings:config.settings, settingsUpdatedAt:2, pots:[], kids:[], verwijderd:{}, releases:[]}));
+  }}, async ({dataDir}) => {
     const initial = await request(port, "/api/state");
     assert.strictEqual(initial.status, 200);
     assert.ok(fs.existsSync(path.join(dataDir, "state.json.pre-dynamic-accounts.bak")), "migratie maakt een back-up");
@@ -230,10 +206,7 @@ async function testServerArchive() {
     assert.strictEqual(entryTotal(state.vooruit, family), 1000);
     const lastNewPerson = await request(port, "/api/people/archive", "POST", {id:"person_new", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});
     assert.strictEqual(lastNewPerson.status, 400);
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
 
 testMigration();

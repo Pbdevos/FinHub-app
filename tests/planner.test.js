@@ -3,11 +3,11 @@ const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
-const { spawn } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const {MAANDEN, eur, entryTotal, expectedNext, hypoLooptijdMaanden, hypoRestAutomatisch, mijlpalenVoorMaand, hypoMijlpaal, HYPO_TEKSTEN} = require("../mijlpalen.js");
 const createPlanner = require("../planner.js");
+const {request, withServer} = require("./server-harness");
 
 const b64u = value => Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const hkdf = (ikm, salt, info, length) => Buffer.from(crypto.hkdfSync("sha256", ikm, salt, info, length));
@@ -278,23 +278,7 @@ async function testPlanner() {
 }
 
 /* ---------- Integratie: release-pushes via de server ---------- */
-function request(port, route, method = "GET", body) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({host: "127.0.0.1", port, path: route, method,
-      headers: body ? {"Content-Type": "application/json"} : {}}, (res) => {
-      let data = "";
-      res.on("data", chunk => { data += chunk; });
-      res.on("end", () => resolve({status: res.statusCode, body: data}));
-    });
-    req.on("error", reject);
-    if (body) req.write(JSON.stringify(body));
-    req.end();
-  });
-}
-
 async function testReleasePushViaServer() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-release-test-");
-  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
   const ontvangen = [];
   const pushServer = http.createServer((req, res) => {
     const chunks = [];
@@ -308,121 +292,110 @@ async function testReleasePushViaServer() {
   await new Promise(resolve => pushServer.listen(0, "127.0.0.1", resolve));
   const pushPort = pushServer.address().port;
   const port = 18423;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {
-    env: {...process.env, HOST: "127.0.0.1", PORT: String(port), DATA_DIR: dataDir},
-    stdio: ["ignore", "pipe", "pipe"],
-  });
   try {
-    let ready = false;
-    for (let i = 0; i < 50; i++) {
-      try {
-        const health = await request(port, "/api/health");
-        if (health.status === 200) { ready = true; break; }
-      } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
-    const identity = makeSubscription(`http://127.0.0.1:${pushPort}/push`);
-    const sub = await request(port, "/api/push-subscribe", "POST", {subscription: identity.subscription});
-    assert.strictEqual(sub.status, 200);
+    return await withServer({prefix:"/tmp/finhub-release-test-", port, setup:dataDir => {
+      fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+    }}, async () => {
+      const identity = makeSubscription(`http://127.0.0.1:${pushPort}/push`);
+      const sub = await request(port, "/api/push-subscribe", "POST", {subscription: identity.subscription});
+      assert.strictEqual(sub.status, 200);
 
-    const verstuurState = async (releases, entries = [], pots = []) => {
-      const res = await request(port, "/api/state", "POST", {entries, pots, releases, releasesUpdatedAt: Date.now()});
-      assert.strictEqual(res.status, 200);
-    };
-    const wachtOpPushes = async aantal => {
-      for (let i = 0; i < 40 && ontvangen.length < aantal; i++) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    };
+      const verstuurState = async (releases, entries = [], pots = []) => {
+        const res = await request(port, "/api/state", "POST", {entries, pots, releases, releasesUpdatedAt: Date.now()});
+        assert.strictEqual(res.status, 200);
+      };
+      const wachtOpPushes = async aantal => {
+        for (let i = 0; i < 40 && ontvangen.length < aantal; i++) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      };
 
-    // Grote versie (v1.9): wél een push.
-    await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
-    await wachtOpPushes(1);
-    assert.strictEqual(ontvangen.length, 1, "grote release geeft een push");
-    assert.strictEqual(ontvangen[0].headers.urgency, "high");
-    assert.strictEqual(ontvangen[0].headers.ttl, "300");
-    const payload = decryptPayload(ontvangen[0], identity);
-    assert.strictEqual(payload.id, "release:v1.9");
-    assert.strictEqual(payload.titel, "🚀 Financiële Hub v1.9 uitgebracht");
+      // Grote versie (v1.9): wél een push.
+      await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
+      await wachtOpPushes(1);
+      assert.strictEqual(ontvangen.length, 1, "grote release geeft een push");
+      assert.strictEqual(ontvangen[0].headers.urgency, "high");
+      assert.strictEqual(ontvangen[0].headers.ttl, "300");
+      const payload = decryptPayload(ontvangen[0], identity);
+      assert.strictEqual(payload.id, "release:v1.9");
+      assert.strictEqual(payload.titel, "🚀 Financiële Hub v1.9 uitgebracht");
 
-    // Dezelfde sync opnieuw: geen dubbele push.
-    await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 1, "bekende release pusht niet opnieuw");
+      // Dezelfde sync opnieuw: geen dubbele push.
+      await verstuurState([{versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"}]);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 1, "bekende release pusht niet opnieuw");
 
-    // Kleine versie (v1.9.1): géén push.
-    await verstuurState([
-      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
-      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
-    ]);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 1, "kleine release geeft geen push");
+      // Kleine versie (v1.9.1): géén push.
+      await verstuurState([
+        {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+        {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+      ]);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 1, "kleine release geeft geen push");
 
-    // Volgende grote versie (v1.10): weer wél een push.
-    await verstuurState([
-      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
-      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
-      {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
-    ]);
-    await wachtOpPushes(2);
-    assert.strictEqual(ontvangen.length, 2, "volgende grote release pusht weer");
-    assert.strictEqual(decryptPayload(ontvangen[1], identity).id, "release:v1.10");
+      // Volgende grote versie (v1.10): weer wél een push.
+      await verstuurState([
+        {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+        {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+        {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
+      ]);
+      await wachtOpPushes(2);
+      assert.strictEqual(ontvangen.length, 2, "volgende grote release pusht weer");
+      assert.strictEqual(decryptPayload(ontvangen[1], identity).id, "release:v1.10");
 
-    const bekendeReleases = [
-      {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
-      {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
-      {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
-    ];
-    const comment = {id:"comment-event-1", door:"Alex", tekst:"Dit is een directe testopmerking", tijd:Date.now()};
-    const commentEntry = {...feb, id:"event-feb", comments:[comment], updatedAt:Date.now()};
-    await verstuurState(bekendeReleases, [jan, commentEntry]);
-    await wachtOpPushes(3);
-    assert.strictEqual(ontvangen.length, 3, "een nieuwe comment geeft direct een push");
-    const commentPayload = decryptPayload(ontvangen[2], identity);
-    assert.strictEqual(commentPayload.id, "comment:comment-event-1");
-    assert.ok(commentPayload.titel.includes("feb 2025"));
-    assert.ok(commentPayload.body.includes(comment.tekst));
-    assert.strictEqual(ontvangen[2].headers.urgency, "high");
+      const bekendeReleases = [
+        {versie: "v1.9", tijd: 1, tekst: "🚀 Financiële Hub v1.9 uitgebracht"},
+        {versie: "v1.9.1", tijd: 2, tekst: "🚀 Financiële Hub v1.9.1 uitgebracht"},
+        {versie: "v1.10", tijd: 3, tekst: "🚀 Financiële Hub v1.10 uitgebracht"},
+      ];
+      const comment = {id:"comment-event-1", door:"Alex", tekst:"Dit is een directe testopmerking", tijd:Date.now()};
+      const commentEntry = {...feb, id:"event-feb", comments:[comment], updatedAt:Date.now()};
+      await verstuurState(bekendeReleases, [jan, commentEntry]);
+      await wachtOpPushes(3);
+      assert.strictEqual(ontvangen.length, 3, "een nieuwe comment geeft direct een push");
+      const commentPayload = decryptPayload(ontvangen[2], identity);
+      assert.strictEqual(commentPayload.id, "comment:comment-event-1");
+      assert.ok(commentPayload.titel.includes("feb 2025"));
+      assert.ok(commentPayload.body.includes(comment.tekst));
+      assert.strictEqual(ontvangen[2].headers.urgency, "high");
 
-    await verstuurState(bekendeReleases, [jan, commentEntry]);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 3, "dezelfde comment synct niet opnieuw");
-    await verstuurState(bekendeReleases, [jan, {...commentEntry, comments:[{...comment, tekst:"Alleen gewijzigd"}], updatedAt:Date.now() + 1}]);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 3, "het wijzigen van een bestaande comment geeft geen nieuwe push");
-    await verstuurState(bekendeReleases, [jan, {...commentEntry, spaar:99999, updatedAt:Date.now() + 2}]);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 3, "een historie- of mijlpaalwijziging geeft geen event-push");
+      await verstuurState(bekendeReleases, [jan, commentEntry]);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 3, "dezelfde comment synct niet opnieuw");
+      await verstuurState(bekendeReleases, [jan, {...commentEntry, comments:[{...comment, tekst:"Alleen gewijzigd"}], updatedAt:Date.now() + 1}]);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 3, "het wijzigen van een bestaande comment geeft geen nieuwe push");
+      await verstuurState(bekendeReleases, [jan, {...commentEntry, spaar:99999, updatedAt:Date.now() + 2}]);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 3, "een historie- of mijlpaalwijziging geeft geen event-push");
 
-    const potResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Eventpot", doel:500, inleg:25, automatisch:true});
-    assert.strictEqual(potResponse.status, 201, potResponse.body);
-    await wachtOpPushes(4);
-    assert.strictEqual(ontvangen.length, 4, "een nieuw potje geeft direct een push");
-    const potPayload = decryptPayload(ontvangen[3], identity);
-    assert.strictEqual(potPayload.id, "pot:eventpot1");
-    assert.ok(potPayload.body.includes("Eventpot"));
-    assert.strictEqual(ontvangen[3].headers.urgency, "high");
-    const retryResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Retry", doel:500, inleg:25});
-    assert.strictEqual(retryResponse.status, 200);
-    await new Promise(resolve => setTimeout(resolve, 400));
-    assert.strictEqual(ontvangen.length, 4, "een pot-retry geeft geen dubbele push");
+      const potResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Eventpot", doel:500, inleg:25, automatisch:true});
+      assert.strictEqual(potResponse.status, 201, potResponse.body);
+      await wachtOpPushes(4);
+      assert.strictEqual(ontvangen.length, 4, "een nieuw potje geeft direct een push");
+      const potPayload = decryptPayload(ontvangen[3], identity);
+      assert.strictEqual(potPayload.id, "pot:eventpot1");
+      assert.ok(potPayload.body.includes("Eventpot"));
+      assert.strictEqual(ontvangen[3].headers.urgency, "high");
+      const retryResponse = await request(port, "/api/pots", "POST", {id:"eventpot1", naam:"Retry", doel:500, inleg:25});
+      assert.strictEqual(retryResponse.status, 200);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 4, "een pot-retry geeft geen dubbele push");
 
-    const offlinePot = {id:"offlineevent1", naam:"Offline eventpot", doel:400, inleg:20, updatedAt:Date.now()};
-    await verstuurState(bekendeReleases, [jan, commentEntry], [offlinePot]);
-    await wachtOpPushes(5);
-    assert.strictEqual(ontvangen.length, 5, "een offline potje pusht bij synchronisatie");
-    assert.strictEqual(decryptPayload(ontvangen[4], identity).id, "pot:offlineevent1");
+      const offlinePot = {id:"offlineevent1", naam:"Offline eventpot", doel:400, inleg:20, updatedAt:Date.now()};
+      await verstuurState(bekendeReleases, [jan, commentEntry], [offlinePot]);
+      await wachtOpPushes(5);
+      assert.strictEqual(ontvangen.length, 5, "een offline potje pusht bij synchronisatie");
+      assert.strictEqual(decryptPayload(ontvangen[4], identity).id, "pot:offlineevent1");
 
-    const kidResponse = await request(port, "/api/kids", "POST", {id:"eventkid1", naam:"Eventkind", doel:500, inleg:25, automatisch:true});
-    assert.strictEqual(kidResponse.status, 201, kidResponse.body);
-    await wachtOpPushes(6);
-    assert.strictEqual(ontvangen.length, 6, "een nieuw kinderpotje geeft direct een push");
-    assert.strictEqual(decryptPayload(ontvangen[5], identity).id, "kid:eventkid1");
+      const kidResponse = await request(port, "/api/kids", "POST", {id:"eventkid1", naam:"Eventkind", doel:500, inleg:25, automatisch:true});
+      assert.strictEqual(kidResponse.status, 201, kidResponse.body);
+      await wachtOpPushes(6);
+      assert.strictEqual(ontvangen.length, 6, "een nieuw kinderpotje geeft direct een push");
+      assert.strictEqual(decryptPayload(ontvangen[5], identity).id, "kid:eventkid1");
+    });
   } finally {
-    child.kill("SIGTERM");
     await new Promise(resolve => pushServer.close(resolve));
-    fs.rmSync(dataDir, {recursive: true, force: true});
   }
 }
 

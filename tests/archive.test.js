@@ -1,9 +1,8 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 
 const root = path.resolve(__dirname, "..");
 const person = {key:"personA", naam:"Alex", entryKey:"bufferA", inlegKey:"inlegPersonA", csvKey:"bufferA"};
@@ -48,34 +47,13 @@ async function testDemoArchive() {
   assert.strictEqual(JSON.stringify(context.api.getState()), realBefore);
 }
 
-function request(port, route, method = "GET", body) {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {}}, res => {
-      let text = "";
-      res.on("data", chunk => { text += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body:text}));
-    });
-    req.on("error", reject);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
 async function testServerArchive() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-v18-test-");
   const base = config();
-  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(base));
-  fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries:base.entries, settings:base.settings, settingsUpdatedAt:2, people:base.people, investments:base.investments, pots:base.pots, kids:base.kids, verwijderdePots:{}, verwijderdeKids:{}, verwijderd:{}, releases:[]}));
   const port = 18428;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
-  try {
-    let ready = false;
-    for (let i = 0; i < 50; i++) {
-      try { if ((await request(port, "/api/health")).status === 200){ ready = true; break; } } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "v1.8-server start op loopback");
+  return withServer({prefix:"/tmp/finhub-archive-test-", port, setup:dataDir => {
+    fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(base));
+    fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries:base.entries, settings:base.settings, settingsUpdatedAt:2, people:base.people, investments:base.investments, pots:base.pots, kids:base.kids, verwijderdePots:{}, verwijderdeKids:{}, verwijderd:{}, releases:[]}));
+  }}, async () => {
     let response = await request(port, "/api/pots/archive", "POST", {id:pot.id, jaar:2025, maand:3, expectedAmount:120, destination:{type:"savings", id:"spaar"}});
     assert.strictEqual(response.status, 200, response.body);
     let state = JSON.parse(response.body).state;
@@ -92,12 +70,8 @@ async function testServerArchive() {
     state = JSON.parse(response.body);
     assert.ok(state.pots.find(item => item.id === pot.id).archivedAt, "stale sync heractiveert de pot niet");
     assert.ok(state.kids.find(item => item.id === kid.id).archivedAt, "stale sync heractiveert het kinderpotje niet");
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
-
 
 async function main() {
   await testDemoArchive();

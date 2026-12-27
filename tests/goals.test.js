@@ -124,7 +124,6 @@ function testGoalCalculationsAndHistory() {
   assert.strictEqual(history.api.getActivePots().length, 0);
 }
 
-
 testGoalBoundaries();
 testSharedInlegAndInvestmentManagement();
 testGoalCalculationsAndHistory();

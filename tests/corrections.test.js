@@ -1,11 +1,10 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const accounts = require("../public/accounts.js");
 const {entryTotal, expectedNext} = require("../mijlpalen.js");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 
 const root = path.resolve(__dirname, "..");
 
@@ -166,34 +165,11 @@ function testClientCorrections() {
   assert.strictEqual(empty.api.getSavingsItems().find(item => item.id === kid.id).huidig, 80);
 }
 
-function request(port, route, method = "GET", body) {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {}}, res => {
-      let text = "";
-      res.on("data", chunk => { text += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body:text}));
-    });
-    req.on("error", reject);
-    if(payload) req.write(payload);
-    req.end();
-  });
-}
-
 async function testServerCorrections() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-corrections-test-");
-  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
   const port = 18425;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
-  try {
-    let ready = false;
-    for(let i = 0; i < 50; i++){
-      try {
-        if((await request(port, "/api/health")).status === 200){ ready = true; break; }
-      }catch{}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
+  return withServer({prefix:"/tmp/finhub-corrections-test-", port, setup:dataDir => {
+    fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+  }}, async () => {
     const first = await request(port, "/api/state", "POST", {correcties:{spaar:{waarde:500, updatedAt:10}, pot_pot_test1234:{waarde:175.25, updatedAt:11}}, correctiesUpdatedAt:11});
     assert.strictEqual(first.status, 200, first.body);
     let state = JSON.parse(first.body);
@@ -209,10 +185,7 @@ async function testServerCorrections() {
     assert.strictEqual(state.correcties.spaar.waarde, 550);
     const stored = await request(port, "/api/state");
     assert.strictEqual(JSON.parse(stored.body).correcties.spaar.waarde, 550, "correcties worden bewaard");
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
 
 async function main() {

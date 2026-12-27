@@ -1,14 +1,13 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const { spawn } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const indexSource = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
 const appVersion = indexSource.match(/const APP_VERSION = "([^"]+)"/)[1];
 const build = indexSource.match(/const BUILD = "(b\d+)"/)[1];
 const { makeContext } = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 
 const config = {
   familyLabel: "Testfamilie",
@@ -791,36 +790,11 @@ async function testClientVerstuurtGeenPushes() {
   assert.ok(!commentContext.fetchCalls.some(([route]) => route === "/api/push"), "de client verstuurt de event-push nog steeds niet zelf");
 }
 
-function request(port, route) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({ host: "127.0.0.1", port, path: route, method: "GET" }, (res) => {
-      let body = "";
-      res.on("data", (chunk) => { body += chunk; });
-      res.on("end", () => resolve({ status: res.statusCode, body, headers: res.headers }));
-    });
-    req.on("error", reject);
-    req.end();
-  });
-}
-
 async function testServer() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-server-test-");
-  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
   const port = 18422;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {
-    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), DATA_DIR: dataDir },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  try {
-    let ready = false;
-    for (let i = 0; i < 50; i++) {
-      try {
-        const health = await request(port, "/api/health");
-        if (health.status === 200) { ready = true; break; }
-      } catch {}
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
+  return withServer({prefix:"/tmp/finhub-server-test-", port, setup:dataDir => {
+    fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+  }}, async ({dataDir}) => {
     const health = await request(port, "/api/health");
     assert.strictEqual(JSON.parse(health.body).build, build);
     const runtime = await request(port, "/runtime-config.js");
@@ -842,9 +816,7 @@ async function testServer() {
     assert.ok(customRuntime.body.includes("Testfamilie\\u003c/script>\\u2028"));
     assert.ok(!customRuntime.body.includes("</script>"));
     assert.ok(!customRuntime.body.includes("\u2028"));
-  } finally {
-    child.kill("SIGTERM");
-  }
+  });
 }
 
 testClientVerstuurtGeenPushes().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {

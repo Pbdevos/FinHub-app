@@ -1,9 +1,8 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 
 const root = path.resolve(__dirname, "..");
 const legacyKid = {key:"k1", naam:"Noor <b>", geboortejaar:2020, volwassen:2038, volwassenMaand:6, inlegKey:"inlegK1", doelKey:"doelK1", csvKey:"k1"};
@@ -453,33 +452,13 @@ function testDemoPersonManagementRegression() {
   assert.strictEqual(JSON.stringify(context.api.getState()), realBefore, "demo-beheer wijzigt de echte gegevens niet");
 }
 
-function request(port, route, method = "GET", payload) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json"} : {}}, res => {
-      let body = "";
-      res.on("data", chunk => { body += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body, headers:res.headers}));
-    });
-    req.on("error", reject);
-    if (payload) req.write(JSON.stringify(payload));
-    req.end();
-  });
-}
-
 async function testServerManagement() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-management-test-");
   const defaultConfig = JSON.parse(fs.readFileSync(path.join(root, "config.default.json"), "utf8"));
-  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({...defaultConfig, kids:[legacyKid], settings:{...defaultConfig.settings, ...settings}}));
-  fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries, settings, settingsUpdatedAt:2, pots:[customPot], potsUpdatedAt:1, verwijderdePots:{}, kids:[legacyKid], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}}));
   const port = 18424;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
-  try {
-    let ready = false;
-    for (let i=0; i<50; i++) {
-      try { if ((await request(port, "/api/health")).status === 200) { ready = true; break; } } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
+  return withServer({prefix:"/tmp/finhub-management-test-", port, setup:dataDir => {
+    fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({...defaultConfig, kids:[legacyKid], settings:{...defaultConfig.settings, ...settings}}));
+    fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({entries, settings, settingsUpdatedAt:2, pots:[customPot], potsUpdatedAt:1, verwijderdePots:{}, kids:[legacyKid], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}}));
+  }}, async ({dataDir}) => {
     let response = await request(port, "/api/kids", "POST", {id:"badkid01", naam:"Fout jaar", doel:1000, inleg:20, geboortejaar:1800});
     assert.strictEqual(response.status, 400);
     response = await request(port, "/api/kids", "POST", {id:"baddate1", naam:"Foute datum", doel:1000, inleg:20, einddatumActief:true, eindJaar:2030, eindMaand:13});
@@ -523,10 +502,7 @@ async function testServerManagement() {
     const updated = JSON.parse(response.body);
     assert.strictEqual(updated.settings[newKid.doelKey], 1500);
     assert.strictEqual(updated.settings[newKid.inlegKey], 35);
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
 
 testClientManagement()

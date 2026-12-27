@@ -1,9 +1,8 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 const {FIXED_POT_COLORS, validateNewPot, validateNewKid} = require("../pots.js");
 const {entryTotal: serverEntryTotal} = require("../mijlpalen.js");
 
@@ -284,34 +283,11 @@ async function testClient() {
   assert.strictEqual(online.api.getState().settings[online.api.getState().pots[0].inlegKey], 30);
 }
 
-function request(port, route, method = "GET", payload) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json"} : {}}, res => {
-      let body = "";
-      res.on("data", chunk => { body += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body, headers:res.headers}));
-    });
-    req.on("error", reject);
-    if (payload) req.write(JSON.stringify(payload));
-    req.end();
-  });
-}
-
 async function testServer() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-pots-server-test-");
-  fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
   const port = 18423;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {
-    env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir},
-    stdio:["ignore", "pipe", "pipe"],
-  });
-  try {
-    let ready = false;
-    for (let i=0; i<50; i++) {
-      try { if ((await request(port, "/api/health")).status === 200) { ready = true; break; } } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "server start op loopback");
+  return withServer({prefix:"/tmp/finhub-pots-server-test-", port, setup:dataDir => {
+    fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+  }}, async () => {
     let response = await request(port, "/api/pots", "POST", {naam:"", doel:100, inleg:10});
     assert.strictEqual(response.status, 400);
     response = await request(port, "/api/pots", "POST", {id:"serverpot1", naam:"Server <b>pot</b>", doel:1200, inleg:100, automatisch:true});
@@ -347,10 +323,7 @@ async function testServer() {
     response = await request(port, "/api/state", "POST", {entries:[], settings:{[offlinePot.doelKey]:150, [offlinePot.inlegKey]:100}, settingsUpdatedAt:100, pots:[offlinePot], potsUpdatedAt:99, verwijderd:[]});
     assert.strictEqual(response.status, 200, response.body);
     assert.ok(JSON.parse(response.body).pots.some(pot => pot.id === "offlinepot1"));
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
 
 function testActivityFeed() {

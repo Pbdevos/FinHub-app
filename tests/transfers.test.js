@@ -1,9 +1,8 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const {spawn} = require("child_process");
 const {makeContext} = require("./client-harness");
+const {request, withServer} = require("./server-harness");
 const {expectedNext: serverExpectedNext} = require("../mijlpalen.js");
 
 const root = path.resolve(__dirname, "..");
@@ -33,7 +32,10 @@ function familyFor(context) {
 async function testInterfaceAndManualTransfer() {
   const context = makeContext(config());
   let html = context.elements.get("app").innerHTML;
+  assert.ok(html.includes("toonBeheer('person','personA')"), "de noodbufferentry heeft een beheerknop");
+  assert.ok(html.includes("toonBeheer('investment','inv_test1234')"), "de beleggingsentry heeft een beheerknop");
   assert.ok(!html.includes("openArchive('person','personA')"), "de noodbuffer heeft geen direct verwijderkruisje");
+  assert.ok(!html.includes("openArchive('investment','inv_test1234')"), "de beleggingsentry heeft geen direct verwijderkruisje");
   assert.ok(!html.includes("openTransfer("), "rekeningentries hebben geen overboekenknop");
   context.setPotjesCompact(true);
   assert.ok(!context.elements.get("app").innerHTML.includes("openTransfer("), "compacte rijen hebben geen overboekenknop");
@@ -49,7 +51,9 @@ async function testInterfaceAndManualTransfer() {
   assert.ok(html.includes("openTransfer('person','personA')"), "het noodbufferbeheer heeft een overboekenknop");
   context.sluitBeheer();
   context.toonBeheer("investment", "inv_test1234");
-  assert.ok(context.elements.get("app").innerHTML.includes("openTransfer('investment','inv_test1234')"), "het beleggingsbeheer heeft een overboekenknop");
+  html = context.elements.get("app").innerHTML;
+  assert.ok(html.includes("verwijderRekening('investment','inv_test1234')"), "weghalen blijft via beleggingsbeheer beschikbaar");
+  assert.ok(html.includes("openTransfer('investment','inv_test1234')"), "het beleggingsbeheer heeft een overboekenknop");
   context.sluitBeheer();
   context.toonBeheer("custom", potA.id);
   assert.ok(context.elements.get("app").innerHTML.includes("openTransfer('custom','pot_a12345')"), "het potjesbeheer heeft een overboekenknop");
@@ -179,44 +183,20 @@ function testSharedSavingsTransferAndBufferCarry() {
   assert.strictEqual(projection[2].spaarFc, 10);
 }
 
-function request(port, route, method = "GET", body) {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {}}, res => {
-      let text = "";
-      res.on("data", chunk => { text += chunk; });
-      res.on("end", () => resolve({status:res.statusCode, body:text}));
-    });
-    req.on("error", reject);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
 async function testServerDestinationValidation() {
-  const dataDir = fs.mkdtempSync("/tmp/finhub-transfers-test-");
   const base = config();
-  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(base));
-  fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({schemaVersion:2, entries:base.entries, settings:base.settings, settingsUpdatedAt:1, people:base.people, investments:base.investments, pots:base.pots, kids:[], verwijderdePots:{}, verwijderdeKids:{}, verwijderd:{}, releases:[]}));
   const port = 18429;
-  const child = spawn(process.execPath, [path.join(root, "server.js")], {env:{...process.env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir}, stdio:["ignore", "pipe", "pipe"]});
-  try {
-    let ready = false;
-    for (let i = 0; i < 50; i++) {
-      try { if ((await request(port, "/api/health")).status === 200){ ready = true; break; } } catch {}
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-    assert.ok(ready, "de testserver start op loopback");
+  return withServer({prefix:"/tmp/finhub-transfers-test-", port, setup:dataDir => {
+    fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify(base));
+    fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({schemaVersion:2, entries:base.entries, settings:base.settings, settingsUpdatedAt:1, people:base.people, investments:base.investments, pots:base.pots, kids:[], verwijderdePots:{}, verwijderdeKids:{}, verwijderd:{}, releases:[]}));
+  }}, async () => {
     const invalid = await request(port, "/api/pots", "POST", {id:"pot_invalid1", naam:"Ongeldig", doel:100, inleg:10, doelActief:true, doelActie:"opname", doelBestemming:"pot:missing"});
     assert.strictEqual(invalid.status, 400);
     assert.ok(invalid.body.includes("geldige bestaande bestemming"));
     const valid = await request(port, "/api/pots", "POST", {id:"pot_valid123", naam:"Geldig", doel:100, inleg:10, doelActief:true, doelActie:"opname", doelBestemming:"pot:pot_b12345"});
     assert.strictEqual(valid.status, 201, valid.body);
     assert.strictEqual(JSON.parse(valid.body).pot.doelBestemming, "pot:pot_b12345");
-  } finally {
-    child.kill("SIGTERM");
-    fs.rmSync(dataDir, {recursive:true, force:true});
-  }
+  });
 }
 
 async function main() {
