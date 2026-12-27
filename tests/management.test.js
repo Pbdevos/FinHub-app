@@ -116,12 +116,14 @@ async function testClientManagement() {
   optionContext.setSavingsOption("custom", optionPotId, "einddatumActief", true);
   optionContext.setSavingsOption("custom", optionPotId, "eindJaar", 2030);
   optionContext.setSavingsOption("custom", optionPotId, "eindMaand", 12);
-  optionContext.setSavingsOption("custom", optionPotId, "rente", 2.5);
+  optionContext.toonBeheer("custom", optionPotId);
+  optionContext.setBeheerVeld("rente", "1.25");
+  optionContext.pasBeheerToe();
   const optionPot = optionContext.api.getPots()[0];
   assert.strictEqual(optionPot.doelActief, true);
   assert.strictEqual(optionPot.einddatumActief, true);
   assert.strictEqual(optionContext.api.savingsEndIndex(optionPot), optionContext.api.monthIndex(2030, 12));
-  assert.strictEqual(optionPot.rente, 2.5);
+  assert.strictEqual(optionPot.rente, 1.25);
   const optionKid = optionContext.api.getKids()[0];
   assert.strictEqual(optionContext.api.kidRente(optionContext.api.getState().settings, optionKid), 1.5);
   assert.strictEqual(optionContext.api.nextSavingsAmount(1200, optionKid, optionContext.api.getState().settings, optionContext.api.monthIndex(2037, 1), false), 1225, "een kinderdoel blijft een richtdoel");
@@ -167,6 +169,7 @@ async function testClientManagement() {
   const editHtml = context.elements.get("app").innerHTML;
   assert.ok(editHtml.includes(`id="naam-custom-${customPot.id}"`), "naamveld staat in de beheer-pop-up");
   assert.ok(editHtml.includes("setBeheerVeld") && editHtml.includes("'kleur'"), "kleurkiezer staat in de pop-up");
+  assert.ok(editHtml.includes(`id="rente-custom-${customPot.id}" type="number" min="0" step="0.01"`), "bestaande potjes accepteren rente op hundredsten");
   assert.ok(editHtml.includes("welcome-overlay"), "beheer opent als pop-up met blurry achtergrond");
   assert.ok(editHtml.includes("Annuleren") && editHtml.includes("Toepassen"), "annuleren en toepassen onderin");
   context.setBeheerVeld("einddatumActief", true);

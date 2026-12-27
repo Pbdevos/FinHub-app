@@ -2822,7 +2822,7 @@ function renderBeheerPopup(item, d){
         ${optieRij(`<label for="historie-maanden-${type}-${id}">Aantal maanden historie</label>`, `<input id="historie-maanden-${type}-${id}" type="number" min="1" max="120" step="1" value="${d.historieMaanden}" onchange="setBeheerVeld('historieMaanden',this.value)">`)}
         <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Verwachte waarden voor ontbrekende of €0-bedragen in bestaande maanden vóór aanmaak: ${eur(d.huidig)} nu minus ${eur(Number(d.inleg) || 0)} inleg per maand terug, zonder rente en nooit onder €0. Bestaande bedragen blijven behouden.</p>` : `
         <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Alleen maanden vanaf de aanmaakmaand meetellen.</p>`}
-        ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.1" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}
+        ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.01" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}
         ${optieRij(`<label for="inleg-${type}-${id}">Inleg per maand</label>`, `<input id="inleg-${type}-${id}" type="number" min="0" step="10" value="${d.inleg}" onchange="setBeheerVeld('inleg',this.value)">`)}
       </div>
       <div style="margin-top:.9rem"><button class="btn red" style="width:100%" onclick="${deleteFn}('${id}')">Verwijderen</button></div>
@@ -3260,7 +3260,7 @@ function render(){
         <div><label for="nieuw-pot-inleg">Maandelijkse inleg</label>
           <input id="nieuw-pot-inleg" type="number" min="0" step="10" value="${esc(potForm.inleg)}" oninput="setPotFormVeld('inleg',this.value)"></div>
         <div><label for="nieuw-pot-rente">Jaarrente (%) — per potje</label>
-          <input id="nieuw-pot-rente" type="number" min="0" step="0.1" value="${esc(potForm.rente)}" oninput="setPotFormVeld('rente',this.value)"></div>
+          <input id="nieuw-pot-rente" type="number" min="0" step="0.01" value="${esc(potForm.rente)}" oninput="setPotFormVeld('rente',this.value)"></div>
       </div>
       <div class="space" style="margin-top:.7rem">
         <div class="flexrow" style="justify-content:space-between;gap:.5rem">

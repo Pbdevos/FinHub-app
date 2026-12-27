@@ -40,12 +40,12 @@ const config = {
 };
 
 function testValidation() {
-  const pot = validateNewPot({id:"optional1", naam:"Opties", doel:0, inleg:10, doelActief:false, einddatumActief:true, eindJaar:2030, eindMaand:2, rente:1.5}, []);
+  const pot = validateNewPot({id:"optional1", naam:"Opties", doel:0, inleg:10, doelActief:false, einddatumActief:true, eindJaar:2030, eindMaand:2, rente:1.25}, []);
   assert.strictEqual(pot.doelActief, false);
   assert.strictEqual(pot.einddatumActief, true);
   assert.strictEqual(pot.eindJaar, 2030);
   assert.strictEqual(pot.eindMaand, 2);
-  assert.strictEqual(pot.rente, 1.5);
+  assert.strictEqual(pot.rente, 1.25);
   assert.strictEqual(pot.liquide, true, "spaarpot is standaard liquide");
   assert.strictEqual(pot.historieVoorAanmaak, false, "nieuwe potten starten standaard in de aanmaakmaand");
   const potMetHistorie = validateNewPot({id:"historyopt", naam:"Historie", doel:100, inleg:10, historieVoorAanmaak:true}, []);
@@ -186,6 +186,7 @@ async function testClient() {
   assert.ok(formPopupHtml.includes("Vast geld-einddoel"));
   assert.ok(formPopupHtml.includes("Einddatum"));
   assert.ok(formPopupHtml.includes("Jaarrente (%) — per potje"));
+  assert.ok(formPopupHtml.includes('id="nieuw-pot-rente" type="number" min="0" step="0.01"'), "nieuwe potjes accepteren rente op hundredsten");
   formContext.setPotFormOptie("doelActief", false);
   assert.ok(!formContext.elements.get("app").innerHTML.includes('id="nieuw-pot-doel"'));
   formContext.setPotFormOptie("einddatumActief", true);
