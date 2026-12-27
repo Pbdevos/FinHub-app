@@ -397,6 +397,62 @@ async function testClientManagement() {
   assert.ok(datedProjection[2].kids === 0, "de einddatum blijft een expliciete grens");
 }
 
+function personRegressionConfig() {
+  return {...config, kids:[], pots:[], investments:[], settings:{...settings, personNaam_personA:"Alexweergave"}};
+}
+
+function testPersonManagementRegression() {
+  const context = makeContext(personRegressionConfig());
+  assert.ok(!context.elements.get("app").innerHTML.includes("openArchive('person','personA')"), "de noodbufferentry heeft geen direct verwijderkruisje");
+  const historicalBefore = JSON.stringify(context.api.getState().entries);
+  context.toonBeheer("person", "personA");
+  assert.strictEqual(context.api.getBeheerPot().type, "person");
+  assert.strictEqual(context.api.getBeheerDraft().naam, "Alexweergave");
+  assert.strictEqual(context.api.getBeheerDraft().huidig, 200, "beheer gebruikt het actuele saldo en niet de volgende inleg");
+  const html = context.elements.get("app").innerHTML;
+  assert.ok(html.includes('id="naam-person-personA"'));
+  assert.ok(html.includes('id="beheer-actueel-person-personA"'));
+  assert.ok(html.includes('id="beheer-inleg-person-personA"'));
+  assert.ok(html.includes("verwijderRekening('person','personA')"), "weghalen blijft via de gedeelde archive-flow beschikbaar");
+  assert.ok(!html.includes('id="doel-person-personA"'), "een persoonsrekening heeft geen potdoel");
+  assert.ok(!html.includes('id="rente-person-personA"'), "een persoonsrekening heeft geen potrente");
+  assert.ok(!html.includes("Kies kleur"), "een persoonsrekening heeft geen kleurkeuze");
+
+  context.setBeheerVeld("naam", "Alex aangepast");
+  context.setBeheerVeld("huidig", "125");
+  context.setBeheerVeld("inleg", "75");
+  context.pasBeheerToe();
+  const person = context.api.getPeople().find(item => item.id === "personA");
+  assert.strictEqual(person.naam, "Alex aangepast");
+  assert.strictEqual(person.inleg, 75);
+  assert.strictEqual(context.api.getState().settings.personNaam_personA, "Alex aangepast");
+  assert.strictEqual(context.api.getState().settings.inlegPersonA, 75);
+  assert.strictEqual(context.api.getState().correcties.bufferA.waarde, 125);
+  assert.strictEqual(JSON.stringify(context.api.getState().entries), historicalBefore, "beheer wijzigt geen historische maanden");
+  assert.strictEqual(context.api.getState().vooruit.bufferA, 200, "komende inleg gebruikt de correctie en de nieuwe inleg");
+  assert.ok(context.elements.get("app").innerHTML.includes("Noodbuffer bijgewerkt; de historie is niet gewijzigd."));
+}
+
+function testDemoPersonManagementRegression() {
+  const base = personRegressionConfig();
+  const context = makeContext({...base, demo:{family:{people:base.people, investments:[], pots:[], kids:[]}, settings:{...base.settings}, entries:base.entries, hypotheek:{}}});
+  context.toggleDemo();
+  const realBefore = JSON.stringify(context.api.getState());
+  const historicalBefore = JSON.stringify(context.api.getDemoState().entries);
+  context.toonBeheer("person", "personA");
+  context.setBeheerVeld("naam", "Demo Alex");
+  context.setBeheerVeld("huidig", "150");
+  context.setBeheerVeld("inleg", "60");
+  context.pasBeheerToe();
+  const demo = context.api.getDemoState();
+  assert.strictEqual(demo.family.people.find(item => item.id === "personA").naam, "Demo Alex");
+  assert.strictEqual(demo.settings.personNaam_personA, "Demo Alex");
+  assert.strictEqual(demo.settings.inlegPersonA, 60);
+  assert.strictEqual(demo.correcties.bufferA.waarde, 150);
+  assert.strictEqual(JSON.stringify(demo.entries), historicalBefore);
+  assert.strictEqual(JSON.stringify(context.api.getState()), realBefore, "demo-beheer wijzigt de echte gegevens niet");
+}
+
 function request(port, route, method = "GET", payload) {
   return new Promise((resolve, reject) => {
     const req = http.request({host:"127.0.0.1", port, path:route, method, headers:payload ? {"Content-Type":"application/json"} : {}}, res => {
@@ -473,7 +529,12 @@ async function testServerManagement() {
   }
 }
 
-testClientManagement().then(testServerManagement).then(() => console.log("Beheertests: OK")).catch(error => {
+testClientManagement()
+  .then(testPersonManagementRegression)
+  .then(testDemoPersonManagementRegression)
+  .then(testServerManagement)
+  .then(() => console.log("Beheertests: OK"))
+  .catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

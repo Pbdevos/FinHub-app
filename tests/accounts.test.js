@@ -26,6 +26,12 @@ function testMigration() {
   assert.strictEqual(second.changed, false, "migratie is idempotent");
   const explicitEmpty = accounts.migrateCollections({}, defaultConfig, {...legacyConfig, schemaVersion:2, investments:[]});
   assert.deepStrictEqual(explicitEmpty.state.investments, [], "expliciet lege collectie wint van legacy-velden");
+  const person = accounts.normalizePerson({key:"personA", naam:"Alex", entryKey:"bufferA", createdAt:0, updatedAt:1234});
+  const investment = accounts.normalizeInvestment({id:"inv_legacy", entryKey:"inv_legacy", naam:"Legacy", createdAt:0, updatedAt:1234});
+  assert.strictEqual(person.createdAt, 0, "een legacy-persoonsrekening blijft zonder aanmaakgrens");
+  assert.strictEqual(investment.createdAt, 0, "een legacy-beleggingsrekening blijft zonder aanmaakgrens");
+  assert.strictEqual(accounts.personValue(person, {bufferA:200}), 200);
+  assert.strictEqual(accounts.investmentValue(investment, {inv_legacy:300}), 300);
 }
 
 async function testClientInvestments() {
