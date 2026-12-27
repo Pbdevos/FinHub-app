@@ -59,9 +59,9 @@ assert.strictEqual(context.api.isGroteRelease("v1.9"), true);
 assert.strictEqual(context.api.isGroteRelease("v1.7.2"), false);
 assert.strictEqual(context.api.isGroteRelease("v1.7.3"), false);
 assert.strictEqual(context.api.shade("#EC4899", .35), "rgb(83,25,54)");
-assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.7"]');
-assert.ok(context.elements.get("app").innerHTML.includes("v1.7.7"));
-assert.ok(context.elements.get("app").innerHTML.includes("b59"));
+assert.strictEqual(JSON.stringify(context.api.getReleases().map(r => r.versie)), '["v1.7.8"]');
+assert.ok(context.elements.get("app").innerHTML.includes("v1.7.8"));
+assert.ok(context.elements.get("app").innerHTML.includes("b60"));
 assert.strictEqual(context.api.getKids()[0].eindJaar, 2038);
 assert.strictEqual(context.api.getKids()[0].eindMaand, 1);
 assert.strictEqual(context.api.getKids()[0].liquide, false, "kinderpot is standaard niet liquide");
@@ -87,12 +87,12 @@ const releaseContext = makeContext(config, {
     { versie: "v1.7", tijd: 2, tekst: "🚀 Financiële Hub v1.7 uitgebracht" },
   ]),
 });
-assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.7.7"]');
+assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.6.1","v1.7","v1.7.8"]');
 releaseContext.meerUpdates();
 const releaseFeedHtml = releaseContext.elements.get("app").innerHTML;
 assert.ok(releaseFeedHtml.includes("v1.7 uitgebracht"), "alleen een hoofdversie verschijnt in de updatefeed");
 assert.ok(!releaseFeedHtml.includes("v1.6.1 uitgebracht"), "een oude tussenversie verdwijnt uit de updatefeed");
-assert.ok(!releaseFeedHtml.includes("v1.7.7 uitgebracht"), "de huidige tussenversie verschijnt niet in de updatefeed");
+assert.ok(!releaseFeedHtml.includes("v1.7.8 uitgebracht"), "de huidige tussenversie verschijnt niet in de updatefeed");
 const kerstContext = makeContext(config, { "finhub-thema": "kerst" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.api.getThema(), "kerst");
@@ -650,8 +650,8 @@ context.setTab("instellingen");
 const settingsHtml = context.elements.get("app").innerHTML;
 assert.ok(!settingsHtml.includes("#123456"), "een oude profielkleur wordt genegeerd");
 assert.ok(settingsHtml.includes("settings-gear"));
-assert.ok(settingsHtml.includes("v1.7.7"));
-assert.ok(settingsHtml.includes("b59"));
+assert.ok(settingsHtml.includes("v1.7.8"));
+assert.ok(settingsHtml.includes("b60"));
 assert.ok(settingsHtml.includes('>Versie</span>'));
 assert.ok(settingsHtml.includes('title="Instellingen">⚙</button>'));
 assert.ok(settingsHtml.includes(">Gezin en ik</div>"), "familie en profiel delen één instellingenkop");
@@ -806,7 +806,7 @@ async function testClientVerstuurtGeenPushes() {
   releaseContext.render();
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(!releaseContext.fetchCalls.some(args => String(args[0]).includes("/api/push")), "client verstuurt zelf geen pushes meer");
-  assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.7"]', "releases blijven vastgelegd voor de feed");
+  assert.strictEqual(JSON.stringify(releaseContext.api.getReleases().map(r => r.versie)), '["v1.7","v1.7.8"]', "releases blijven vastgelegd voor de feed");
 
   const commentContext = makeContext(config);
   commentContext.navigator.onLine = true;
@@ -855,7 +855,7 @@ async function testServer() {
     }
     assert.ok(ready, "server start op loopback");
     const health = await request(port, "/api/health");
-    assert.strictEqual(JSON.parse(health.body).build, "b59");
+    assert.strictEqual(JSON.parse(health.body).build, "b60");
     const runtime = await request(port, "/runtime-config.js");
     assert.strictEqual(runtime.status, 200);
     assert.ok(runtime.body.includes("window.FINHUB_CONFIG"));

@@ -1,5 +1,5 @@
 // Service worker: de app werkt volledig offline + toont push-notificaties.
-const CACHE = "finhub-v59";
+const CACHE = "finhub-v60";
 const SHELL = ["./", "./index.html", "./accounts.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./runtime-config.js"];
 
 self.addEventListener("install", (e) => {
@@ -15,11 +15,12 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.pathname.includes("/api/")) return;
-  // De app zelf (index.html / navigaties) NETWERK-EERST: een nieuwe versie op de
+  // De appcode (index.html, accounts.js en navigaties) NETWERK-EERST: een nieuwe versie op de
   // server verschijnt direct bij de volgende opening. Offline? Dan valt de SW
   // terug op de cache.
   const isRuntimeConfig = url.pathname.endsWith("runtime-config.js");
-  const isShell = e.request.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("index.html");
+  const isCode = url.pathname.endsWith("/accounts.js");
+  const isShell = e.request.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("index.html") || isCode;
   if (isRuntimeConfig) {
     e.respondWith(
       fetch(e.request).then((res) => {
@@ -47,7 +48,7 @@ self.addEventListener("fetch", (e) => {
         return res;
       }).catch(() =>
         caches.match(e.request, { ignoreSearch: true }).then(
-          (hit) => hit || caches.match("./index.html", { ignoreSearch: true })
+          (hit) => hit || (isCode ? new Response("offline", { status: 504, headers: { "Content-Type": "text/javascript" } }) : caches.match("./index.html", { ignoreSearch: true }))
         )
       )
     );

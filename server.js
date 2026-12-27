@@ -16,7 +16,7 @@ const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b59"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b60"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");

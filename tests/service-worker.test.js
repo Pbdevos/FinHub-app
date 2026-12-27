@@ -8,6 +8,7 @@ const listeners = {};
 const notifications = [];
 let cacheMatch = async () => null;
 let fetchCalls = 0;
+let fetchResponse = null;
 const context = {
   URL,
   Promise,
@@ -25,7 +26,7 @@ const context = {
     keys: async () => [],
     delete: async () => true,
   },
-  fetch: async () => { fetchCalls++; throw new Error("offline"); },
+  fetch: async () => { fetchCalls++; if(fetchResponse) return fetchResponse; throw new Error("offline"); },
   clients: {},
 };
 vm.createContext(context);
@@ -42,6 +43,13 @@ async function dispatchFetch(route, mode = "same-origin") {
 }
 
 async function main() {
+  const indexSource = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
+  const serverSource = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8");
+  const build = indexSource.match(/const BUILD = "b(\d+)"/)[1];
+  const cacheVersion = source.match(/const CACHE = "finhub-v(\d+)"/)[1];
+  assert.strictEqual(cacheVersion, build, "cache en build blijven gelijk");
+  assert.ok(serverSource.includes(`const BUILD = "b${build}"`), "server en client gebruiken dezelfde build");
+
   const missingConfig = await dispatchFetch("/runtime-config.js");
   assert.strictEqual(missingConfig.status, 200);
   assert.match(missingConfig.headers.get("content-type"), /text\/javascript/);
@@ -65,6 +73,18 @@ async function main() {
   };
   const offlinePage = await dispatchFetch("/", "navigate");
   assert.strictEqual(await offlinePage.text(), "<html>offline</html>");
+
+  cacheMatch = async () => new Response("oude accounts");
+  fetchResponse = new Response("nieuwe accounts");
+  const onlineAccounts = await dispatchFetch("/accounts.js");
+  assert.strictEqual(await onlineAccounts.text(), "nieuwe accounts", "netwerkcode wint van een oude cache");
+  fetchResponse = null;
+  cacheMatch = async () => new Response("offline accounts");
+  const offlineAccounts = await dispatchFetch("/accounts.js");
+  assert.strictEqual(await offlineAccounts.text(), "offline accounts", "offline blijft de gecachte code beschikbaar");
+  cacheMatch = async () => null;
+  const missingAccounts = await dispatchFetch("/accounts.js");
+  assert.strictEqual(missingAccounts.status, 504, "ontbrekende code krijgt geen HTML-fallback");
 
   const missingIcon = await dispatchFetch("/icon-missing.png");
   assert.strictEqual(missingIcon.status, 404);

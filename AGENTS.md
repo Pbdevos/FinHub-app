@@ -22,6 +22,8 @@ De tests gebruiken fictieve gegevens, tijdelijke mappen en loopback.
   niet zelf; vraag het expliciet als een bump nodig lijkt.
 - `APP_VERSION`/`BUILD` staan in `public/index.html`, `BUILD` ook in `server.js`, en de
   service-worker-cache (`finhub-vXX` in `public/sw.js`) loopt mee met het build-nummer.
+- Wijzigingen aan `index.html` of `accounts.js` vereisen altijd een gezamenlijke APP_VERSION-,
+  BUILD- en CACHE-bump. `accounts.js` wordt network-first geserveerd; draai de service-worker-tests.
 
 ## Release-notes per grote versie (afspraak met de eigenaar)
 - Bij **elke grote versie** hoort een korte samenvatting van de grootste veranderingen
