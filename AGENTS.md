@@ -43,17 +43,17 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
 `finhub-dark`/`finhub-kerst` migreren automatisch. Sneeuw/sterren alleen bij `kerst`.
 - Kerst, Roze, Lente, Ocean, Sunset en Disco gebruiken gedeelde `--t-*`-kleurvariabelen voor
   oppervlakken en rasterlijnen. Roze, Lente, Ocean en Sunset hebben lage-contrast randen; Kerst
-  gebruikt juist randloze panelen met diepte via achtergrondverloop en schaduw. Licht en Donker
-  hebben een eigen styling.
+  gebruikt subtiele blauwgouden kaderranden met diepte via achtergrondverloop en schaduw. Licht en
+  Donker hebben een eigen styling.
 - Ocean is een licht, fris thema en hoort daarom niet in `THEMA_DONKER`.
 - Alle thema's hebben een licht paneelverloop. Kerst en Disco behouden hun sterkere eigen verloop;
   de overige thema's gebruiken gedeelde `--panel-*`-variabelen met een subtiele eigen tint.
 - Periode-sliders gebruiken `--t-slider-fill`/`--t-slider-thumb` voor het gebruikte deel en
   `--t-track` voor het veel subtielere ongebruikte deel; de omgekeerde historieslider keert dit om.
-- Kerst is bewust festief met veel witte en gouden sterren, veertien sneeuwvlokken en warme gloed,
-  zonder dunne omlijningen om alle elementen. Roze, Lente, Ocean en Sunset hebben eigen subtiele
-  decoratie via `#thema-atmosfeer`. Disco heeft een bewegende achtergrond, 28 confettideeltjes en
-  pulserende accenten. Alle thema's hebben glanzende gevulde balken via `--bar-shine-*`, met een
+- Kerst heeft een blauwere sterrenhemel met prominente witte en gouden sterren, warme gloed en
+  veertien witte bolletjes die in twee tegengestelde banen dwarrelen. Roze, Lente, Ocean en Sunset
+  hebben eigen subtiele decoratie via `#thema-atmosfeer`. Disco heeft een bewegende achtergrond,
+  28 confettideeltjes en pulserende accenten. Alle thema's hebben glanzende gevulde balken via `--bar-shine-*`, met een
   vaste intensiteit en snelheid per thema en zonder gebruikersinstelling; Disco is het sterkst en
   snelst. Animaties en balkglans verdwijnen bij `prefers-reduced-motion`.
 
