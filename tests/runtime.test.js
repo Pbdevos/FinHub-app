@@ -790,6 +790,23 @@ async function testClientVerstuurtGeenPushes() {
   assert.ok(!commentContext.fetchCalls.some(([route]) => route === "/api/push"), "de client verstuurt de event-push nog steeds niet zelf");
 }
 
+async function testCompactSyncLabel() {
+  const syncContext = makeContext(config);
+  syncContext.navigator.onLine = true;
+  syncContext.fetch = async (route, options = {}) => {
+    syncContext.fetchCalls.push([route, options]);
+    return {ok:true, json:async () => route === "/api/state" && !options.method ? syncContext.api.getState() : {}};
+  };
+  await syncContext.sync();
+  const html = syncContext.elements.get("app").innerHTML;
+  const label = html.match(/<span class="sync ok"[^>]*>[^<]*<\/span>/)?.[0];
+  assert.ok(label, "de gesynchroniseerde status blijft zichtbaar");
+  const visible = label.replace(/<[^>]+>/g, "");
+  assert.ok(visible.startsWith("⟳ · "), "het sync-icoon en de datum vormen de compacte status");
+  assert.ok(!visible.includes("Gesynchroniseerd"), "de volledige statustekst staat niet meer in het label");
+  assert.ok(label.includes('title="Gesynchroniseerd · ') && label.includes('aria-label="Gesynchroniseerd · '), "tooltip en schermlezer behouden de volledige status");
+}
+
 async function testServer() {
   const port = 18422;
   return withServer({prefix:"/tmp/finhub-server-test-", port, setup:dataDir => {
@@ -819,7 +836,7 @@ async function testServer() {
   });
 }
 
-testClientVerstuurtGeenPushes().then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
+testClientVerstuurtGeenPushes().then(testCompactSyncLabel).then(testServer).then(() => console.log("Runtime- en servertests: OK")).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

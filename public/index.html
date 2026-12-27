@@ -45,9 +45,9 @@
   @media(max-width:767px){
     .header{gap:.35rem}
     .header h1{font-size:1.4rem}
-    .header .header-totaal{font-size:1.3rem}
+    .header .header-totaal{font-size:1.3rem;position:relative;top:.15rem}
     .header .header-totaal-rij{flex-direction:column;align-items:flex-end;gap:0}
-    .sync{font-size:.62rem;padding:.12rem .45rem;gap:.25rem}
+    .sync{font-size:.6rem;padding:0;gap:.15rem}
   }
   h1{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;margin:0}
   .muted{color:var(--slate-500);font-size:.85rem;margin:0}
@@ -115,9 +115,9 @@
   .note{background:var(--slate-100);border-radius:.4rem;padding:.35rem .55rem;font-size:.75rem;font-weight:600;color:var(--slate-700)}
   .kidsbox{border:2px solid #fbcfe8;background:#fdf2f8cc;border-radius:var(--radius);margin:.5rem 0}
   .kid{border:1px solid #fbcfe8;background:#fff;border-radius:.7rem;padding:1rem}
-  .sync{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:600;padding:.2rem .6rem;border-radius:9999px;border:1px solid var(--slate-200);background:#fff;color:var(--slate-600)}
-  .sync.ok{color:var(--emerald);border-color:#a7f3d0}
-  .sync.warn{color:#b45309;border-color:#fde68a}
+  .sync{display:inline-flex;align-items:center;gap:.2rem;font-size:.65rem;font-weight:600;line-height:1.2;padding:0;border:0;border-radius:0;background:transparent;color:var(--slate-600)}
+  .sync.ok{color:var(--emerald)}
+  .sync.warn{color:#b45309}
   .sync.off{color:var(--slate-500)}
   .chartbox{width:100%}
   .chartbox svg{width:100%;height:auto;display:block}
@@ -232,7 +232,7 @@
   .dark .btn.red{background:#1e293b;border-color:#2a3a52;color:#f87171}
   .dark input[type=number],.dark input[type=text],.dark textarea{background:#0f172b;color:#e2e8f0;border-color:#1e293b}
   .dark select{background:#0f172a;color:#e2e8f0;border-color:#1e293b}
-  .dark .sync{background:#1e293b;color:#94a3b8;border-color:#2a3a52}
+  .dark .sync{color:#94a3b8}
   .dark .sync.ok{color:#34d399}
   .dark .kid{background:#1e293b;border-color:transparent}
   .dark .kidsbox{background:#1e293b;border-color:transparent}
@@ -332,8 +332,8 @@
   body.kerst .insight-health-laag .insight-health-status,body.kerst .insight-focus-laag{color:#fca5a5}
   body.kerst .insight-health-neutraal,body.kerst .insight-focus-neutraal{background:#0d1b33;color:#bfdbfe}
   body.kerst .kid,body.kerst .kidsbox{background:#101f3c;border-color:#24466e}
-  body.kerst .sync{background:#101f3c;border-color:#24466e;color:#93c5fd}
-  body.kerst .sync.ok{color:#34d399;border-color:#047857}
+  body.kerst .sync{color:#93c5fd}
+  body.kerst .sync.ok{color:#34d399}
   body.kerst .msg{color:#34d399}
   body.kerst .chartbox svg text{fill:#93c5fd}
   body.kerst .chartbox svg line{stroke:#24466e !important}
@@ -436,8 +436,8 @@
   body.thema-ocean .insight-health-laag .insight-health-status,body.thema-ocean .insight-focus-laag{color:#fca5a5}
   body.thema-ocean .insight-health-neutraal,body.thema-ocean .insight-focus-neutraal{background:var(--t-bg);color:var(--t-accent-soft)}
   body.thema-ocean .kid,body.thema-ocean .kidsbox{background:var(--t-card);border-color:var(--t-border)}
-  body.thema-ocean .sync{background:var(--t-card);border-color:var(--t-border);color:var(--t-muted)}
-  body.thema-ocean .sync.ok{color:#34d399;border-color:#047857}
+  body.thema-ocean .sync{color:var(--t-muted)}
+  body.thema-ocean .sync.ok{color:#34d399}
   body.thema-ocean .msg{color:var(--t-accent-soft)}
   body.thema-ocean .chartbox svg text{fill:var(--t-muted)}
   body.thema-ocean .chartbox svg line{stroke:var(--t-border) !important}
@@ -489,7 +489,7 @@
   body.thema-roze .infonote{background:#fdf2f8;border-color:#f9a8d4;color:#9d174d}
   body.thema-roze .savings-prognose{color:#9d174d}
   body.thema-roze .kid,body.thema-roze .kidsbox{background:#fff;border-color:#fbcfe8}
-  body.thema-roze .sync{background:#fff;border-color:#fbcfe8;color:#ad5b84}
+  body.thema-roze .sync{color:#ad5b84}
   body.thema-roze .msg{color:#db2777}
   body.thema-roze .chartbox svg line{stroke:#fbcfe8 !important}
   body.thema-roze .toggle.on{background:#ec4899}
@@ -675,8 +675,8 @@
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is(.insight-health-neutraal,.insight-focus-neutraal){background:var(--t-card2);color:var(--t-muted)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is(.kid,.kidsbox){background:var(--t-card);border:1px solid var(--t-border)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .kidsbox{background:var(--t-card2)}
-  :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .sync{background:var(--t-card);border-color:var(--t-border);color:var(--t-muted)}
-  :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .sync.ok{color:var(--t-positive-text);border-color:var(--t-positive-border)}
+  :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .sync{color:var(--t-muted)}
+  :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .sync.ok{color:var(--t-positive-text)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is(.msg,.savings-prognose){color:var(--t-accent-soft)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .slot-icoon{color:var(--t-muted)}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) .chartbox svg text{fill:var(--t-muted)}
@@ -704,9 +704,9 @@
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) [style*="background:#fffbeb"]{background:var(--t-warning-bg)!important;border-color:var(--t-warning-border)!important;color:var(--t-warning-text)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is([style*="border:1px solid var(--slate-200)"],[style*="border:1px solid var(--slate-300)"]){border-color:var(--t-border)!important}
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset) :is([style*="border-top:1px solid var(--slate-200)"],[style*="border-top:1px solid var(--slate-300)"]){border-top-color:var(--t-border)!important}
-  body.kerst :is(.card,.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.sync,.savings-warning,.savings-surplus,.demo,.welcome-card,.welcome-input){border:0}
+  body.kerst :is(.card,.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.savings-warning,.savings-surplus,.demo,.welcome-card,.welcome-input){border:0}
   body.kerst .card{background:radial-gradient(ellipse at 50% 0%,rgba(226,194,122,.055),transparent 58%),linear-gradient(145deg,#12243f,#0f1d34);box-shadow:0 14px 32px rgba(0,0,0,.24),0 0 26px rgba(226,194,122,.025)}
-  body.kerst :is(.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.sync,.welcome-card,.welcome-input){box-shadow:0 6px 18px rgba(0,0,0,.16)}
+  body.kerst :is(.tabs,.settings-gear,.kid,.kidsbox,.updatepanel,.infonote,.welcome-card,.welcome-input){box-shadow:0 6px 18px rgba(0,0,0,.16)}
   body.kerst :is(.btn,.pill,.badge,.ibtn,.toggle,#tooltip){border:0}
   body.kerst .btn.outline{background:#182a42;color:var(--t-text)}
   body.kerst .btn.red{background:#2b1d2c;color:#fda4af}
@@ -3574,9 +3574,10 @@ function render(){
     ? SYNC.lastOk.toLocaleDateString("nl-NL",{day:"numeric",month:"short"}) + " " +
       SYNC.lastOk.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})
     : "";
+  const syncOmschrijving = `Gesynchroniseerd${syncDatum ? ` · ${syncDatum}` : ""}`;
   const syncPill = (()=>{
     if(SYNC.status==="busy") return `<span class="sync">⟳ synchroniseren…</span>`;
-    if(SYNC.status==="ok" && !SYNC.dirty) return `<span class="sync ok">✓ Gesynchroniseerd · ${syncDatum}</span>`;
+    if(SYNC.status==="ok" && !SYNC.dirty) return `<span class="sync ok" title="${syncOmschrijving}" aria-label="${syncOmschrijving}">⟳${syncDatum ? ` · ${syncDatum}` : ""}</span>`;
     if(SYNC.status==="ok" && SYNC.dirty) return `<span class="sync warn">… wijzigingen worden nog gesynchroniseerd</span>`;
     if(SYNC.status==="pending" || SYNC.dirty) return `<span class="sync warn">Offline · wijzigingen bewaard op je telefoon</span>`;
     return `<span class="sync off">Offline · laatste bekende stand</span>`;
