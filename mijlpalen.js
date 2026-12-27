@@ -29,7 +29,11 @@ const savingsDoel = (settings, item) => item.type === "kid" ? kidDoel(settings, 
 const savingsInleg = (settings, item) => item.type === "kid" ? kidInleg(settings, item) : potInleg(settings, item);
 const savingsRente = (settings, item) => item.type === "kid" ? kidRente(settings, item) : potRente(settings, item);
 const savingsHistorieActief = (item, entry) => {
-  if(!entry || !item || !Number(item.createdAt)) return true;
+  if(!item) return false;
+  const archived = accounts.archiveMonth(item);
+  if(entry && archived !== null && monthIndex(entry.jaar, entry.maand) >= archived) return false;
+  if(!entry && archived !== null) return false;
+  if(!entry || !Number(item.createdAt)) return true;
   const created = new Date(Number(item.createdAt));
   if(Number.isNaN(created.getTime())) return true;
   const entryMonth = monthIndex(entry.jaar, entry.maand);
@@ -48,15 +52,15 @@ function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = 
   const current = Math.max(0, Number(balance) || 0);
   const end = savingsEndIndex(item);
   const monthlyRente = withInterest ? savingsRente(settings, item) / 100 / 12 : 0;
-  if(item.type === "kid"){
-    if(end !== null && targetMonth > end) return withInterest ? current * (1 + monthlyRente) : current;
-    return current * (1 + monthlyRente) + savingsInleg(settings, item);
-  }
-  if(end !== null && targetMonth > end) return current;
-  const goal = savingsDoel(settings, item);
-  if(goal > 0 && current >= goal) return current;
+  if(end !== null && targetMonth > end) return item.type === "kid" && withInterest ? current * (1 + monthlyRente) : current;
   const next = current * (1 + monthlyRente) + savingsInleg(settings, item);
-  return goal > 0 ? Math.min(goal, next) : next;
+  const goal = accounts.accountDoel(settings, item);
+  const action = accounts.accountDoelActie(item, settings);
+  if(action === "opname" && (item.legacyDoelActie === true || (item.legacyDoelActie === undefined && item.doelActie === undefined))){
+    if(goal > 0 && current >= goal) return current;
+    return goal > 0 ? Math.min(goal, next) : next;
+  }
+  return accounts.applyGoal(current, next, goal, action);
 }
 
 function expectedNext(vorige, settings, jaar, maand, family, correcties = null){
@@ -81,17 +85,23 @@ function expectedNext(vorige, settings, jaar, maand, family, correcties = null){
       naarSpaar = inlegTotaal - ruimte;
     }
   }
+  const goal = accounts.spaarGoal(settings);
+  const spaarNext = num(vorige, "spaar") + naarSpaar + num(settings, "spaarInleg");
   const result = {
     id: null, jaar, maand,
-    spaar: Math.max(0, Math.round(num(vorige, "spaar") + naarSpaar + num(settings, "spaarInleg") - num(settings, "spaarOpname"))),
+    spaar: Math.max(0, Math.round(accounts.applyGoal(num(vorige, "spaar"), spaarNext, goal.doel, goal.actie))),
     updatedAt: 0, door: null, comments: [], deletedComments: [],
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
-  investments.forEach(investment => { result[investment.entryKey] = accounts.investmentValue(investment, vorige) + accounts.investmentInleg(settings, investment); });
-  (family.kids || []).forEach((kid) => {
+  investments.forEach(investment => {
+    const current = accounts.investmentValue(investment, vorige);
+    const next = current + accounts.investmentInleg(settings, investment);
+    result[investment.entryKey] = accounts.applyGoal(current, next, accounts.accountDoel(settings, investment), accounts.accountDoelActie(investment, settings));
+  });
+  (family.kids || []).filter(kid => accounts.activeForMonth(kid, targetMonth)).forEach((kid) => {
     result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, targetMonth, false);
   });
-  (family.pots || []).forEach((pot) => {
+  (family.pots || []).filter(pot => accounts.activeForMonth(pot, targetMonth)).forEach((pot) => {
     result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, targetMonth, false);
   });
   return result;
@@ -145,6 +155,18 @@ function mijlpalenVoorMaand(sorted, family, settings, presentation){
     const was = mPct(bufferTotal(p, family), num(settings, "bufferDoel")), nw = mPct(bufferTotal(e, family), num(settings, "bufferDoel"));
     for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Noodbuffer voor ${l} gevuld.`);
     if(crossing(was,nw,1)) out.push(`Noodbuffer vol: vangnet compleet. Vanaf nu schuift de inleg vanzelf naar het spaargeld.`);
+  }
+  const sharedGoal = accounts.spaarGoal(settings).doel;
+  {
+    const was = mPct(num(p, "spaar"), sharedGoal), nw = mPct(num(e, "spaar"), sharedGoal);
+    for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`Gezamenlijk spaargeld voor ${l} gevuld.`);
+    if(crossing(was,nw,1)) out.push(`Gezamenlijk spaargeld heeft zijn doel gehaald.`);
+  }
+  for(const investment of investmentsForFamily(family, e, settings)){
+    const goal = accounts.accountDoel(settings, investment);
+    const was = mPct(accounts.investmentValue(investment, p), goal), nw = mPct(accounts.investmentValue(investment, e), goal);
+    for(const [t,l] of mDrempels) if(crossing(was,nw,t)) out.push(`${investment.naam} voor ${l} gevuld.`);
+    if(crossing(was,nw,1)) out.push(`${investment.naam} heeft zijn doel gehaald.`);
   }
   const gates = (was,nw,label)=>{ for(const g of mGrenzen) if(crossing(was,nw,g)) out.push(`${label} door de ${mGrensTxt(g)}.`); };
   gates(investmentTotal(p, family), investmentTotal(e, family), "Beleggingen");

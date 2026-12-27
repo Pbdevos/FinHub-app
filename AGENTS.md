@@ -3,7 +3,7 @@
 ## Project
 Offline-friendly PWA voor gezinsfinanciën: pure Node.js zonder frameworks of npm-dependencies.
 De client is één groot bestand: `public/index.html` (CSS + JS inline). Server: `server.js`.
-Het gedeelde model voor personen, beleggingsrekeningen, migraties, archiveringen en actuele
+Het gedeelde model voor personen, beleggingsrekeningen, doelen, migraties, archiveringen en actuele
 correcties staat in `public/accounts.js` en wordt door zowel client als server gebruikt.
 Rekenkern wordt gespiegeld tussen client en `mijlpalen.js` — wijzigingen in de een moeten
 in de ander worden doorgevoerd.
@@ -97,7 +97,7 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - De pop-up werkt met een **draft**: velden wijzigen alleen het concept
   (`setBeheerVeld`); onderin staan **grijze "Annuleren"** (`sluitBeheer`, wijzigt niets) en
   **groene "Toepassen"** (`pasBeheerToe`, past alles toe). Verwijderen staat ook in de
-  pop-up en gaat **altijd** via een bevestigingsdialog (`confirm`).
+  pop-up en gaat **altijd** via de gedeelde saldo-bewuste archive-dialoog.
 - Het formulier is **uniform**: elke optie is een `optieRij()` (label links, bediening
   rechts, subtle scheidingslijn). De **einddatum** (`input[type=month]`) heeft eigen styling
   per thema zodat hij er niet uit springt.
@@ -114,22 +114,37 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   en er wordt nooit naar een geboortejaar gevraagd. De informatieknop en -notitie zijn bewust
   weg. Mobiel start ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
-  `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records en kunnen worden
-  toegevoegd en gearchiveerd; nieuwe installaties hebben geen vooringevulde rekeningen. Alle
+  `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records met een eigen
+  beheerknop voor naam, actuele waarde, inleg en optioneel doel; ze kunnen worden toegevoegd
+  en gearchiveerd. Nieuwe installaties hebben geen vooringevulde rekeningen. Alle
   beleggingsweergaven gebruiken `BELEGGING_KLEUR` (`#FA500F`); de toevoegdialoog heeft geen
-  kleurkeuze. Geen "pensioenpot"-badge:
-  de informatieknop legt die functie uit in de infonote.
+  kleurkeuze. Informatieknoppen en -notities zijn verwijderd.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
   maandelijkse aanvulling uit de bufferinleg.
 - **Inlegtab**: noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`) en
   beleggingsrijen altijd `BELEGGING_KLEUR` (`#FA500F`), nooit een oude of themakleur.
   Gearchiveerde personen en rekeningen verdwijnen uit deze lijst maar blijven in historische
-  maanddetails beschikbaar.
+  maanddetails beschikbaar. Dezelfde `inlegRow()`, `saveInleg()` en `verwijderRekening()`
+  worden in Inleg en beheer gebruikt; beide plekken kunnen inleg wijzigen en dynamische
+  rekeningen weghalen.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
   zowel in compacte als volledige modus).
+
+## Doelen en gedeelde bediening
+- Spaarpotjes, kinderpotjes, gezamenlijk spaargeld en beleggingsrekeningen hebben een
+  optioneel doel. De actie is `markeer`, `stop` of `opname`; nieuwe doelen standaard `markeer`.
+  Legacy algemene potjes migreren naar `opname` met `legacyDoelActie` en legacy kinderpotjes naar
+  `markeer`, zodat bestaand gedrag niet stilletjes verandert. Nieuwe `opname` boekt overal af;
+  alleen het gemarkeerde legacy-pad behoudt de oude komende-inlegweergave. `applyGoal()` mag een saldo bij `stop` nooit
+  verlagen wanneer het al boven het doel staat.
+- `spaarDoel`, `spaarDoelActief` en `spaarDoelActie` sturen gezamenlijk sparen aan. Beleggingen
+  hebben een eigen `doelKey`, `doel`, `doelActief` en `doelActie`.
+- De maandelijkse opname uit beheer is verwijderd, inclusief `spaarOpname` en de bijbehorende
+  berekening. Bestaande settings migreren die dode sleutel weg. De afzonderlijke opnamesimulatie
+  in de projectie blijft een eigen functie.
 
 ## Grafiekstapeling
 - Historie en Projectie bepalen de stapelvolgorde **één keer per grafiekoverzicht** (per ingestelde
@@ -165,15 +180,16 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   bediening en dubbele opslaanknoppen zijn verwijderd.
 
 ## Dynamische rekeningen archiveren
-Personen en beleggingsrekeningen hebben `createdAt`, `updatedAt`, `archivedAt` en optionele
-`archive`-metadata. Een rekening telt in maanden vóór de archiveermaand mee en vanaf die
-maand niet meer. Bij archiveren kiest de gebruiker het actuele saldo overboeken naar een
-bestaande bestemming of opnemen/niet meer toerekenen. De volgende maandelijkse inleg is geen
-onderdeel van dat saldo en stopt ook, inclusief een eventuele doorberekening naar spaargeld.
+Personen, beleggingsrekeningen, algemene potjes en kinderpotjes hebben `createdAt`, `updatedAt`,
+`archivedAt` en optionele `archive`-metadata. Een rekening telt in maanden vóór de archiveermaand
+mee en vanaf die maand niet meer. Bij archiveren kiest de gebruiker het actuele saldo overboeken
+naar een bestaande bestemming of opnemen/niet meer toerekenen. De volgende maandelijkse inleg is
+geen onderdeel van dat saldo en stopt ook, inclusief een eventuele doorberekening naar spaargeld.
 De server valideert het bedrag en de bestemming opnieuw en wijzigt bron, bestemming en metadata
-atomair. Het laatste actieve profiel kan niet worden gearchiveerd. Nieuwe installaties hebben
-geen vooringevulde beleggingsrekeningen; bestaande legacy-records migreren eenmalig met back-up
-via `public/accounts.js`.
+atomair via `/api/people/archive`, `/api/investments/archive`, `/api/pots/archive` of
+`/api/kids/archive`. Het laatste actieve profiel kan niet worden gearchiveerd. Nieuwe installaties
+hebben geen vooringevulde beleggingsrekeningen; bestaande legacy-records migreren eenmalig met
+back-up via `public/accounts.js`.
 
 ## Actuele correcties
 - `state.correcties` bevat per entry-key `{waarde, updatedAt}`. Een `null`-waarde is een
@@ -183,9 +199,10 @@ via `public/accounts.js`.
   prognose, komende inleg en archiveerbedragen. Ook zonder historie vormen ze een startbasis.
 - Bij vastleggen schrijven client en `planner.js` de gecorrigeerde komende maand naar `entries`
   en markeren ze de correcties als verlopen. De vastgelegde maand is daarna de nieuwe basis.
-- `spaarInleg` en `spaarOpname` zijn echte maandbedragen voor de komende inleg en prognose.
-  `spaarSettingsUpdatedAt` zorgt dat alleen de spaarwaarde bij wijzigingen wordt herberekend.
-  Houd `expectedNext` in de client en `mijlpalen.js` spiegelijk en test zowel sync als vastleggen.
+- `spaarInleg` en de spaardoelinstellingen zijn echte maandgegevens voor de komende inleg en
+  prognose. `spaarSettingsUpdatedAt` zorgt dat alleen de spaarwaarde bij wijzigingen wordt
+  herberekend. Houd `expectedNext` in de client en `mijlpalen.js` spiegelijk en test zowel sync
+  als vastleggen. `reset()` behoudt de instellingen van personen, beleggingen, potjes en kinderen.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit

@@ -16,7 +16,7 @@ const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b60"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b61"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -58,7 +58,7 @@ function loadRuntimeConfig() {
     investmentsUpdatedAt:collections.investmentsUpdatedAt,
     kids: mergeKids(Array.isArray(stored?.kids) ? stored.kids : configuredKids(), [], deletedKids),
     pots: mergePots(Array.isArray(stored?.pots) ? stored.pots : configuredPots, [], deletedPots),
-    settings: { ...(base.settings || {}), ...(custom.settings || {}) },
+    settings: accounts.normalizeSettings({ ...(base.settings || {}), ...(custom.settings || {}) }),
     presentation: { ...(base.presentation || {}), ...(custom.presentation || {}) },
     entries: Array.isArray(custom.entries) ? custom.entries : (base.entries || []),
     demo: readJson(DEMO_FILE, null),
@@ -249,7 +249,7 @@ function merge(incoming) {
   cur.investments = investments;
   cur.peopleUpdatedAt = Math.max(Number(cur.peopleUpdatedAt) || 0, Number(incoming.peopleUpdatedAt) || 0, ...people.map(person => person.updatedAt || 0));
   cur.investmentsUpdatedAt = Math.max(Number(cur.investmentsUpdatedAt) || 0, Number(incoming.investmentsUpdatedAt) || 0, ...investments.map(investment => investment.updatedAt || 0));
-  cur.settings = savings.settings;
+  cur.settings = accounts.normalizeSettings(savings.settings);
   cur.settingsUpdatedAt = Math.max(savings.settingsUpdatedAt, cur.peopleUpdatedAt, cur.investmentsUpdatedAt);
   cur.kids = savings.pots.filter(item => item.type === "kid");
   cur.pots = savings.pots.filter(item => item.type !== "kid");
@@ -311,22 +311,29 @@ function archiveEntryFor(current, family, settings, source, sourceType, jaar, ma
 }
 
 function archiveDynamicAccount(current, runtime, body, sourceType) {
-  const collectionKey = sourceType === "investment" ? "investments" : "people";
-  const source = (current[collectionKey] || []).find(item => item.id === cleanId(body.id));
+  const normalizedType = sourceType === "custom" ? "pot" : sourceType;
+  const collectionKey = {investment:"investments", person:"people", pot:"pots", kid:"kids"}[normalizedType];
+  if (!collectionKey) throw new Error("Dit rekeningtype kan niet worden gearchiveerd.");
+  const family = {
+    people:accounts.mergePeople(runtime.people || [], current.people || []),
+    investments:accounts.mergeInvestments(runtime.investments || [], current.investments || []),
+    pots:mergePots(runtime.pots || [], current.pots || [], current.verwijderdePots),
+    kids:mergeKids(runtime.kids || [], current.kids || [], current.verwijderdeKids),
+  };
+  const source = (family[collectionKey] || []).find(item => item.id === cleanId(body.id));
   if (!source) throw new Error("De rekening bestaat niet.");
   if (source.archivedAt) throw new Error("De rekening is al gearchiveerd.");
-  if (sourceType === "person" && accounts.activePeople(current.people).length <= 1) throw new Error("Het laatste profiel kan niet worden gearchiveerd. Voeg eerst een ander profiel toe.");
+  if (normalizedType === "person" && accounts.activePeople(family.people).length <= 1) throw new Error("Het laatste profiel kan niet worden gearchiveerd. Voeg eerst een ander profiel toe.");
   if (!accounts.validMonth(body.jaar, body.maand)) throw new Error("Kies een geldige archiveermaand.");
   const settings = {...(runtime.settings || {}), ...(current.settings || {})};
-  const family = {people:current.people || runtime.people || [], investments:current.investments || runtime.investments || [], kids:runtime.kids || [], pots:runtime.pots || []};
-  const target = archiveEntryFor(current, family, settings, source, sourceType, body.jaar, body.maand);
+  const target = archiveEntryFor(current, family, settings, source, normalizedType, body.jaar, body.maand);
   const amount = target.amount;
   if (body.expectedAmount !== undefined && Math.abs(amount - Number(body.expectedAmount)) > 0.01) {
     const error = new Error("Het saldo is ondertussen gewijzigd. Open het dialoog opnieuw en controleer het bedrag.");
     error.status = 409;
     throw error;
   }
-  const destination = accounts.findTransferDestination(family, body.destination, sourceType, source.id);
+  const destination = accounts.findTransferDestination(family, body.destination, normalizedType, source.id);
   if (body.destination?.type !== "withdrawn" && !destination) throw new Error("Kies een geldige bestaande bestemming.");
   if (destination) {
     const targetMonth = Number(body.jaar) * 12 + Number(body.maand) - 1;
@@ -337,7 +344,7 @@ function archiveDynamicAccount(current, runtime, body, sourceType) {
     } else if (destination.type === "pot" || destination.type === "kid") {
       const list = destination.type === "kid" ? family.kids : family.pots;
       const record = list.find(item => item.id === destination.id);
-      if (!record || !savingsHistorieActief(record, target.entry)) throw new Error("De bestemming is in deze maand niet actief.");
+      if (!record || !accounts.activeForMonth(record, targetMonth) || !savingsHistorieActief(record, target.entry)) throw new Error("De bestemming is in deze maand niet actief.");
     }
   }
   const timestamp = Date.now();
@@ -348,8 +355,8 @@ function archiveDynamicAccount(current, runtime, body, sourceType) {
   else if (target.isNew) current.entries = [...(current.entries || []), nextEntry].sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
   else current.entries = current.entries.map(entry => entry.jaar === nextEntry.jaar && entry.maand === nextEntry.maand ? nextEntry : entry);
   if (target.location === "entries" && current.vooruit?.jaar === nextEntry.jaar && current.vooruit?.maand === nextEntry.maand) current.vooruit = null;
-  current[collectionKey] = current[collectionKey].map(item => item.id === source.id ? archived : item);
-  const updatedKey = sourceType === "investment" ? "investmentsUpdatedAt" : "peopleUpdatedAt";
+  current[collectionKey] = (family[collectionKey] || []).map(item => item.id === source.id ? archived : item);
+  const updatedKey = {investment:"investmentsUpdatedAt", person:"peopleUpdatedAt", pot:"potsUpdatedAt", kid:"kidsUpdatedAt"}[normalizedType];
   current[updatedKey] = timestamp;
   current.settingsUpdatedAt = timestamp;
   const backup = STATE_FILE + `.pre-archive-${timestamp}.bak`;
@@ -515,6 +522,19 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === "/api/pots/archive" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const result = archiveDynamicAccount(current, loadRuntimeConfig(), body, "pot");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:result.current, archive:result.archived.archive}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De spaarpot kon niet worden gearchiveerd."}));
+    }
+  }
+
   if (url.pathname === "/api/pots/delete" && req.method === "POST") {
     try {
       const body = await readBody(req);
@@ -578,6 +598,19 @@ const server = http.createServer(async (req, res) => {
     } catch (error) {
       res.writeHead(400, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({error:error.message || "Het kinderpotje kon niet worden toegevoegd."}));
+    }
+  }
+
+  if (url.pathname === "/api/kids/archive" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const result = archiveDynamicAccount(current, loadRuntimeConfig(), body, "kid");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:result.current, archive:result.archived.archive}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "Het kinderpotje kon niet worden gearchiveerd."}));
     }
   }
 

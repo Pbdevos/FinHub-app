@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 
+const accounts = require("./public/accounts.js");
 const POT_COLORS = ["#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16", "#06B6D4", "#F43F5E", "#A855F7", "#A16207"];
 const FIXED_POT_COLORS = ["#2A9AF0", "#38BDF8", "#3AA475", "#FA500F", "#EC4899"];
 const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ""));
@@ -72,12 +73,16 @@ function normalizePot(input, options = {}) {
   return {
     id, key, entryKey:key, inlegKey:`inleg_${key}`, doelKey:`doel_${key}`, csvKey:key,
     naam, kleur:isHexColor(input.kleur) ? input.kleur : freeColor(options.existing || []),
-    doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true), ...endFields(input),
+    doel, inleg, rente:rente ?? 0, doelActief:boolValue(input.doelActief, true),
+    doelActie:accounts.normalizeDoelActie(input.doelActie, options.generateId ? "markeer" : "opname"),
+    legacyDoelActie:boolValue(input.legacyDoelActie, input.doelActie === undefined && !options.generateId), ...endFields(input),
     liquide:boolValue(input.liquide, true),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     historieMaanden:normHistorieMaanden(input.historieMaanden),
     createdAt:Number(input.createdAt) || timestamp,
     updatedAt:timestamp,
+    archivedAt:Number(input.archivedAt) || null,
+    archive:input.archive && typeof input.archive === "object" ? input.archive : null,
   };
 }
 
@@ -185,11 +190,14 @@ function normalizeKid(input, options = {}) {
     id, key, entryKey:key, type:"kid", naam,
     kleur:isHexColor(input.kleur) ? input.kleur : (options.generateId ? freeColor(options.existing || []) : "#EC4899"),
     inlegKey:safeKey(input.inlegKey, `inleg_${key}`), doelKey:safeKey(input.doelKey, `doel_${key}`), csvKey:safeKey(input.csvKey, key),
-    doel, inleg, rente, doelActief:boolValue(input.doelActief, true), ...endFields(input),
+    doel, inleg, rente, doelActief:boolValue(input.doelActief, true),
+    doelActie:accounts.normalizeDoelActie(input.doelActie, "markeer"), ...endFields(input),
     liquide:boolValue(input.liquide, false),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     historieMaanden:normHistorieMaanden(input.historieMaanden),
     createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
+    archivedAt:Number(input.archivedAt) || null,
+    archive:input.archive && typeof input.archive === "object" ? input.archive : null,
   };
 }
 

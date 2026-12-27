@@ -57,11 +57,11 @@ async function testClientManagement() {
   context.setSavingsEdit("custom", customPot.id, true);
   const manageHtml = context.elements.get("app").innerHTML;
   assert.ok(manageHtml.includes(`id="naam-custom-${customPot.id}"`), "beheer opent direct het bewerkformulier");
-  assert.ok(manageHtml.includes('onclick="verwijderPot'), "verwijderen staat in de aanpassingsopties");
+  assert.ok(manageHtml.includes('onclick="verwijderRekening'), "weghalen staat in de aanpassingsopties");
   assert.ok(manageHtml.includes("optie-rij"), "aanpassingsopties zijn uniform opgebouwd");
   context.setSavingsEdit("custom", customPot.id, false);
   assert.ok(!context.elements.get("app").innerHTML.includes(`id="naam-custom-${customPot.id}"`), "beheer sluit het formulier weer");
-  assert.ok(!context.elements.get("app").innerHTML.includes('onclick="verwijderPot'), "verwijderen is weer verborgen");
+  assert.ok(!context.elements.get("app").innerHTML.includes('onclick="verwijderRekening'), "weghalen is weer verborgen");
 
   const customInfoHtml = context.elements.get("app").innerHTML;
   assert.ok(customInfoHtml.includes('<span>Rente</span><b>0%</b>'));
@@ -190,29 +190,23 @@ async function testClientManagement() {
   assert.strictEqual(globalContext.api.kidDoel(globalContext.api.getState().settings, globalKid), 1400, "algemeen kinddoel blijft dynamisch");
   assert.strictEqual(globalContext.api.getState().settings[globalKid.doelKey], undefined, "sync maakt geen vast individueel doel");
 
-  let confirmation = "";
-  context.confirm = message => { confirmation = message; return false; };
-  await context.verwijderPot(customPot.id);
-  assert.ok(confirmation.includes("Weet je het zeker"));
-  assert.strictEqual(context.api.getPots().length, 1, "annuleren verwijdert niets");
-
   context.navigator.onLine = false;
-  context.confirm = () => true;
-  await context.verwijderPot(customPot.id);
-  assert.strictEqual(context.api.getPots().length, 0);
-  assert.ok(context.api.getState().verwijderdePots[customPot.id] > 0);
-  const stalePot = context.api.mergeStates(context.api.getState(), {entries:[], settings:context.api.getState().settings, settingsUpdatedAt:0, pots:[customPot], potsUpdatedAt:0, kids:context.api.getKids(), kidsUpdatedAt:0});
-  assert.strictEqual(stalePot.pots.length, 0, "een oude remote pot komt niet terug na verwijderen");
+  context.verwijderPot(customPot.id);
+  assert.strictEqual(context.api.archivePreview().amount, 120, "het archiveerbedrag is het actuele pot saldo");
+  assert.strictEqual(context.api.getActivePots().length, 1, "openen van de dialoog verwijdert niets");
+  context.api.setArchiveChoice("withdrawn");
+  await context.api.confirmArchive();
+  assert.strictEqual(context.api.getActivePots().length, 1, "offline archiveren wijzigt niets");
+  assert.ok(context.elements.get("app").innerHTML.includes("Verbind met de server"));
+  context.api.closeArchive();
 
   const kidContext = makeContext(config);
   kidContext.navigator.onLine = false;
-  kidContext.confirm = () => true;
   const legacyId = kidContext.api.getKids()[0].id;
-  await kidContext.verwijderKid(legacyId);
-  assert.strictEqual(kidContext.api.getKids().length, 0);
-  assert.ok(kidContext.api.getState().verwijderdeKids[legacyId] > 0);
-  const staleKid = kidContext.api.mergeStates(kidContext.api.getState(), {entries:[], settings:kidContext.api.getState().settings, settingsUpdatedAt:0, pots:kidContext.api.getPots(), potsUpdatedAt:0, kids:[legacyKid], kidsUpdatedAt:0});
-  assert.strictEqual(staleKid.kids.length, 0, "een oude remote kinderpot komt niet terug na verwijderen");
+  kidContext.verwijderKid(legacyId);
+  assert.strictEqual(kidContext.api.archivePreview().amount, 100, "ook een kinderpotje gebruikt het actuele saldo");
+  assert.strictEqual(kidContext.api.getActiveKids().length, 1);
+  kidContext.api.closeArchive();
 
   const addContext = makeContext(config);
   addContext.navigator.onLine = false;
@@ -306,7 +300,7 @@ async function testClientManagement() {
   const demoEditHtml = demoContext.elements.get("app").innerHTML;
   assert.ok(demoEditHtml.includes(`id="naam-custom-${demoPot.id}"`));
   assert.ok(demoEditHtml.includes(`id="einddatum-custom-${demoPot.id}"`));
-  assert.ok(demoEditHtml.includes(`onclick="verwijderPot('${demoPot.id}')"`));
+  assert.ok(demoEditHtml.includes(`onclick="verwijderRekening('custom','${demoPot.id}')"`));
   demoContext.setSavingsOption("custom", demoPot.id, "naam", "Demo vakantie aangepast");
   demoContext.setSavingsOption("custom", demoPot.id, "kleur", "#FF5500");
   demoContext.setSavingsOption("custom", demoPot.id, "rente", 2.5);
@@ -330,13 +324,14 @@ async function testClientManagement() {
   demoContext.setSavingsOption("kid", originalKidId, "naam", "Demo kind aangepast");
   currentDemo = demoContext.api.getDemoState();
   assert.strictEqual(currentDemo.family.kids.find(item => item.id === originalKidId).naam, "Demo kind aangepast");
-  let demoConfirmation = "";
-  demoContext.confirm = message => { demoConfirmation = message; return true; };
-  await demoContext.verwijderKid(originalKidId);
-  assert.ok(demoConfirmation.includes("tijdelijke demo"));
+  demoContext.verwijderKid(originalKidId);
+  assert.strictEqual(demoContext.api.archivePreview().source.id, originalKidId);
+  demoContext.api.setArchiveChoice("withdrawn");
+  await demoContext.api.confirmArchive();
   currentDemo = demoContext.api.getDemoState();
-  assert.ok(!currentDemo.family.kids.some(item => item.id === originalKidId), "demo-kinderpotje is verwijderd");
-  assert.ok(currentDemo.family.kids.some(item => item.id === demoKid.id), "andere demopotjes blijven behouden");
+  assert.ok(currentDemo.family.kids.find(item => item.id === originalKidId).archivedAt, "demo-kinderpotje is gearchiveerd");
+  assert.ok(!demoContext.api.getActiveKids().some(item => item.id === originalKidId), "gearchiveerd demo-kinderpotje is niet meer actief");
+  assert.ok(demoContext.api.getActiveKids().some(item => item.id === demoKid.id), "andere demopotjes blijven actief");
 
   assert.strictEqual(JSON.stringify(demoContext.api.getState()), realStateBefore, "echte state blijft ongewijzigd");
   assert.strictEqual(demoContext.storage.get("financiele-hub-v7"), localStorageBefore, "demo-wijzigingen worden niet lokaal opgeslagen");
@@ -350,7 +345,8 @@ async function testClientManagement() {
   currentDemo = demoContext.api.getDemoState();
   assert.ok(!currentDemo.family.pots.some(item => item.id === demoPot.id), "opnieuw demo starten reset tijdelijke potjes");
   assert.ok(!currentDemo.family.kids.some(item => item.id === demoKid.id), "opnieuw demo starten reset tijdelijke kinderpotjes");
-  assert.strictEqual(currentDemo.family.kids.find(item => item.id === originalKidId).naam, legacyKid.naam, "opnieuw demo starten herstelt verwijderde demo-potjes");
+  assert.strictEqual(currentDemo.family.kids.find(item => item.id === originalKidId).naam, legacyKid.naam, "opnieuw demo starten herstelt gearchiveerde demo-potjes");
+  assert.ok(!currentDemo.family.kids.find(item => item.id === originalKidId).archivedAt, "de demo-reset verwijdert de archiveermetadata");
   assert.strictEqual(demoDataRequests().length, 0);
 
   const secondKid = {key:"k2", naam:"Tweede kind", geboortejaar:2021, volwassen:2039, volwassenMaand:12, inlegKey:"inlegK2", doelKey:"doelK2", csvKey:"k2"};
@@ -397,8 +393,8 @@ async function testClientManagement() {
   assert.ok(datedContext.api.expectedNext(datedLatest, datedSettings, 2025, 4).k3 > 0, "de werkelijke komende inleg blijft ongewijzigd");
   datedContext.setTab("projectie");
   const datedProjectionHtml = datedContext.elements.get("app").innerHTML;
-  assert.ok(datedProjectionHtml.includes("Kinderpotjes worden op hun einddatum opgenomen"));
   assert.ok(!datedProjectionHtml.includes("Kinderpotjes blijven doorlopen"));
+  assert.ok(datedProjection[2].kids === 0, "de einddatum blijft een expliciete grens");
 }
 
 function request(port, route, method = "GET", payload) {
