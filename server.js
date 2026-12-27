@@ -16,7 +16,7 @@ const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b58"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b59"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -299,20 +299,13 @@ const planner = require("./planner.js")({
 });
 setInterval(() => planner.tick(), 60 * 1000).unref?.();
 
-function archiveEntryFor(current, family, settings, jaar, maand) {
-  const sorted = (current.entries || []).slice().sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
-  const latest = sorted[sorted.length - 1];
-  const existing = sorted.find(entry => entry.jaar === Number(jaar) && entry.maand === Number(maand));
-  if (existing) return {entry:existing, location:"entries", isNew:false};
-  if (current.vooruit?.jaar === Number(jaar) && current.vooruit?.maand === Number(maand)) return {entry:current.vooruit, location:"vooruit", isNew:false};
-  const target = Number(jaar) * 12 + Number(maand) - 1;
-  const scheduledIndex = current.vooruit ? current.vooruit.jaar * 12 + current.vooruit.maand - 1 : -1;
-  const base = current.vooruit && target > scheduledIndex ? current.vooruit : latest;
-  const entry = base ? expectedNext(base, settings, Number(jaar), Number(maand), family) : {spaar:0, door:null, comments:[], deletedComments:[]};
-  entry.id = crypto.randomBytes(12).toString("hex");
-  entry.jaar = Number(jaar); entry.maand = Number(maand); entry.updatedAt = 0;
-  const latestIndex = Math.max(latest ? latest.jaar * 12 + latest.maand - 1 : -1, scheduledIndex);
-  return {entry, location:target > latestIndex ? "vooruit" : "entries", isNew:true};
+function archiveEntryFor(current, family, settings, source, sourceType, jaar, maand) {
+  const target = accounts.archiveProjection(current, family, settings, source, sourceType, jaar, maand, expectedNext);
+  if (target.isNew) {
+    target.entry.id = crypto.randomBytes(12).toString("hex");
+    target.entry.updatedAt = 0;
+  }
+  return target;
 }
 
 function archiveDynamicAccount(current, runtime, body, sourceType) {
@@ -324,8 +317,8 @@ function archiveDynamicAccount(current, runtime, body, sourceType) {
   if (!accounts.validMonth(body.jaar, body.maand)) throw new Error("Kies een geldige archiveermaand.");
   const settings = {...(runtime.settings || {}), ...(current.settings || {})};
   const family = {people:current.people || runtime.people || [], investments:current.investments || runtime.investments || [], kids:runtime.kids || [], pots:runtime.pots || []};
-  const target = archiveEntryFor(current, family, settings, body.jaar, body.maand);
-  const amount = Math.max(0, Number(target.entry[source.entryKey]) || 0);
+  const target = archiveEntryFor(current, family, settings, source, sourceType, body.jaar, body.maand);
+  const amount = target.amount;
   if (body.expectedAmount !== undefined && Math.abs(amount - Number(body.expectedAmount)) > 0.01) {
     const error = new Error("Het saldo is ondertussen gewijzigd. Open het dialoog opnieuw en controleer het bedrag.");
     error.status = 409;

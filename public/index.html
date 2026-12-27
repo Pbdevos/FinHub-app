@@ -775,7 +775,7 @@
 <script src="/accounts.js"></script>
 <script>
 "use strict";
-const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, applyArchiveToEntry, archiveRecord} = FinHubAccounts;
+const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, applyArchiveToEntry, archiveProjection, archiveRecord} = FinHubAccounts;
 /* ==================== Basis ==================== */
 const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
 const aantal = n => new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(n);
@@ -1172,8 +1172,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.7.6";
-const BUILD = "b58"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.7.7";
+const BUILD = "b59"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -2698,13 +2698,8 @@ function archivePreview(){
   const source = archiveSource();
   if(!source) return null;
   const km = komendeInlegMaand(state.settings, state.entries);
-  const sorted = state.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
-  const latest = sorted[sorted.length-1];
-  let entry = state.entries.find(item => item.jaar === km.jaar && item.maand === km.maand);
-  if(!entry && state.vooruit?.jaar === km.jaar && state.vooruit?.maand === km.maand) entry = state.vooruit;
-  if(!entry && latest) entry = expectedNext(latest, state.settings, km.jaar, km.maand, REAL_FAM);
-  if(!entry) entry = {jaar:km.jaar, maand:km.maand};
-  return {source, jaar:km.jaar, maand:km.maand, amount:Math.max(0, num(entry, source.entryKey))};
+  const projection = archiveProjection(state, REAL_FAM, state.settings, source, archiveTarget.type, km.jaar, km.maand, expectedNext);
+  return {source, jaar:km.jaar, maand:km.maand, amount:projection.amount};
 }
 function openArchive(type, id){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
@@ -2740,7 +2735,7 @@ function renderArchivePopup(){
         <h2 class="welcome-title">${esc(sourceName)} weghalen</h2>
         <button class="sluit" onclick="closeArchive()" aria-label="Sluiten">✕</button>
       </div>
-      <p style="margin-top:.7rem">Er staat <b>${eur(preview.amount)}</b> op deze rekening voor <b>${MAANDEN[preview.maand-1]} ${preview.jaar}</b>. Wat is er met dat geld gebeurd?</p>
+      <p style="margin-top:.7rem">Het actuele saldo is <b>${eur(preview.amount)}</b>. De volgende inleg voor <b>${MAANDEN[preview.maand-1]} ${preview.jaar}</b> is hier niet bij inbegrepen en stopt na het weghalen. Wat is er met het actuele saldo gebeurd?</p>
       <div class="space" style="margin-top:.7rem">
         <label class="optie-rij"><span><input type="radio" name="archive-choice" value="transfer" ${archiveChoice==="transfer"?"checked":""} onchange="setArchiveChoice('transfer')"> Overgeboekt naar een bestaand potje</span></label>
         ${archiveChoice==="transfer"?`<div><label for="archive-destination">Bestemming</label>

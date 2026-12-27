@@ -67,13 +67,16 @@ async function testClientInvestments() {
   assert.strictEqual(context.api.totalInleg(context.api.getState().settings) - inlegBeforePerson, 50);
   assert.ok(context.elements.get("app").innerHTML.includes("+ Inlegger toevoegen"));
   context.api.openArchive("person", addedPerson.id);
-  assert.ok(context.api.archivePreview());
+  assert.strictEqual(context.api.archivePreview().amount, 0, "een nieuwe inlegger heeft nog geen actueel saldo");
   assert.ok(context.elements.get("app").innerHTML.includes("Overgeboekt naar een bestaand potje"));
   assert.ok(context.elements.get("app").innerHTML.includes("Opgenomen of niet meer ondergebracht in een potje"));
   context.api.closeArchive();
 
   context.api.openArchive("investment", "inv_meesman");
   const preview = context.api.archivePreview();
+  assert.strictEqual(preview.amount, 300, "de komende beleggingsinleg zit niet in het archiveerbedrag");
+  assert.ok(context.elements.get("app").innerHTML.includes("De volgende inleg"));
+  assert.ok(context.elements.get("app").innerHTML.includes("is hier niet bij inbegrepen en stopt"));
   const sourceRecord = context.api.getInvestments().find(item => item.id === "inv_meesman");
   const clientDestination = {type:"savings", id:"spaar", entryKey:"spaar", naam:"Gezamenlijk spaargeld"};
   const timestamp = Date.now() + 1000;
@@ -156,27 +159,27 @@ async function testServerArchive() {
     const initial = await request(port, "/api/state");
     assert.strictEqual(initial.status, 200);
     assert.ok(fs.existsSync(path.join(dataDir, "state.json.pre-dynamic-accounts.bak")), "migratie maakt een back-up");
-    const transfer = await request(port, "/api/investments/archive", "POST", {id:"legacy_bux", jaar:2025, maand:3, expectedAmount:420, destination:{type:"savings", id:"spaar"}});
+    const transfer = await request(port, "/api/investments/archive", "POST", {id:"legacy_bux", jaar:2025, maand:3, expectedAmount:400, destination:{type:"savings", id:"spaar"}});
     assert.strictEqual(transfer.status, 200, transfer.body);
     let state = JSON.parse(transfer.body).state;
     assert.strictEqual(state.vooruit.bux, 0);
-    assert.strictEqual(state.vooruit.spaar, 870);
+    assert.strictEqual(state.vooruit.spaar, 850);
     assert.strictEqual(state.vooruit.ing, 530);
-    assert.strictEqual(state.investments.find(item => item.id === "legacy_bux").archive.amount, 420);
+    assert.strictEqual(state.investments.find(item => item.id === "legacy_bux").archive.amount, 400);
     assert.strictEqual(state.investments.find(item => item.id === "legacy_bux").archive.destination.type, "savings");
     let family = {people:state.people, investments:state.investments, kids:[], pots:[]};
-    assert.strictEqual(entryTotal(state.vooruit, family), 1700, "overboeken behoudt het totaal");
+    assert.strictEqual(entryTotal(state.vooruit, family), 1680, "alleen het actuele saldo wordt overgeboekt");
     assert.ok(fs.existsSync(path.join(dataDir, "state.json.pre-archive-" + state.investmentsUpdatedAt + ".bak")));
 
     const conflict = await request(port, "/api/investments/archive", "POST", {id:"legacy_ing", jaar:2025, maand:3, expectedAmount:1, destination:{type:"withdrawn"}});
     assert.strictEqual(conflict.status, 409);
-    const withdrawn = await request(port, "/api/investments/archive", "POST", {id:"legacy_ing", jaar:2025, maand:3, expectedAmount:530, destination:{type:"withdrawn"}});
+    const withdrawn = await request(port, "/api/investments/archive", "POST", {id:"legacy_ing", jaar:2025, maand:3, expectedAmount:500, destination:{type:"withdrawn"}});
     assert.strictEqual(withdrawn.status, 200, withdrawn.body);
     state = JSON.parse(withdrawn.body).state;
     assert.strictEqual(state.vooruit.ing, 0);
-    assert.strictEqual(state.vooruit.spaar, 870);
+    assert.strictEqual(state.vooruit.spaar, 850);
     family = {people:state.people, investments:state.investments, kids:[], pots:[]};
-    assert.strictEqual(entryTotal(state.vooruit, family), 1170, "opnemen verlaagt het totaal bewust");
+    assert.strictEqual(entryTotal(state.vooruit, family), 1150, "opnemen verlaagt het totaal met het actuele saldo");
 
     const added = await request(port, "/api/investments", "POST", {id:"investment_meesman", naam:"Meesman", inleg:25, kleur:"#FA500F"});
     assert.strictEqual(added.status, 201, added.body);
@@ -189,8 +192,9 @@ async function testServerArchive() {
     state = JSON.parse(personTransfer.body).state;
     assert.strictEqual(state.vooruit.bufferA, 300);
     assert.strictEqual(state.vooruit.bufferB, 0);
+    assert.strictEqual(state.vooruit.spaar, 800, "de volgende bufferinleg wordt niet meer naar spaargeld doorberekend");
     family = {people:state.people, investments:state.investments, kids:[], pots:[]};
-    assert.strictEqual(entryTotal(state.vooruit, family), 1170, "overboeken tussen bufferrekeningen behoudt het totaal");
+    assert.strictEqual(entryTotal(state.vooruit, family), 1100, "overboeken tussen bufferrekeningen behoudt het actuele totaal");
     const lastPerson = await request(port, "/api/people/archive", "POST", {id:"personA", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});
     assert.strictEqual(lastPerson.status, 400, "het laatste profiel blijft beschermd");
 
@@ -203,8 +207,9 @@ async function testServerArchive() {
     state = JSON.parse(secondPersonTransfer.body).state;
     assert.strictEqual(state.vooruit.bufferA, 0);
     assert.strictEqual(state.vooruit[newPersonBody.person.entryKey], 300);
+    assert.strictEqual(state.vooruit.spaar, 700, "ook de volgende inleg van de tweede inlegger stopt");
     family = {people:state.people, investments:state.investments, kids:[], pots:[]};
-    assert.strictEqual(entryTotal(state.vooruit, family), 1170);
+    assert.strictEqual(entryTotal(state.vooruit, family), 1000);
     const lastNewPerson = await request(port, "/api/people/archive", "POST", {id:"person_new", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});
     assert.strictEqual(lastNewPerson.status, 400);
   } finally {

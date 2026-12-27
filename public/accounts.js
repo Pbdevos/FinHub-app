@@ -193,6 +193,50 @@
     return next;
   }
 
+  function archiveProjection(current, family, settings, source, sourceType, jaar, maand, forecast) {
+    const sorted = (current.entries || []).slice().sort((a, b) => monthIndex(a.jaar, a.maand) - monthIndex(b.jaar, b.maand));
+    const targetIndex = monthIndex(jaar, maand);
+    const existing = sorted.find(entry => monthIndex(entry.jaar, entry.maand) === targetIndex);
+    if (existing) return {entry:existing, amount:Math.max(0, num(existing, source.entryKey)), location:"entries", isNew:false};
+    const upcoming = current.vooruit && monthIndex(current.vooruit.jaar, current.vooruit.maand) === targetIndex ? current.vooruit : null;
+    const latest = sorted[sorted.length - 1];
+    const latestIndex = latest ? monthIndex(latest.jaar, latest.maand) : -1;
+    const scheduledIndex = current.vooruit ? monthIndex(current.vooruit.jaar, current.vooruit.maand) : -1;
+    const records = [...(family.people || []), ...(family.investments || [])];
+    const eventsAfter = index => records.filter(record => {
+      if (record.id === source.id || !record.archive) return false;
+      const eventIndex = archiveMonth(record);
+      return eventIndex !== null && eventIndex > index && eventIndex <= targetIndex;
+    }).sort((a, b) => (Number(a.archivedAt) || 0) - (Number(b.archivedAt) || 0));
+    const applyEvents = (entry, events) => events.reduce((result, record) => applyArchiveToEntry(result, record, record.archive.destination, record.archive.amount), {...entry});
+    const baseline = latest ? applyEvents(latest, eventsAfter(latestIndex)) : {spaar:0};
+    const amount = Math.max(0, num(baseline, source.entryKey));
+    if (!latest) {
+      const entry = upcoming ? {...upcoming} : {spaar:0, door:null, comments:[], deletedComments:[]};
+      entry.jaar = Number(jaar); entry.maand = Number(maand);
+      return {entry, amount, location:upcoming || targetIndex > latestIndex ? "vooruit" : "entries", isNew:!upcoming};
+    }
+    const base = current.vooruit && !upcoming && targetIndex > scheduledIndex ? current.vooruit : latest;
+    const baseIndex = base === current.vooruit ? scheduledIndex : latestIndex;
+    const collectionKey = sourceType === "investment" ? "investments" : "people";
+    const withoutFamily = {...family, [collectionKey]:(family[collectionKey] || []).filter(record => record.id !== source.id)};
+    const events = eventsAfter(baseIndex);
+    const withSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), family), events);
+    const withoutSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), withoutFamily), events);
+    let entry;
+    if (upcoming) {
+      entry = {...upcoming};
+      const keys = new Set([...Object.keys(withSource), ...Object.keys(withoutSource)]);
+      for (const key of keys) {
+        const difference = num(withSource, key) - num(withoutSource, key);
+        if (difference) entry[key] = num(entry, key) - difference;
+      }
+    } else entry = withoutSource;
+    entry.jaar = Number(jaar); entry.maand = Number(maand);
+    const location = upcoming || targetIndex > Math.max(latestIndex, scheduledIndex) ? "vooruit" : "entries";
+    return {entry, amount, location, isNew:!upcoming};
+  }
+
   function archiveRecord(record, details) {
     const destination = details.destination || null;
     return {
@@ -214,6 +258,6 @@
     mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
     peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
     legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination,
-    applyArchiveToEntry, archiveRecord,
+    applyArchiveToEntry, archiveProjection, archiveRecord,
   };
 });

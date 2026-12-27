@@ -42,12 +42,12 @@ Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netw
 
 ## Beleggingsrekeningen en noodbufferinleggers
 
-BUX en ING zijn geen standaardrekeningen meer. Nieuwe installaties starten zonder beleggingsrekeningen; bestaande BUX- en ING-gegevens worden eenmalig als echte rekeningen gemigreerd. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbufferinleggers beheer je via **Noodbuffer → + Inlegger toevoegen**.
+Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbufferinleggers beheer je via **Noodbuffer → + Inlegger toevoegen**.
 
-Bij het weghalen van een beleggingsrekening of noodbufferrekening kies je wat er met het volledige bedrag in de getoonde maand is gebeurd:
+Bij het weghalen van een beleggingsrekening of noodbufferrekening kies je wat er met het actuele saldo is gebeurd. De volgende maandelijkse inleg is niet bij dat bedrag inbegrepen en stopt na het weghalen:
 
-- **Overgeboekt:** kies één bestaande bestemming. Het bedrag wordt daar eenmalig bij opgeteld en de bronrekening stopt met meetellen en met inleggen.
-- **Opgenomen of niet meer ondergebracht:** het bedrag wordt vanaf die maand niet meer aan een potje toegerekend.
+- **Overgeboekt:** kies één bestaande bestemming. Het actuele saldo wordt daar eenmalig bij opgeteld en de bronrekening stopt met meetellen en met inleggen.
+- **Opgenomen of niet meer ondergebracht:** het actuele saldo wordt vanaf die maand niet meer aan een potje toegerekend.
 
 De rekening blijft in eerdere maanden zichtbaar. Archiveren met deze geldverplaatsing vereist een serververbinding en maakt een back-up. Het laatste actieve profiel kan niet worden gearchiveerd.
 

@@ -111,7 +111,7 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
   `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records en kunnen worden
-  toegevoegd en gearchiveerd; BUX/ING zijn geen defaults meer. Geen "pensioenpot"-badge:
+  toegevoegd en gearchiveerd; nieuwe installaties hebben geen vooringevulde rekeningen. Geen "pensioenpot"-badge:
   de informatieknop legt die functie uit in de infonote.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
@@ -160,11 +160,13 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 ## Dynamische rekeningen archiveren
 Personen en beleggingsrekeningen hebben `createdAt`, `updatedAt`, `archivedAt` en optionele
 `archive`-metadata. Een rekening telt in maanden vóór de archiveermaand mee en vanaf die
-maand niet meer. Bij archiveren kiest de gebruiker het volledige bedrag overboeken naar een
-bestaande bestemming of opnemen/niet meer toerekenen. De server valideert het bedrag en de
-bestemming opnieuw en wijzigt bron, bestemming en metadata atomair. Het laatste actieve
-profiel kan niet worden gearchiveerd. Nieuwe installaties hebben geen legacy BUX/ING-records;
-bestaande records migreren eenmalig met back-up via `public/accounts.js`.
+maand niet meer. Bij archiveren kiest de gebruiker het actuele saldo overboeken naar een
+bestaande bestemming of opnemen/niet meer toerekenen. De volgende maandelijkse inleg is geen
+onderdeel van dat saldo en stopt ook, inclusief een eventuele doorberekening naar spaargeld.
+De server valideert het bedrag en de bestemming opnieuw en wijzigt bron, bestemming en metadata
+atomair. Het laatste actieve profiel kan niet worden gearchiveerd. Nieuwe installaties hebben
+geen vooringevulde beleggingsrekeningen; bestaande legacy-records migreren eenmalig met back-up
+via `public/accounts.js`.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit
