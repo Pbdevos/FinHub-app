@@ -106,17 +106,20 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   druppel = liquide, dicht slot = niet liquide. Zichtbaar op kaarten, compactste rijen én
   de vaste potten (noodbuffer/spaargeld = liquide, beleggingen = niet liquide). Geen emoji.
 - **Vaste potten compact**: de drie vaste kaarten hebben class `vaste-pot` (minder padding,
-  kleinere `.big`, strakkere rijen); niet verder uithollen.
+  kleinere `.big`, strakkere rijen); niet verder uithollen. Beheer- en inklapacties staan in
+  `.vaste-pot-acties`, die met `margin-left:auto` rechts uitgelijnd blijft en op smalle schermen mag wrappen.
 - **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
-  individuelle persoonsrijen. Noodbuffers kunnen worden toegevoegd en gearchiveerd via
-  **Noodbuffer toevoegen**.
+  individuele persoonsrijen. Elke persoonsrij heeft een eigen beheerknop voor naam, actuele waarde
+  en inleg. Het gezamenlijke bufferdoel blijft via de categorie-beheerknop wijzigen; toevoegen gaat
+  via **Noodbuffer toevoegen** en archiveren via de gedeelde archive-flow.
   Alle profiel- en noodbufferweergaven gebruiken altijd `NOODBUFFER_KLEUR`; er is geen kleurkeuze
   en er wordt nooit naar een geboortejaar gevraagd. De informatieknop en -notitie zijn bewust
   weg. Mobiel start ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
   `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records met een eigen
   beheerknop voor naam, actuele waarde, inleg en optioneel doel; ze kunnen worden toegevoegd
-  en gearchiveerd. Nieuwe installaties hebben geen vooringevulde rekeningen. Alle
+  en via die beheerpopup gearchiveerd. De rekeningrij heeft geen direct verwijderkruisje.
+  Nieuwe installaties hebben geen vooringevulde rekeningen. Alle
   beleggingsweergaven gebruiken `BELEGGING_KLEUR` (`#FA500F`); de toevoegdialoog heeft geen
   kleurkeuze. Informatieknoppen en -notities zijn verwijderd.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
@@ -189,7 +192,8 @@ De server valideert het bedrag en de bestemming opnieuw en wijzigt bron, bestemm
 atomair via `/api/people/archive`, `/api/investments/archive`, `/api/pots/archive` of
 `/api/kids/archive`. Het laatste actieve profiel kan niet worden gearchiveerd. Nieuwe installaties
 hebben geen vooringevulde beleggingsrekeningen; bestaande legacy-records migreren eenmalig met
-back-up via `public/accounts.js`.
+back-up via `public/accounts.js`. Een expliciete `createdAt: 0` betekent dat legacy-historie geen
+aanmaakgrens heeft en moet bij normalisatie en latere wijzigingen `0` blijven.
 
 ## Actuele correcties
 - `state.correcties` bevat per entry-key `{waarde, updatedAt}`. Een `null`-waarde is een
@@ -197,6 +201,10 @@ back-up via `public/accounts.js`.
   timestamp per key wint; revisies moeten strikt oplopend blijven, ook binnen één milliseconde.
 - Correcties wijzigen nooit `entries`. Ze worden toegepast op de actuele weergave, totalen,
   prognose, komende inleg en archiveerbedragen. Ook zonder historie vormen ze een startbasis.
+- Bij een gewijzigd rekeningrecord of een nieuwe correctie herberekent `zorgVooruit()` alleen de
+  betrokken rekeningkeys; handmatige waarden van andere rekeningen in dezelfde komende maand blijven
+  bewaard. Demo-personen en -beleggingen worden bij het starten van de demo genormaliseerd zodat
+  hun stabiele ID's ook in beheer werken.
 - Bij vastleggen schrijven client en `planner.js` de gecorrigeerde komende maand naar `entries`
   en markeren ze de correcties als verlopen. De vastgelegde maand is daarna de nieuwe basis.
 - `spaarInleg` en de spaardoelinstellingen zijn echte maandgegevens voor de komende inleg en

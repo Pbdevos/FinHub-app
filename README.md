@@ -47,7 +47,7 @@ Wijzig op een uitgeklapte potkaart direct **Actuele waarde**, of gebruik de behe
 
 ## Rekeningen en potjes beheren
 
-Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Beleggingsrekeningen hebben een eigen beheerknop voor naam, actuele waarde, inleg en doel. Noodbuffers beheer je via **Noodbuffer → + Noodbuffer toevoegen**.
+Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Elke beleggingsrekening heeft een beheerknop voor naam, actuele waarde, inleg en doel; weghalen doe je via die beheerpopup. Elke noodbufferrekening heeft eveneens een eigen beheerknop voor naam, actuele waarde en inleg. Het gezamenlijke bufferdoel beheer je via **Noodbuffer → beheer**, een extra rekening voeg je toe via **+ Noodbuffer toevoegen**.
 
 Bij het weghalen van een beleggingsrekening, noodbufferrekening, spaarpotje of kinderpotje kies je wat er met het actuele saldo is gebeurd. De volgende maandelijkse inleg is niet bij dat bedrag inbegrepen en stopt na het weghalen:
 
