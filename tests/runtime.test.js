@@ -103,11 +103,28 @@ assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.api.getThema(), "kerst");
 assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 14, "feestelijke sneeuw: 14 vlokken");
 assert.ok(kerstContext.elements.get("kerst-sneeuw").children.every(v => v.className === "sneeuwvlok"));
+const discoContext = makeContext(config, { "finhub-thema": "disco" });
+assert.strictEqual(discoContext.api.getThema(), "disco");
+assert.strictEqual(discoContext.elements.get("thema-atmosfeer").children.length, 28, "Disco heeft 28 confettideeltjes");
+assert.ok(discoContext.elements.get("thema-atmosfeer").children.every(deeltje => deeltje.className.includes("disco-confetti")));
+assert.strictEqual(discoContext.elements.get("kerst-sneeuw").children.length, 0, "Disco toont geen kerst-sneeuw");
+discoContext.setThema("ocean");
+assert.strictEqual(discoContext.elements.get("thema-atmosfeer").children.length, 0, "confetti wordt opgeruimd bij een themawissel");
+discoContext.setThema("disco");
+assert.strictEqual(discoContext.elements.get("thema-atmosfeer").children.length, 28, "confetti keert terug bij Disco");
+for(const theme of ["licht","donker","kerst","roze","lente","ocean","sunset","disco"]){
+  const themeContext = makeContext(config, { "finhub-thema": theme });
+  const html = themeContext.elements.get("app").innerHTML;
+  for(const color of ["#2A9AF0","#3AA475","#FA500F"]){
+    assert.ok(html.includes(`style="color:${color}"`), `${theme}: vaste potkleur ${color} blijft overal gelijk`);
+  }
+  assert.ok(!html.includes("color:var(--sky)") && !html.includes("color:var(--green)") && !html.includes("color:var(--orange)"), `${theme}: potbedragen gebruiken geen themavariabelen`);
+}
 const pageSource = indexSource;
 const refinementStart = pageSource.indexOf("  body.kerst{\n    --t-bg:#081226");
 assert.ok(refinementStart >= 0, "de gezamenlijke thema-verfijning is aanwezig");
 const refinementCss = pageSource.slice(refinementStart, pageSource.indexOf("</style>", refinementStart));
-const themeSelectors = {kerst:"body.kerst", roze:"body.thema-roze", lente:"body.thema-lente", ocean:"body.thema-ocean", sunset:"body.thema-sunset"};
+const themeSelectors = {kerst:"body.kerst", roze:"body.thema-roze", lente:"body.thema-lente", ocean:"body.thema-ocean", sunset:"body.thema-sunset", disco:"body.thema-disco"};
 const themeVariables = selector => {
   const start = refinementCss.indexOf(`  ${selector}{`);
   const end = refinementCss.indexOf("\n  }", start);
@@ -138,10 +155,13 @@ for(const [theme, selector] of Object.entries(themeSelectors)){
 assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
 assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
 assert.ok(pageSource.includes('<div id="thema-atmosfeer" aria-hidden="true"></div>'), "de decoratielaag is altijd aanwezig maar alleen per thema zichtbaar");
-for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed"]){
+for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed", "@keyframes disco-achtergrond", "@keyframes disco-kaart", "@keyframes disco-val-links", "@keyframes disco-glans"]){
   assert.ok(refinementCss.includes(marker), `unieke subtiele thema-decoratie: ${marker}`);
 }
 assert.ok(refinementCss.includes("@media(prefers-reduced-motion:reduce)") && refinementCss.includes("#thema-atmosfeer::before,#thema-atmosfeer::after"), "alle thema-animaties respecteren reduced motion");
+assert.ok(refinementCss.includes("body.thema-disco,body.thema-disco *,body.thema-disco *::before,body.thema-disco *::after{animation:none!important;transition:none!important}"), "Disco zet alle animaties en transities stil bij reduced motion");
+assert.ok(refinementCss.includes("body.thema-disco .disco-confetti{display:none}"), "confetti verdwijnt bij reduced motion");
+assert.ok(!refinementCss.includes("--sky:"), "thema's overschrijven de vaste potkleuren niet meer");
 assert.ok(context.periodeSlider("10j", "setProjRangeIdx").includes('class="periode-slider" style="width:100%;--periode-pct:75.00%"'), "de periode-vulling volgt de geselecteerde periode");
 assert.ok(context.periodeSlider("5j", "setRangeIdx").includes("--periode-pct:62.50%"), "de bestaande periode-schuif blijft ongewijzigd");
 const historieSchuif = context.historieSlider("5j");
@@ -332,8 +352,9 @@ const compactHtml = uiContext.elements.get("app").innerHTML;
 assert.ok(compactHtml.includes("togglePotRow"), "compacte potrijen zijn uitklapbaar");
 assert.ok(compactHtml.includes('data-inklapbaar onclick="handleInklapClick(event, this, togglePotRow, &quot;'), "ook de voortgangsbalk van een compacte potrij toggelt");
 assert.ok(!compactHtml.includes("savings-card-header"), "compact: geen volledige kaarten");
-assert.ok(compactHtml.includes('class="savings-row-progress" style="height:3px;background:rgb(83,25,54)"'), "de niet-gevulde balktrack is een donkere tint van de potkleur");
-assert.ok(!compactHtml.includes("height:3px;background:var(--slate-200)"), "de compacte balktrack gebruikt geen lichte themakleur meer");
+assert.ok(compactHtml.includes('class="savings-row-progress" style="height:3px;background:var(--pot-track)"'), "de niet-gevulde balktrack gebruikt de lichtere themakleur");
+assert.ok(!compactHtml.includes("height:3px;background:rgb(83,25,54)"), "de compacte balktrack is niet meer donkerder gemaakt met de potkleur");
+assert.ok(indexSource.includes("--pot-track:#475569") && indexSource.includes("--pot-track:#3b5478") && indexSource.includes("--pot-track:#55367d"), "ook donkere thema's hebben een zichtbaar lichtere compacttrack");
 const uiKidId = uiContext.api.getKids()[0].id;
 uiContext.togglePotRow("kid", uiKidId);
 assert.ok(uiContext.elements.get("app").innerHTML.includes("savings-card-header"), "uitgeklapte rij toont de volledige kaart");
@@ -465,6 +486,15 @@ assert.ok(inlegHtml.includes("ING (belegd)"));
 assert.ok(inlegHtml.includes("Tik om de bedragen aan te passen."));
 assert.ok(!inlegHtml.includes("De vastlegdag is de"));
 assert.ok(!inlegHtml.includes("#9734B5"));
+const zeroInlegContext = makeContext({...config, settings:{...config.settings, inlegA:0, inlegB:0, inlegBux:0, inlegIng:0, inlegKidA:0, spaarInleg:0}});
+const zeroOverviewHtml = zeroInlegContext.elements.get("app").innerHTML;
+assert.ok(!/\+\s*€\s*0/.test(zeroOverviewHtml), "nul-inleg toont geen +€0/m op het overzicht");
+zeroInlegContext.setTab("inleg");
+const zeroInlegHtml = zeroInlegContext.elements.get("app").innerHTML;
+assert.ok(!zeroInlegHtml.includes('class="inleg-value"'), "nul-inleg toont geen bedragstekst op het tabblad Inleg");
+zeroInlegContext.setEditInleg(true);
+const zeroInlegEditHtml = zeroInlegContext.elements.get("app").innerHTML;
+assert.strictEqual((zeroInlegEditHtml.match(/class="inleg-input"[^>]*value="0"/g) || []).length, 6, "bewerken behoudt zichtbare nulwaarden in alle invoervelden");
 assert.ok(context.api.collapseIcon(false).includes("◀"));
 assert.ok(context.api.collapseIcon(true).includes("▼"));
 const inklapContext = makeContext(config);

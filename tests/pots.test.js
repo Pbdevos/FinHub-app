@@ -106,7 +106,7 @@ async function testClient() {
   assert.ok(mixedHtml.includes('aria-label="Liquide"') && mixedHtml.includes('aria-label="Niet liquide"'), "druppel- en slot-icoon zichtbaar op de kaarten");
   assert.ok(/<b class="flexrow savings-title"[^>]*><span class="dot"[^>]*><\/span><span class="slot-icoon"/.test(mixedHtml), "icoon staat vóór de potnaam");
   assert.ok(!mixedHtml.includes("🔓") && !mixedHtml.includes("🔒"), "geen emoji-sloten meer");
-  assert.ok(/<h3><span class="dot" style="background:var\(--orange\)"><\/span><span class="slot-icoon"/.test(mixedHtml), "ook de vaste potten tonen een liquiditeit-icoon");
+  assert.ok(/<h3><span class="dot" style="background:#FA500F"><\/span><span class="slot-icoon"/.test(mixedHtml), "ook de vaste potten tonen een liquiditeit-icoon en behouden hun vaste kleur");
   mixedContext.setPotjesCompact(true);
   const compactSlotsHtml = mixedContext.elements.get("app").innerHTML;
   assert.ok(compactSlotsHtml.includes('aria-label="Liquide"') && compactSlotsHtml.includes('aria-label="Niet liquide"'), "iconen ook op het compactste niveau zichtbaar");

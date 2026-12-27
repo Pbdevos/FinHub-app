@@ -37,9 +37,9 @@ De tests gebruiken fictieve gegevens, tijdelijke mappen en loopback.
 
 ## Thema's
 Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`, `roze`,
-`lente`, `ocean`, `sunset`. Keuze via dropdown in Instellingen. Oude sleutels
+`lente`, `ocean`, `sunset`, `disco`. Keuze via dropdown in Instellingen. Oude sleutels
 `finhub-dark`/`finhub-kerst` migreren automatisch. Sneeuw/sterren alleen bij `kerst`.
-- Kerst, Roze, Lente, Ocean en Sunset gebruiken gedeelde `--t-*`-kleurvariabelen voor rustige
+- Kerst, Roze, Lente, Ocean, Sunset en Disco gebruiken gedeelde `--t-*`-kleurvariabelen voor
   oppervlakken en rasterlijnen. Roze, Lente, Ocean en Sunset hebben lage-contrast randen; Kerst
   gebruikt juist randloze panelen met diepte via achtergrondverloop en schaduw. Licht en Donker
   hebben een eigen styling.
@@ -48,7 +48,9 @@ Eén themasysteem via `finhub-thema` in localStorage: `licht`, `donker`, `kerst`
   `--t-track` voor het veel subtielere ongebruikte deel; de omgekeerde historieslider keert dit om.
 - Kerst is bewust festief met veel witte en gouden sterren, veertien sneeuwvlokken en warme gloed,
   zonder dunne omlijningen om alle elementen. Roze, Lente, Ocean en Sunset hebben eigen subtiele
-  decoratie via `#thema-atmosfeer`. Animaties verdwijnen bij `prefers-reduced-motion`.
+  decoratie via `#thema-atmosfeer`. Disco heeft een bewegende achtergrond, 28 confettideeltjes,
+  pulserende accenten en glanzende voortgangsbalken. Animaties verdwijnen bij
+  `prefers-reduced-motion`.
 
 ## Gezinsnaam en icoon
 De familienaam en het icoon in de header staan in de gesynchroniseerde settings
@@ -65,6 +67,8 @@ zichtbare kleine titel; naar een geboortejaar wordt nooit gevraagd.
 Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, zonder te proppen.
 - Potjes staan op mobiel standaard als **compacte rijen** (naam, bedrag, %, mini-balk); tikken
   klapt de volledige kaart open. Schakelen via de knop "Compact/Volledig" bij Spaarpotjes.
+  De niet-gevulde mini-balk gebruikt de per thema lichtere `--pot-track`, nooit een verdonkerde
+  potkleur.
 - **Inzichten, Hypotheek, Historie, Projectie-grafiek, Aannames en Eerdere pensioenleeftijd zijn
   inklapbaar** via `sectieKop()`; de kop blijft altijd zichtbaar mét kerncijfer (bijv. "3/5 op orde",
   "Nog € 100.000" of de gezamenlijke pensioenleeftijd).
@@ -125,7 +129,7 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   kleurkeuze. Informatieknoppen en -notities zijn verwijderd.
 - **Gezamenlijk spaargeld**: geen "groeit vrij"-label of "Vaste aanvulling"-rij. Voor het
   bufferdoel staat één korte uitleg; zodra de buffer op doel is, toont een rij de werkelijke
-  maandelijkse aanvulling uit de bufferinleg.
+  maandelijkse aanvulling uit de bufferinleg. Alle weergaven gebruiken `SPAAR_KLEUR` (`#3AA475`).
 - **Inlegtab**: noodbufferrijen gebruiken altijd `NOODBUFFER_KLEUR` (`#2A9AF0`) en
   beleggingsrijen altijd `BELEGGING_KLEUR` (`#FA500F`), nooit een oude of themakleur.
   Gearchiveerde personen en rekeningen verdwijnen uit deze lijst maar blijven in historische
@@ -133,6 +137,7 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   worden in Inleg en beheer gebruikt; beide plekken kunnen inleg wijzigen. Noodbufferrekeningen
   hebben in Inleg geen verwijderkruisje en worden alleen via beheer weggehaald.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
+  Een inleg van nul toont geen `+€0/m`-tekst; het invoerveld blijft bij bewerken wel `0` tonen.
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
   zowel in compacte als volledige modus).
