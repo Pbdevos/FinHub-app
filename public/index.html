@@ -1293,6 +1293,7 @@ function loadLocal(){
 function saveLocal(state){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      schemaVersion:2,
       entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
       people:state.people || [], peopleUpdatedAt:state.peopleUpdatedAt || 0,
       investments:state.investments || [], investmentsUpdatedAt:state.investmentsUpdatedAt || 0,
@@ -1422,7 +1423,7 @@ function mergeStates(local, remote){
   const releases = mergeReleases(local.releases, remote.releases);
   const releasesUpdatedAt = Math.max(local.releasesUpdatedAt || 0, remote.releasesUpdatedAt || 0, ...releases.map(r => r.tijd || 0));
   setPeople(people); setInvestments(investments); setCustomPots(activePots, verwijderdePots); setKids(activeKids, verwijderdeKids);
-  return { entries, settings:savings.settings, settingsUpdatedAt:Math.max(savings.settingsUpdatedAt, peopleUpdatedAt, investmentsUpdatedAt),
+  return { schemaVersion:2, entries, settings:savings.settings, settingsUpdatedAt:Math.max(savings.settingsUpdatedAt, peopleUpdatedAt, investmentsUpdatedAt),
     people, peopleUpdatedAt, investments, investmentsUpdatedAt,
     pots:activePots, potsUpdatedAt, verwijderdePots, kids:activeKids, kidsUpdatedAt, verwijderdeKids, vooruit, verwijderd,
     releases, releasesUpdatedAt };

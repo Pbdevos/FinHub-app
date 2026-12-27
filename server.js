@@ -90,7 +90,7 @@ function loadState() {
 
 function newState() {
   const collections = accounts.migrateCollections({}, readJson(DEFAULT_CONFIG_FILE, {}), readJson(CONFIG_FILE, {})).state;
-  return {entries:[], settings:{}, settingsUpdatedAt:0, people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt, investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}, releases:[], releasesUpdatedAt:0};
+  return {schemaVersion:collections.schemaVersion, entries:[], settings:{}, settingsUpdatedAt:0, people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt, investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}, releases:[], releasesUpdatedAt:0};
 }
 
 function saveState(s) {

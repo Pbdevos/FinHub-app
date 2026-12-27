@@ -148,7 +148,7 @@
       investments,
       investmentsUpdatedAt:Math.max(Number(source.investmentsUpdatedAt) || 0, ...investments.map(investment => investment.updatedAt || 0)),
     };
-    const changed = !Array.isArray(source.people) || !Array.isArray(source.investments) || source.schemaVersion !== 2 || JSON.stringify(source.people) !== JSON.stringify(people) || JSON.stringify(source.investments) !== JSON.stringify(investments);
+    const changed = !Array.isArray(source.people) || !Array.isArray(source.investments) || source.schemaVersion !== 2 || source.peopleUpdatedAt !== next.peopleUpdatedAt || source.investmentsUpdatedAt !== next.investmentsUpdatedAt || JSON.stringify(source.people) !== JSON.stringify(people) || JSON.stringify(source.investments) !== JSON.stringify(investments);
     return {state:next, changed};
   }
 
