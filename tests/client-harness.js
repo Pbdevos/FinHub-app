@@ -94,6 +94,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     isGezinIcoonOpen: () => gezinIcoonOpen,
     isPushInfoOpen: () => pushInfoOpen,
     getBeheerPot: () => beheerPot, getBeheerDraft: () => beheerDraft,
+    getSpaarBeheerDraft: () => spaarBeheerDraft, getSavingsItems: () => laatsteSavingsItems,
+    corrigeerActueleWaarde, herstelActueleWaarde, toonSpaarBeheer, sluitSpaarBeheer, setSpaarBeheerVeld, pasSpaarBeheerToe,
     setPushStatus: value => { PUSH.status = value; },
   })`, context);
   return context;

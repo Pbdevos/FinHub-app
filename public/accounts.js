@@ -187,6 +187,52 @@
     return transferDestinations(family, sourceType, sourceId).find(candidate => candidate.type === destination.type && candidate.id === destination.id) || undefined;
   }
 
+  function normalizeCorrections(input) {
+    const result = {};
+    if (!input || typeof input !== "object" || Array.isArray(input)) return result;
+    for (const [key, raw] of Object.entries(input)) {
+      if (!safeKey(key, "") || !raw || typeof raw !== "object") continue;
+      const waarde = raw.waarde === null ? null : Number(raw.waarde);
+      const updatedAt = Number(raw.updatedAt) || 0;
+      if (waarde !== null && (!Number.isFinite(waarde) || waarde < 0)) continue;
+      result[key] = {waarde, updatedAt};
+    }
+    return result;
+  }
+
+  function hasActiveCorrections(corrections) {
+    return Object.values(normalizeCorrections(corrections)).some(correction => correction.waarde !== null);
+  }
+
+  function mergeCorrections(local, remote) {
+    const result = normalizeCorrections(local);
+    for (const [key, correction] of Object.entries(normalizeCorrections(remote))) {
+      if (!result[key] || correction.updatedAt >= result[key].updatedAt) result[key] = correction;
+    }
+    return result;
+  }
+
+  function applyCorrections(entry, corrections) {
+    if (!entry) return entry;
+    const next = {...entry};
+    for (const [key, correction] of Object.entries(normalizeCorrections(corrections))) {
+      if (correction.waarde !== null) next[key] = correction.waarde;
+    }
+    return next;
+  }
+
+  function clearCorrections(corrections, timestamp) {
+    const result = normalizeCorrections(corrections);
+    for (const [key, correction] of Object.entries(result)) {
+      if (correction.waarde !== null) result[key] = {waarde:null, updatedAt:Math.max(Number(timestamp) || 0, correction.updatedAt + 1)};
+    }
+    return result;
+  }
+
+  function correctionsUpdatedAt(corrections) {
+    return Math.max(0, ...Object.values(normalizeCorrections(corrections)).map(correction => correction.updatedAt));
+  }
+
   function applyArchiveToEntry(entry, source, destination, amount) {
     const next = {...entry, [source.entryKey]:0};
     if (destination) next[destination.entryKey] = num(entry, destination.entryKey) + Math.max(0, Number(amount) || 0);
@@ -199,8 +245,9 @@
     const existing = sorted.find(entry => monthIndex(entry.jaar, entry.maand) === targetIndex);
     if (existing) return {entry:existing, amount:Math.max(0, num(existing, source.entryKey)), location:"entries", isNew:false};
     const upcoming = current.vooruit && monthIndex(current.vooruit.jaar, current.vooruit.maand) === targetIndex ? current.vooruit : null;
-    const latest = sorted[sorted.length - 1];
-    const latestIndex = latest ? monthIndex(latest.jaar, latest.maand) : -1;
+    const latestRaw = sorted[sorted.length - 1];
+    const latest = latestRaw ? applyCorrections(latestRaw, current.correcties) : hasActiveCorrections(current.correcties) ? applyCorrections({spaar:0}, current.correcties) : latestRaw;
+    const latestIndex = latestRaw ? monthIndex(latestRaw.jaar, latestRaw.maand) : -1;
     const scheduledIndex = current.vooruit ? monthIndex(current.vooruit.jaar, current.vooruit.maand) : -1;
     const records = [...(family.people || []), ...(family.investments || [])];
     const eventsAfter = index => records.filter(record => {
@@ -221,8 +268,8 @@
     const collectionKey = sourceType === "investment" ? "investments" : "people";
     const withoutFamily = {...family, [collectionKey]:(family[collectionKey] || []).filter(record => record.id !== source.id)};
     const events = eventsAfter(baseIndex);
-    const withSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), family), events);
-    const withoutSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), withoutFamily), events);
+    const withSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), family, current.correcties), events);
+    const withoutSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), withoutFamily, current.correcties), events);
     let entry;
     if (upcoming) {
       entry = {...upcoming};
@@ -258,6 +305,7 @@
     mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
     peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
     legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination,
+    normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt,
     applyArchiveToEntry, archiveProjection, archiveRecord,
   };
 });

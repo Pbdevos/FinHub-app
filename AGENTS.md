@@ -3,8 +3,8 @@
 ## Project
 Offline-friendly PWA voor gezinsfinanciën: pure Node.js zonder frameworks of npm-dependencies.
 De client is één groot bestand: `public/index.html` (CSS + JS inline). Server: `server.js`.
-Het gedeelde model voor personen, beleggingsrekeningen, migraties en archiveringen staat in
-`public/accounts.js` en wordt door zowel client als server gebruikt.
+Het gedeelde model voor personen, beleggingsrekeningen, migraties, archiveringen en actuele
+correcties staat in `public/accounts.js` en wordt door zowel client als server gebruikt.
 Rekenkern wordt gespiegeld tussen client en `mijlpalen.js` — wijzigingen in de een moeten
 in de ander worden doorgevoerd.
 
@@ -172,6 +172,18 @@ De server valideert het bedrag en de bestemming opnieuw en wijzigt bron, bestemm
 atomair. Het laatste actieve profiel kan niet worden gearchiveerd. Nieuwe installaties hebben
 geen vooringevulde beleggingsrekeningen; bestaande legacy-records migreren eenmalig met back-up
 via `public/accounts.js`.
+
+## Actuele correcties
+- `state.correcties` bevat per entry-key `{waarde, updatedAt}`. Een `null`-waarde is een
+  herstelmarkering die bij sync voorkomt dat een oudere correctie terugkeert. De nieuwste
+  timestamp per key wint; revisies moeten strikt oplopend blijven, ook binnen één milliseconde.
+- Correcties wijzigen nooit `entries`. Ze worden toegepast op de actuele weergave, totalen,
+  prognose, komende inleg en archiveerbedragen. Ook zonder historie vormen ze een startbasis.
+- Bij vastleggen schrijven client en `planner.js` de gecorrigeerde komende maand naar `entries`
+  en markeren ze de correcties als verlopen. De vastgelegde maand is daarna de nieuwe basis.
+- `spaarInleg` en `spaarOpname` zijn echte maandbedragen voor de komende inleg en prognose.
+  `spaarSettingsUpdatedAt` zorgt dat alleen de spaarwaarde bij wijzigingen wordt herberekend.
+  Houd `expectedNext` in de client en `mijlpalen.js` spiegelijk en test zowel sync als vastleggen.
 
 ## Privacy
 `data/` bevat echte financiële gegevens (ook de familienaam) en staat in `.gitignore` — nooit

@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const {MAANDEN, entryTotal, expectedNext, hypoRestAutomatisch, mijlpalenVoorMaand, hypoMijlpaal, HYPO_TEKSTEN} = require("./mijlpalen.js");
+const accounts = require("./public/accounts.js");
 
 const MAANDEN_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
 
@@ -56,14 +57,19 @@ module.exports = function createPlanner(deps) {
       // klaargezette vooruit-month als die er is (met eventuele eigen aanpassingen).
       if (settings.autoPilot) {
         const entries = st.entries || [];
-        const laatste = entries.slice().sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand)).pop();
+        const laatste = entries.slice().sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand)).pop() || (accounts.hasActiveCorrections(st.correcties) ? {spaar:0} : null);
+        const laatsteIndex = laatste?.jaar && laatste?.maand ? laatste.jaar * 12 + laatste.maand : -Infinity;
         const bestaat = entries.some(e => e.jaar === j && e.maand === m);
-        if (!bestaat && laatste && laatste.jaar * 12 + laatste.maand < j * 12 + m) {
-          const klaar = (st.vooruit && st.vooruit.jaar === j && st.vooruit.maand === m)
-            ? {...st.vooruit} : expectedNext(laatste, settings, j, m, family);
+        if (!bestaat && laatste && laatsteIndex < j * 12 + m) {
+          const vooruitIsActueel = st.vooruit && st.vooruit.jaar === j && st.vooruit.maand === m
+            && (Number(st.vooruit.potsUpdatedAt) || 0) >= Math.max(Number(st.correctiesUpdatedAt) || 0, Number(settings.spaarSettingsUpdatedAt) || 0);
+          const klaar = vooruitIsActueel
+            ? {...st.vooruit} : expectedNext(laatste, settings, j, m, family, st.correcties);
           klaar.id = crypto.randomBytes(6).toString("hex");
           klaar.updatedAt = nu.getTime();
-          st = {...st, entries: [...entries, klaar], vooruit: null};
+          const correcties = accounts.clearCorrections(st.correcties, klaar.updatedAt);
+          st = {...st, entries: [...entries, klaar], vooruit: null, correcties,
+            correctiesUpdatedAt:Math.max(Number(st.correctiesUpdatedAt) || 0, accounts.correctionsUpdatedAt(correcties))};
           gewijzigd = true;
         }
       }

@@ -59,7 +59,8 @@ function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = 
   return goal > 0 ? Math.min(goal, next) : next;
 }
 
-function expectedNext(vorige, settings, jaar, maand, family){
+function expectedNext(vorige, settings, jaar, maand, family, correcties = null){
+  vorige = accounts.applyCorrections(vorige, correcties);
   const targetMonth = monthIndex(jaar, maand);
   const people = accounts.peopleForMonth(family.people || [], targetMonth);
   const investments = investmentsForFamily(family, vorige, settings).filter(investment => accounts.activeForMonth(investment, targetMonth));
@@ -82,7 +83,7 @@ function expectedNext(vorige, settings, jaar, maand, family){
   }
   const result = {
     id: null, jaar, maand,
-    spaar: Math.round(num(vorige, "spaar") + naarSpaar),
+    spaar: Math.max(0, Math.round(num(vorige, "spaar") + naarSpaar + num(settings, "spaarInleg") - num(settings, "spaarOpname"))),
     updatedAt: 0, door: null, comments: [], deletedComments: [],
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });

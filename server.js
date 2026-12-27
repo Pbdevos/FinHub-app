@@ -90,7 +90,7 @@ function loadState() {
 
 function newState() {
   const collections = accounts.migrateCollections({}, readJson(DEFAULT_CONFIG_FILE, {}), readJson(CONFIG_FILE, {})).state;
-  return {schemaVersion:collections.schemaVersion, entries:[], settings:{}, settingsUpdatedAt:0, people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt, investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}, releases:[], releasesUpdatedAt:0};
+  return {schemaVersion:collections.schemaVersion, entries:[], settings:{}, settingsUpdatedAt:0, people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt, investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, correcties:{}, correctiesUpdatedAt:0, verwijderd:{}, releases:[], releasesUpdatedAt:0};
 }
 
 function saveState(s) {
@@ -240,6 +240,8 @@ function merge(incoming) {
   const currentInvestments = Array.isArray(cur.investments) ? cur.investments : [];
   const incomingInvestments = Array.isArray(incoming.investments) ? incoming.investments : [];
   const investments = accounts.mergeInvestments(currentInvestments, incomingInvestments);
+  cur.correcties = accounts.mergeCorrections(cur.correcties, incoming.correcties);
+  cur.correctiesUpdatedAt = Math.max(Number(cur.correctiesUpdatedAt) || 0, Number(incoming.correctiesUpdatedAt) || 0, accounts.correctionsUpdatedAt(cur.correcties));
   const savings = mergeSettings(cur, incoming, [...currentKids, ...currentPots], [...incomingKids, ...incomingPots], [...kids, ...pots]);
   savings.settings = accounts.mergeAccountSettings({settings:cur.settings}, {settings:incoming.settings}, currentPeople, incomingPeople, people, savings.settings);
   savings.settings = accounts.mergeAccountSettings({settings:cur.settings}, {settings:incoming.settings}, currentInvestments, incomingInvestments, investments, savings.settings);

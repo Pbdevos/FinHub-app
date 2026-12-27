@@ -214,6 +214,28 @@ async function testPlanner() {
     fs.rmSync(h4.dataDir, {recursive: true, force: true});
     fs.rmSync(h5.dataDir, {recursive: true, force: true});
   }
+  {
+    const state = {...nieuwState(), correcties:{spaar:{waarde:500, updatedAt:3}, kidA:{waarde:80, updatedAt:3}}, correctiesUpdatedAt:3};
+    const h = makeHarness({state, settings:{spaarInleg:25, spaarOpname:5, spaarSettingsUpdatedAt:4}, now:new Date(2025, 2, 6, 16, 0)});
+    await h.planner.tick();
+    const maart = h.getState().entries.find(entry => entry.jaar === 2025 && entry.maand === 3);
+    assert.strictEqual(maart.spaar, 520, "de planner verwerkt spaarcorrectie en maandbedragen");
+    assert.strictEqual(maart.kidA, 90, "de planner verwerkt een kinderpotcorrectie");
+    assert.strictEqual(h.getState().entries[1].spaar, 300);
+    assert.strictEqual(h.getState().entries[1].kidA, 50);
+    assert.strictEqual(h.getState().correcties.spaar.waarde, null);
+    assert.strictEqual(h.getState().correcties.kidA.waarde, null);
+    fs.rmSync(h.dataDir, {recursive:true, force:true});
+  }
+  {
+    const state = {...nieuwState([]), correcties:{spaar:{waarde:500, updatedAt:3}, kidA:{waarde:80, updatedAt:3}}, correctiesUpdatedAt:3};
+    const h = makeHarness({state, settings:{spaarInleg:25, spaarOpname:5, spaarSettingsUpdatedAt:4}, now:new Date(2025, 2, 6, 16, 0)});
+    await h.planner.tick();
+    assert.strictEqual(h.getState().entries.length, 1, "ook zonder historie legt de planner een gecorrigeerde startstand vast");
+    assert.strictEqual(h.getState().entries[0].spaar, 520);
+    assert.strictEqual(h.getState().entries[0].kidA, 90);
+    fs.rmSync(h.dataDir, {recursive:true, force:true});
+  }
   // Zonder autoPilot wordt niet vastgelegd, maar een bestaande maand krijgt wél een push.
   {
     const maart = {id: "three", jaar: 2025, maand: 3, bufferA: 300, bufferB: 150, spaar: 300, bux: 420, ing: 530, kidA: 60, updatedAt: 3};

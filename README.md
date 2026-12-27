@@ -10,6 +10,7 @@ Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig f
 
 - **Alles op één plek.** Buffer, spaargeld, beleggingen, spaarpotjes, kinderpotjes en hypotheek komen samen in één overzicht.
 - **Doelen die jullie verder helpen.** Stel per potje de inleg, rente, einddatum en het doel in. De prognose laat zien wanneer jullie er komen.
+- **Direct corrigeren.** Pas de actuele waarde van een potje of van gezamenlijk spaargeld aan zonder de historie te wijzigen. De komende inleg en prognose rekenen direct met de correctie mee.
 - **Inzicht in plaats van giswerk.** Zie het verschil tussen liquide en niet-liquide vermogen, volg de groei en bepaal per potje of het geld direct opneembaar is. Een vergelijking met [Nederlandse medianen](https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table) geeft extra context.
 - **Samen, online én offline.** Deel de stand via jullie eigen server, werk offline verder en krijg een melding bij belangrijke mijlpalen.
 - **Privé by design.** Financiële gegevens blijven buiten Git. Demo-modus, back-ups en CSV-export geven jullie controle over de gegevens.
@@ -39,6 +40,10 @@ FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
 ```
 
 Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk. Op TrueNAS kan de map ook als Custom App op `/app` worden gemount met image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
+
+## Actuele waarden corrigeren
+
+Wijzig op een uitgeklapte potkaart direct **Actuele waarde**, of gebruik de beheerpopup. Bij **Gezamenlijk spaargeld → beheer** kun je ook een maandelijkse storting en opname instellen. Een correctie wijzigt geen historische maanden, maar wel de actuele totalen, prognose en komende inleg. Bij het vastleggen wordt de gecorrigeerde stand de nieuwe basis. Met **Herstel** gebruik je weer de historische waarde.
 
 ## Beleggingsrekeningen en noodbuffers
 

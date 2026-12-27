@@ -774,7 +774,7 @@
 <script src="/accounts.js"></script>
 <script>
 "use strict";
-const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, applyArchiveToEntry, archiveProjection, archiveRecord} = FinHubAccounts;
+const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt, applyArchiveToEntry, archiveProjection, archiveRecord} = FinHubAccounts;
 /* ==================== Basis ==================== */
 const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
 const aantal = n => new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(n);
@@ -1270,6 +1270,8 @@ function loadLocal(){
           pots, potsUpdatedAt:p.potsUpdatedAt ?? 0, verwijderdePots,
           kids, kidsUpdatedAt:p.kidsUpdatedAt ?? 0, verwijderdeKids,
           vooruit: p.vooruit ? normEntry(p.vooruit, family) : null,
+          correcties: normalizeCorrections(p.correcties),
+          correctiesUpdatedAt: Math.max(Number(p.correctiesUpdatedAt) || 0, correctionsUpdatedAt(p.correcties)),
           verwijderd: p.verwijderd || {},
           releases: mergeReleases(normReleases(p.releases), laadLegacyReleases()),
           releasesUpdatedAt: p.releasesUpdatedAt ?? 0,
@@ -1284,6 +1286,7 @@ function loadLocal(){
     people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt,
     investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt,
     pots, potsUpdatedAt:0, verwijderdePots:{}, kids, kidsUpdatedAt:0, verwijderdeKids:{},
+    correcties:{}, correctiesUpdatedAt:0,
     releases: laadLegacyReleases(), releasesUpdatedAt: 0 };
 }
 function saveLocal(state){
@@ -1296,6 +1299,7 @@ function saveLocal(state){
       pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, verwijderdePots:state.verwijderdePots || {},
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
+      correcties: normalizeCorrections(state.correcties), correctiesUpdatedAt: state.correctiesUpdatedAt || 0,
       verwijderd: state.verwijderd || {},
       releases: state.releases || [], releasesUpdatedAt: state.releasesUpdatedAt || 0,
     }));
@@ -1418,10 +1422,13 @@ function mergeStates(local, remote){
   const kidsUpdatedAt = Math.max(local.kidsUpdatedAt || 0, remote.kidsUpdatedAt || 0, ...activeKids.map(kid => kid.updatedAt || 0));
   const releases = mergeReleases(local.releases, remote.releases);
   const releasesUpdatedAt = Math.max(local.releasesUpdatedAt || 0, remote.releasesUpdatedAt || 0, ...releases.map(r => r.tijd || 0));
+  const correcties = mergeCorrections(local.correcties, remote.correcties);
+  const correctiesUpdatedAt = Math.max(Number(local.correctiesUpdatedAt) || 0, Number(remote.correctiesUpdatedAt) || 0, correctionsUpdatedAt(correcties));
   setPeople(people); setInvestments(investments); setCustomPots(activePots, verwijderdePots); setKids(activeKids, verwijderdeKids);
   return { schemaVersion:2, entries, settings:savings.settings, settingsUpdatedAt:Math.max(savings.settingsUpdatedAt, peopleUpdatedAt, investmentsUpdatedAt),
     people, peopleUpdatedAt, investments, investmentsUpdatedAt,
     pots:activePots, potsUpdatedAt, verwijderdePots, kids:activeKids, kidsUpdatedAt, verwijderdeKids, vooruit, verwijderd,
+    correcties, correctiesUpdatedAt,
     releases, releasesUpdatedAt };
 }
 
@@ -1449,6 +1456,7 @@ async function sync(){
       pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, verwijderdePots:state.verwijderdePots || {},
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
+      correcties: normalizeCorrections(state.correcties), correctiesUpdatedAt: state.correctiesUpdatedAt || 0,
       verwijderd: Object.entries(state.verwijderd||{}).map(([key,tijd])=>({key, tijd})),
       releases: state.releases || [], releasesUpdatedAt: state.releasesUpdatedAt || 0 }),
     });
@@ -1470,7 +1478,8 @@ function touchEntry(e){ e.updatedAt = now(); pushSoon(); }
 function touchSettings(){ state.settingsUpdatedAt = now(); pushSoon(); }
 
 /* ==================== Rekengedeelte ==================== */
-function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
+function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM, correcties = null){
+  vorige = applyCorrections(vorige, correcties);
   const targetMonth = monthIndex(jaar, maand);
   const people = peopleForMonth(family.people || [], targetMonth);
   const investments = investmentsForFamily(family, vorige, settings).filter(investment => activeForMonth(investment, targetMonth));
@@ -1493,7 +1502,7 @@ function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
   }
   const result = {
     id: uid(), jaar, maand,
-    spaar: Math.round(num(vorige, "spaar") + naarSpaar),
+    spaar: Math.max(0, Math.round(num(vorige, "spaar") + naarSpaar + num(settings, "spaarInleg") - num(settings, "spaarOpname"))),
     updatedAt: 0, door: null, comments: [], deletedComments: [],
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
@@ -1526,18 +1535,21 @@ function komendeInlegMaand(settings, entries){
 function zorgVooruit(D, bewaar, family = REAL_FAM){
   const km = komendeInlegMaand(D.settings, D.entries);
   const bestaand = bewaar ? state.vooruit : D.vooruit;
-  const potRevision = Math.max(Number(D.potsUpdatedAt) || 0, Number(D.kidsUpdatedAt) || 0, Number(D.peopleUpdatedAt) || 0, Number(D.investmentsUpdatedAt) || 0);
-  const laatste = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)).pop();
+  const spaarSettingsRevision = Number(D.settings?.spaarSettingsUpdatedAt) || 0;
+  const potRevision = Math.max(Number(D.potsUpdatedAt) || 0, Number(D.kidsUpdatedAt) || 0, Number(D.peopleUpdatedAt) || 0, Number(D.investmentsUpdatedAt) || 0, Number(D.correctiesUpdatedAt) || 0, spaarSettingsRevision);
+  const laatste = actueleBasis(D);
   const zelfdeMaand = bestaand && bestaand.jaar===km.jaar && bestaand.maand===km.maand;
   if(zelfdeMaand && (Number(bestaand.potsUpdatedAt) || 0) === potRevision) return bestaand;
   if(!laatste) return bestaand || null;
-  const v = expectedNext(laatste, D.settings, km.jaar, km.maand, family);
+  const v = expectedNext(laatste, D.settings, km.jaar, km.maand, family, D.correcties);
   if(zelfdeMaand){
     const customKeys = new Set(potsFor(family).map(pot => pot.entryKey));
+    for(const [key, correction] of Object.entries(D.correcties || {})) if(correction && correction.updatedAt > (Number(bestaand.potsUpdatedAt) || 0)) customKeys.add(key);
+    if(spaarSettingsRevision > (Number(bestaand.potsUpdatedAt) || 0)) customKeys.add("spaar");
     for(const [key, value] of Object.entries(bestaand)) if(!customKeys.has(key)) v[key] = value;
   }
   v.potsUpdatedAt = potRevision;
-  v.updatedAt = zelfdeMaand ? bestaand.updatedAt : 1;
+  v.updatedAt = zelfdeMaand ? Math.max(Number(bestaand.updatedAt) || 0, potRevision) : 1;
   if(!zelfdeMaand){ v.door = null; v.comments = []; v.deletedComments = []; }
   if(bewaar){
     state.vooruit = v; saveLocal(state);
@@ -1580,6 +1592,8 @@ function potVooruit(start, settings, family = REAL_FAM){
         else { buffer = bufferDoel; spaar += inlegTotaal - ruimte; }
       }
       else{ spaar = spaar + inlegTotaal; }
+      spaar += num(settings, "spaarInleg");
+      spaar = Math.max(0, spaar - num(settings, "spaarOpname"));
       familyKids.forEach((kid, index) => {
         const end = savingsEndIndex(kid);
         if(kidOpgenomen[index] || (end !== null && t >= end)){
@@ -1976,6 +1990,7 @@ let openPotjes = {};
 let pensioenEdit = false;
 let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
 let bufferBeheerOpen = false, bufferBeheerDraft = null;
+let spaarBeheerOpen = false, spaarBeheerDraft = null;
 let potFormOpen = false, potSaving = false;
 let investmentFormOpen = false, investmentSaving = false, investmentError = "";
 let investmentForm = {naam:"", inleg:"0"};
@@ -2056,7 +2071,10 @@ function sortedEntries(){ return state.entries.slice().sort((a,b)=>a.jaar*12+a.m
 
 function setSettings(patch){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
-  const timestamp = now();
+  const timestamp = volgendeRevisie(state);
+  if(Object.prototype.hasOwnProperty.call(patch, "spaarInleg") || Object.prototype.hasOwnProperty.call(patch, "spaarOpname")){
+    patch = {...patch, spaarSettingsUpdatedAt:timestamp};
+  }
   Object.assign(state.settings, patch);
   let potsChanged = false, kidsChanged = false;
   for(const pot of state.pots || []){
@@ -2083,6 +2101,47 @@ function setSettings(patch){
   if(kidsChanged){ state.kidsUpdatedAt = timestamp; state.kids = setKids(state.kids, state.verwijderdeKids); }
   state.settingsUpdatedAt = timestamp;
   pushSoon(); render();
+}
+function actueleBasis(D){
+  const latest = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)).pop();
+  if(latest) return applyCorrections(latest, D.correcties);
+  if(!hasActiveCorrections(D.correcties)) return latest;
+  const km = komendeInlegMaand(D.settings, D.entries);
+  return applyCorrections({id:"actueel", jaar:km.jaar, maand:km.maand, spaar:0, updatedAt:0}, D.correcties);
+}
+function volgendeRevisie(D){
+  return Math.max(now(),
+    (Number(D.correctiesUpdatedAt) || 0) + 1,
+    (Number(D.settings?.spaarSettingsUpdatedAt) || 0) + 1,
+    (Number(D.potsUpdatedAt) || 0) + 1,
+    (Number(D.kidsUpdatedAt) || 0) + 1,
+    (Number(D.peopleUpdatedAt) || 0) + 1,
+    (Number(D.investmentsUpdatedAt) || 0) + 1,
+    (Number(D.vooruit?.potsUpdatedAt) || 0) + 1);
+}
+function correctieActief(D, key){
+  return Boolean(D.correcties?.[key] && D.correcties[key].waarde !== null);
+}
+function corrigeerActueleWaarde(key, value){
+  const nummer = Number(value);
+  if(!safeKey(key, "") || !Number.isFinite(nummer) || nummer < 0){ msg = "Vul een geldige actuele waarde van nul of hoger in."; render(); return; }
+  const D = demoMode && DEMO ? demoState : state;
+  const timestamp = volgendeRevisie(D);
+  D.correcties = {...normalizeCorrections(D.correcties), [key]:{waarde:nummer, updatedAt:timestamp}};
+  D.correctiesUpdatedAt = Math.max(Number(D.correctiesUpdatedAt) || 0, timestamp);
+  if(!demoMode){ saveLocal(state); pushSoon(); }
+  msg = "Actuele waarde aangepast; de historie is niet gewijzigd.";
+  render();
+}
+function herstelActueleWaarde(key){
+  const D = demoMode && DEMO ? demoState : state;
+  if(!correctieActief(D, key)) return;
+  const timestamp = volgendeRevisie(D);
+  D.correcties = {...normalizeCorrections(D.correcties), [key]:{waarde:null, updatedAt:timestamp}};
+  D.correctiesUpdatedAt = Math.max(Number(D.correctiesUpdatedAt) || 0, timestamp);
+  if(!demoMode){ saveLocal(state); pushSoon(); }
+  msg = "Correctie hersteld; de historische waarde geldt weer.";
+  render();
 }
 function savingsStateKey(type, id){ return `${type}:${id}`; }
 function setSavingsEdit(type, id, value){
@@ -2126,6 +2185,36 @@ function pasBufferBeheerToe(){
   if(!bufferBeheerDraft) return;
   setSettings({ bufferDoel: Math.max(0, Number(bufferBeheerDraft.doel) || 0) });
   sluitBufferBeheer();
+}
+function toonSpaarBeheer(){
+  const D = demoMode && DEMO ? demoState : state;
+  const huidig = actueleBasis(D);
+  spaarBeheerDraft = {huidig:num(huidig, "spaar"), inleg:num(D.settings, "spaarInleg"), opname:num(D.settings, "spaarOpname")};
+  spaarBeheerOpen = true;
+  render();
+}
+function sluitSpaarBeheer(){
+  spaarBeheerOpen = false; spaarBeheerDraft = null; render();
+}
+function setSpaarBeheerVeld(veld, waarde){
+  if(!spaarBeheerDraft) return;
+  spaarBeheerDraft[veld] = waarde;
+  render();
+}
+function pasSpaarBeheerToe(){
+  if(!spaarBeheerDraft) return;
+  const huidig = Number(spaarBeheerDraft.huidig), inleg = Number(spaarBeheerDraft.inleg), opname = Number(spaarBeheerDraft.opname);
+  if(![huidig, inleg, opname].every(value => Number.isFinite(value) && value >= 0)){ msg = "Vul geldige bedragen van nul of hoger in."; render(); return; }
+  const D = demoMode && DEMO ? demoState : state;
+  if(huidig !== num(actueleBasis(D), "spaar")) corrigeerActueleWaarde("spaar", huidig);
+  if(demoMode && DEMO){
+    demoState.settings = {...demoState.settings, spaarInleg:inleg, spaarOpname:opname,
+      spaarSettingsUpdatedAt:volgendeRevisie(demoState)};
+    demoState.settingsUpdatedAt = demoState.settings.spaarSettingsUpdatedAt;
+  }else setSettings({spaarInleg:inleg, spaarOpname:opname});
+  spaarBeheerOpen = false; spaarBeheerDraft = null;
+  msg = "Spaargeld bijgewerkt; de historie is niet gewijzigd.";
+  render();
 }
 function verwachteHistorieBedrag(huidig, inleg, maandenTerug){
   const value = (Number(huidig) || 0) - (Number(inleg) || 0) * Math.max(0, Number(maandenTerug) || 0);
@@ -2173,6 +2262,10 @@ function vulVerwachteHistorie(type, id, draft){
 function pasBeheerToe(){
   if(!beheerPot || !beheerDraft) return;
   const {type, id} = beheerPot, d = beheerDraft;
+  const actueleWaarde = Number(d.huidig);
+  if(!Number.isFinite(actueleWaarde) || actueleWaarde < 0){ msg = "Vul een geldige actuele waarde van nul of hoger in."; render(); return; }
+  const item = laatsteSavingsItems.find(candidate => candidate.type === type && candidate.id === id);
+  if(item && actueleWaarde !== Number(item.huidig)) corrigeerActueleWaarde(item.entryKey || item.key, actueleWaarde);
   const maanden = normHistorieMaanden(d.historieMaanden);
   if(d.historieVoorAanmaak && !maanden){ msg = "Kies een aantal maanden tussen 1 en 120."; render(); return; }
   setSavingsOption(type, id, "naam", d.naam);
@@ -2811,6 +2904,8 @@ function renderBeheerPopup(item, d){
       </div>
       <div style="margin-top:.6rem">
         ${optieRij(`<label for="naam-${type}-${id}">Naam</label>`, `<input id="naam-${type}-${id}" type="text" maxlength="60" value="${esc(d.naam)}" onchange="setBeheerVeld('naam',this.value)">`)}
+        ${optieRij(`<label for="beheer-actueel-${type}-${id}">Actuele waarde</label>`, `<input id="beheer-actueel-${type}-${id}" type="number" min="0" step="0.01" value="${d.huidig}" onchange="setBeheerVeld('huidig',this.value)">`)}
+        <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Deze correctie wijzigt geen historie, maar wel de actuele totalen, prognose en komende inleg.</p>
         ${optieRij("Kleur", `<span class="pillrow" style="justify-content:flex-end">${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${d.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setBeheerVeld('kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${d.kleur===kleur}"></button>`).join("")}</span>`)}
         ${optieRij("Vast einddoel", `<button class="toggle ${d.doelActief?"on":""}" onclick="setBeheerVeld('doelActief',${!d.doelActief})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${d.doelActief}"><span></span></button>`)}
         ${d.doelActief?optieRij(`<label for="doel-${type}-${id}">Geld-einddoel</label>`, `<input id="doel-${type}-${id}" type="number" min="0" step="50" value="${d.doel}" onchange="setBeheerVeld('doel',this.value)">`):""}
@@ -2848,6 +2943,27 @@ function renderBufferBeheerPopup(d){
       <div class="flexrow" style="gap:.5rem;margin-top:.9rem">
         <button class="btn outline" style="flex:1" onclick="sluitBufferBeheer()">Annuleren</button>
         <button class="btn green" style="flex:1" onclick="pasBufferBeheerToe()">Toepassen</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderSpaarBeheerPopup(d){
+  return `<div class="welcome-overlay" onclick="if(event.target===this)sluitSpaarBeheer()">
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer gezamenlijk spaargeld">
+      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+        <h2 class="welcome-title" style="display:flex;align-items:center;gap:.45rem;min-width:0"><span class="dot" style="background:var(--green);flex:none"></span><span>Beheer · Gezamenlijk spaargeld</span></h2>
+        <button class="sluit" onclick="sluitSpaarBeheer()" aria-label="Sluiten">✕</button>
+      </div>
+      <div style="margin-top:.6rem">
+        ${optieRij(`<label for="spaar-actueel">Actuele waarde</label>`, `<input id="spaar-actueel" type="number" min="0" step="0.01" value="${d.huidig}" onchange="setSpaarBeheerVeld('huidig',this.value)">`)}
+        ${optieRij(`<label for="spaar-inleg">Maandelijkse storting</label>`, `<input id="spaar-inleg" type="number" min="0" step="10" value="${d.inleg}" onchange="setSpaarBeheerVeld('inleg',this.value)">`)}
+        ${optieRij(`<label for="spaar-opname">Maandelijkse opname</label>`, `<input id="spaar-opname" type="number" min="0" step="10" value="${d.opname}" onchange="setSpaarBeheerVeld('opname',this.value)">`)}
+      </div>
+      <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">De correctie wijzigt geen historie, maar wel de actuele totalen en prognose. Storting en opname verwerken we ook in de komende inleg.</p>
+      <div class="flexrow" style="gap:.5rem;margin-top:.9rem">
+        <button class="btn outline" style="flex:1" onclick="sluitSpaarBeheer()">Annuleren</button>
+        <button class="btn green" style="flex:1" onclick="pasSpaarBeheerToe()">Toepassen</button>
       </div>
     </div>
   </div>`;
@@ -2924,7 +3040,7 @@ function render(){
   };
   const s = D.settings;
   const sorted = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
-  const latest = sorted[sorted.length-1];
+  const latest = actueleBasis(D);
 
   const history = sorted.map(e=>{
     const kids = kidsTotal(e, FAM);
@@ -2966,6 +3082,7 @@ function render(){
   const bufferPct = ratio(bufferNu, bufferDoel);
   const bufferOpDoel = bufferDoel > 0 && bufferNu >= bufferDoel;
   const spaarInleg = bufferOpDoel ? peopleInleg(s, FAM) : 0;
+  const spaarNettoInleg = num(s, "spaarInleg") - num(s, "spaarOpname");
   const laatstePunt = projection[projection.length-1] || null;
   const pensioen = pensioenPrognose(projection, s, FAM);
   const verwacht65 = laatstePunt ? laatstePunt.forecast : 0;
@@ -2988,6 +3105,7 @@ function render(){
     return {
       type, id:item.id, key:item.key, entryKey:item.entryKey, inlegKey:item.inlegKey, doelKey:item.doelKey,
       naam:item.naam, kleur:item.kleur, huidig:p.huidig, doel:p.doel, inleg:p.inleg, rente:p.rente,
+      gecorrigeerd:correctieActief(D, item.entryKey || item.key),
       doelActief:goalActive, liquide:item.liquide === true, einddatumActief:item.einddatumActief === true,
       createdAt:item.createdAt, historieVoorAanmaak:item.historieVoorAanmaak === true,
       historieMaanden:item.historieMaanden ?? null,
@@ -3210,12 +3328,16 @@ function render(){
           </span>
         </div>
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;margin:.4rem 0">
-          <div class="big" style="color:${item.kleur};margin:0">${eur(item.huidig)}</div>
+          <div style="min-width:0;flex:1">
+            <label class="muted" for="actueel-${item.type}-${item.id}" style="display:block;font-size:.7rem;margin-bottom:.15rem">Actuele waarde</label>
+            <input id="actueel-${item.type}-${item.id}" type="number" inputmode="decimal" min="0" step="0.01" value="${item.huidig}" aria-label="Actuele waarde ${esc(item.naam)}" onchange="corrigeerActueleWaarde('${item.entryKey}',this.value)" style="width:100%;max-width:11rem;font-size:1.35rem;font-weight:700;color:${item.kleur};background:transparent;border:1px solid ${tint(item.kleur,.35)};border-radius:.4rem;padding:.25rem .4rem">
+          </div>
           <span class="flexrow" style="gap:.35rem;flex:none;flex-wrap:wrap;justify-content:flex-end">
             ${item.type === "kid"?`<span class="badge">Kind</span>`:""}
             <span class="badge ${item.doelGehaald?"ok":""}">${item.doelGehaald?"Doel gehaald":item.doel>0?Math.round(item.huidig/item.doel*100)+"%":"Geen doel"}</span>
           </span>
         </div>
+        ${item.gecorrigeerd?`<div class="flexrow" style="justify-content:space-between;gap:.5rem;margin-bottom:.35rem"><span class="muted" style="font-size:.7rem">Correctie actief · historie ongewijzigd</span><button type="button" class="del" onclick="herstelActueleWaarde('${item.entryKey}')">Herstel</button></div>`:""}
         <div class="bar"><div style="width:${item.doel>0?Math.min(100,Math.max(0,item.huidig/item.doel*100)):0}%;background:${item.kleur}"></div></div>
         <div class="savings-detail-row"><span>${goalActive?"Doel":"Geen vast doel"}</span><b>${goalActive?eur(item.doel):"—"}</b></div>
         <div class="savings-detail-row"><span>Inleg</span><b>+${eur(item.inleg)}/mnd</b></div>
@@ -3408,11 +3530,16 @@ function render(){
       </div>
       <div class="card vaste-pot">
         <h3><span class="dot" style="background:var(--green)"></span>${slotIcoon(true)} Gezamenlijk spaargeld
-          <span style="margin-left:auto">${ibtn("spaar")}</span></h3>
+          <span class="flexrow" style="margin-left:auto;gap:.35rem">
+            <button class="btn outline savings-manage-button" onclick="toonSpaarBeheer()" aria-haspopup="dialog" aria-expanded="${spaarBeheerOpen}"><span aria-hidden="true">⚙</span><span>beheer</span></button>
+            ${ibtn("spaar")}
+          </span></h3>
         <div class="big" style="color:var(--green)">${eur(latest?latest.spaar:0)}</div>
         ${bufferOpDoel
           ? `<div class="row" style="margin-top:.35rem"><span class="muted">Aanvulling</span><span>+${eur(spaarInleg)}/m</span></div>`
           : `<p class="muted vaste-pot-note" style="font-size:.72rem">Aanvulling zodra de noodbuffer op doel is.</p>`}
+        ${spaarNettoInleg!==0?`<div class="row" style="margin-top:.35rem"><span class="muted">Storting/opname</span><span>${signedEur(spaarNettoInleg)}/m</span></div>`:""}
+        ${correctieActief(D, "spaar")?`<div class="flexrow" style="justify-content:space-between;gap:.5rem;margin-top:.35rem"><span class="muted" style="font-size:.7rem">Correctie actief · historie ongewijzigd</span><button type="button" class="del" onclick="herstelActueleWaarde('spaar')">Herstel</button></div>`:""}
         ${infonote("spaar",UI.savingsNote || "Groot &amp; gewenst.")}
       </div>
       <div class="card vaste-pot" ${inklapAttrs("toggleBeleggingen")}>
@@ -3908,6 +4035,7 @@ function render(){
     ${gezinIcoonOpen ? renderGezinIcoonPopup(gezin) : ""}
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
     ${bufferBeheerOpen && bufferBeheerDraft ? renderBufferBeheerPopup(bufferBeheerDraft) : ""}
+    ${spaarBeheerOpen && spaarBeheerDraft ? renderSpaarBeheerPopup(spaarBeheerDraft) : ""}
     ${potFormPopup}
     ${investmentFormOpen ? renderInvestmentFormPopup() : ""}
     ${personFormOpen ? renderPersonFormPopup() : ""}
@@ -4358,8 +4486,12 @@ function reset(){
     potSettings[kid.doelKey] = kidDoel(state.settings, kid);
     potSettings[kid.inlegKey] = kidInleg(state.settings, kid);
   }
-  state.entries = DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:now()}, {...REAL_FAM, pots:state.pots || [], kids:state.kids || []}));
-  state.settings = {...DEFAULT_SETTINGS, ...potSettings}; state.settingsUpdatedAt = now();
+  const timestamp = volgendeRevisie(state);
+  state.entries = DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:timestamp}, {...REAL_FAM, pots:state.pots || [], kids:state.kids || []}));
+  state.settings = {...DEFAULT_SETTINGS, ...potSettings}; state.settingsUpdatedAt = timestamp;
+  state.correcties = clearCorrections(state.correcties, timestamp);
+  state.correctiesUpdatedAt = Math.max(Number(state.correctiesUpdatedAt) || 0, correctionsUpdatedAt(state.correcties));
+  state.vooruit = null;
   state.pots = setCustomPots((state.pots || []).map(pot => ({...pot, doel:potSettings[pot.doelKey], inleg:potSettings[pot.inlegKey]})), state.verwijderdePots);
   state.kids = setKids((state.kids || []).map(kid => ({...kid, doel:potSettings[kid.doelKey], inleg:potSettings[kid.inlegKey]})), state.verwijderdeKids);
   saveLocal(state); pushSoon();
@@ -4403,13 +4535,18 @@ function autoPilot(){
   const j = nowD.getFullYear(), m = nowD.getMonth()+1;
   if(nowD.getDate() < Math.min(s.autoDag||6, dagenInMaand(j,m))) return;
   if(state.entries.some(e=>e.jaar===j&&e.maand===m)) return;
-  const laatste = sortedEntries().pop();
-  if(!laatste || laatste.jaar*12+laatste.maand >= j*12+m) return;
-  const klaar = (state.vooruit && state.vooruit.jaar===j && state.vooruit.maand===m)
-    ? { ...state.vooruit } : expectedNext(laatste, s, j, m);
+  const laatste = sortedEntries().pop() || (hasActiveCorrections(state.correcties) ? {spaar:0} : null);
+  const laatsteIndex = laatste?.jaar && laatste?.maand ? laatste.jaar*12+laatste.maand : -Infinity;
+  if(!laatste || laatsteIndex >= j*12+m) return;
+  const vooruitIsActueel = state.vooruit && state.vooruit.jaar===j && state.vooruit.maand===m
+    && (Number(state.vooruit.potsUpdatedAt) || 0) >= Math.max(Number(state.correctiesUpdatedAt) || 0, Number(s.spaarSettingsUpdatedAt) || 0);
+  const klaar = vooruitIsActueel
+    ? { ...state.vooruit } : expectedNext(laatste, s, j, m, REAL_FAM, state.correcties);
   klaar.id = uid(); klaar.updatedAt = now();
   state.entries.push(klaar);
   state.vooruit = null; // de volgende maand komt opnieuw klaar te staan
+  state.correcties = clearCorrections(state.correcties, klaar.updatedAt);
+  state.correctiesUpdatedAt = Math.max(Number(state.correctiesUpdatedAt) || 0, correctionsUpdatedAt(state.correcties));
   saveLocal(state); pushSoon(); render();
 }
 
@@ -4482,6 +4619,8 @@ window.toggleUpdatePaneel = toggleUpdatePaneel; window.toggleUpdatePaneelFromPan
 window.toggleInzichten = toggleInzichten; window.toggleHistChart = toggleHistChart; window.toggleProjChart = toggleProjChart; window.toggleAannames = toggleAannames; window.togglePensioen = togglePensioen; window.setPotjesCompact = setPotjesCompact; window.togglePotRow = togglePotRow; window.toggleBuffer = toggleBuffer; window.toggleBeleggingen = toggleBeleggingen;
 window.toonBeheer = toonBeheer; window.setBeheerVeld = setBeheerVeld; window.sluitBeheer = sluitBeheer; window.pasBeheerToe = pasBeheerToe;
 window.toonBufferBeheer = toonBufferBeheer; window.sluitBufferBeheer = sluitBufferBeheer; window.setBufferBeheerVeld = setBufferBeheerVeld; window.pasBufferBeheerToe = pasBufferBeheerToe;
+window.corrigeerActueleWaarde = corrigeerActueleWaarde; window.herstelActueleWaarde = herstelActueleWaarde;
+window.toonSpaarBeheer = toonSpaarBeheer; window.sluitSpaarBeheer = sluitSpaarBeheer; window.setSpaarBeheerVeld = setSpaarBeheerVeld; window.pasSpaarBeheerToe = pasSpaarBeheerToe;
 </script>
 </body>
 </html>
