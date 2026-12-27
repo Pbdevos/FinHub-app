@@ -14,6 +14,7 @@ const path = require("path");
 const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
 const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
+const {isGroteRelease, mergeReleases, releasePushPayload, controleerReleaseBijStart} = require("./releases.js");
 
 const PORT = Number(process.env.PORT || 8322);
 const BUILD = "b63"; // build-nummer, zichtbaar via /api/health
@@ -179,29 +180,6 @@ function eventPushForSavings(item, type) {
   };
 }
 
-const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(String(version || ""));
-// Alleen grote versies (v1.7, v1.8) geven een push; kleine (v1.7.1) niet.
-const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
-function normReleases(list) {
-  const map = new Map();
-  for (const raw of Array.isArray(list) ? list : []) {
-    if (!raw || typeof raw !== "object" || !isReleaseMilestone(raw.versie)) continue;
-    const release = { versie:String(raw.versie), tijd:Number(raw.tijd) || 0, tekst:String(raw.tekst || `🚀 Financiële Hub ${raw.versie} uitgebracht`) };
-    const current = map.get(release.versie);
-    if (!current || release.tijd >= current.tijd) map.set(release.versie, release);
-  }
-  return [...map.values()].sort((a, b) => a.tijd - b.tijd);
-}
-function mergeReleases(localList, remoteList) {
-  const map = new Map();
-  for (const release of normReleases(localList)) map.set(release.versie, release);
-  for (const release of normReleases(remoteList)) {
-    const current = map.get(release.versie);
-    if (!current || release.tijd >= current.tijd) map.set(release.versie, release);
-  }
-  return [...map.values()].sort((a, b) => a.tijd - b.tijd);
-}
-
 function merge(incoming) {
   const cur = loadState() || newState();
   const previousRuntime = loadRuntimeConfig();
@@ -262,9 +240,7 @@ function merge(incoming) {
   cur.releasesUpdatedAt = Math.max(Number(cur.releasesUpdatedAt) || 0, Number(incoming.releasesUpdatedAt) || 0, ...cur.releases.map(r => r.tijd || 0));
   for (const release of cur.releases) {
     if (oudeReleaseVersies.has(release.versie) || !isGroteRelease(release.versie)) continue;
-    Promise.resolve(push.sendToAll({id:`release:${release.versie}`,
-      titel:`🚀 Financiële Hub ${release.versie} uitgebracht`, body:release.tekst,
-      tag:`release-${release.versie}`, priority:"high", urgency:"high", ttl:300}))
+    Promise.resolve(push.sendToAll(releasePushPayload(release)))
       .then((r) => console.log("[push] release " + release.versie + ": " + r.verzonden + " verstuurd, " + r.mislukt + " mislukt"))
       .catch((e) => console.log("[push] release " + release.versie + " mislukt: " + e.message));
   }
@@ -745,4 +721,13 @@ server.listen(PORT, HOST, () => {
   console.log(`Financiële Hub server draait op http://${HOST}:${PORT}`);
   console.log(`Data: ${STATE_FILE}`);
   console.log(`Push: ${push.aantalAbonnees()} abonnement(s) · VAPID-sleutel ${push.publicKey.slice(0,12)}…`);
+  Promise.resolve()
+    .then(() => fs.readFileSync(path.join(PUB, "index.html"), "utf8"))
+    .then(indexSource => controleerReleaseBijStart({indexSource, state:loadState() || newState(), saveState, push}))
+    .then(outcome => {
+      if (!outcome) return;
+      const {release, result} = outcome;
+      console.log(`[push] release ${release.versie} bij serverstart: ${result.verzonden} verstuurd, ${result.mislukt} mislukt`);
+    })
+    .catch(error => console.log(`[push] release bij serverstart mislukt: ${error.message}`));
 });

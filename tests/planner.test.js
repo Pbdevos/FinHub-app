@@ -315,7 +315,7 @@ async function testReleasePushViaServer() {
       await wachtOpPushes(1);
       assert.strictEqual(ontvangen.length, 1, "grote release geeft een push");
       assert.strictEqual(ontvangen[0].headers.urgency, "high");
-      assert.strictEqual(ontvangen[0].headers.ttl, "300");
+      assert.strictEqual(ontvangen[0].headers.ttl, "172800");
       const payload = decryptPayload(ontvangen[0], identity);
       assert.strictEqual(payload.id, "release:v1.9");
       assert.strictEqual(payload.titel, "🚀 Financiële Hub v1.9 uitgebracht");
@@ -399,9 +399,67 @@ async function testReleasePushViaServer() {
   }
 }
 
+async function testReleasePushBijServerstart() {
+  const ontvangen = [];
+  const pushServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", chunk => chunks.push(chunk));
+    req.on("end", () => {
+      ontvangen.push({url:req.url, headers:req.headers, body:Buffer.concat(chunks)});
+      res.writeHead(201);
+      res.end();
+    });
+  });
+  await new Promise(resolve => pushServer.listen(0, "127.0.0.1", resolve));
+  const pushPort = pushServer.address().port;
+  const appDir = fs.mkdtempSync("/tmp/finhub-release-app-");
+  const port = 18424;
+  try {
+    for (const file of ["server.js", "push.js", "pots.js", "planner.js", "mijlpalen.js", "releases.js", "config.default.json"]) {
+      fs.copyFileSync(path.join(root, file), path.join(appDir, file));
+    }
+    fs.mkdirSync(path.join(appDir, "public"));
+    for (const file of ["accounts.js", "index.html"]) {
+      fs.copyFileSync(path.join(root, "public", file), path.join(appDir, "public", file));
+    }
+    const indexFile = path.join(appDir, "public", "index.html");
+    const html = fs.readFileSync(indexFile, "utf8");
+    fs.writeFileSync(indexFile, html.replace(/const APP_VERSION = "[^"]+"/, 'const APP_VERSION = "v1.9"'));
+    const identity = makeSubscription(`http://127.0.0.1:${pushPort}/startup`);
+
+    await withServer({prefix:"/tmp/finhub-release-start-test-", port, appDir, setup:dataDir => {
+      fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+      fs.writeFileSync(path.join(dataDir, "push.json"), JSON.stringify({
+        subs:[{endpoint:identity.subscription.endpoint, keys:identity.subscription.keys, sinds:1}],
+        recent:{}, pending:{}, laatste:null,
+      }));
+      fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify(nieuwState([])));
+    }}, async ({dataDir}) => {
+      for (let i = 0; i < 50 && ontvangen.length < 1; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      assert.strictEqual(ontvangen.length, 1, "de server pusht een nieuwe grote release direct bij het opstarten");
+      assert.strictEqual(ontvangen[0].headers.urgency, "high");
+      assert.strictEqual(ontvangen[0].headers.ttl, "172800");
+      assert.strictEqual(decryptPayload(ontvangen[0], identity).id, "release:v1.9");
+      const stored = JSON.parse(fs.readFileSync(path.join(dataDir, "state.json"), "utf8"));
+      assert.ok(stored.releases.some(release => release.versie === "v1.9"), "de startup-release is vóór de push opgeslagen");
+
+      const response = await request(port, "/api/state", "POST", {entries:[], pots:[], releases:stored.releases, releasesUpdatedAt:Date.now()});
+      assert.strictEqual(response.status, 200);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      assert.strictEqual(ontvangen.length, 1, "een client-sync na de startup-push veroorzaakt geen duplicaat");
+    });
+  } finally {
+    await new Promise(resolve => pushServer.close(resolve));
+    fs.rmSync(appDir, {recursive:true, force:true});
+  }
+}
+
 testRekenkern();
 testPlanner()
   .then(testReleasePushViaServer)
+  .then(testReleasePushBijServerstart)
   .then(() => console.log("Planner- en mijlpaaltests: OK"))
   .catch(error => {
     console.error(error);
