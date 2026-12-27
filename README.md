@@ -9,7 +9,7 @@ Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig f
 ## Waarom Financiële Hub?
 
 - **Alles op één plek.** Buffer, spaargeld, beleggingen, spaarpotjes, kinderpotjes en hypotheek komen samen in één overzicht.
-- **Doelen die jullie verder helpen.** Stel per potje de inleg, rente, einddatum en het doel in. De prognose laat zien wanneer jullie er komen.
+- **Doelen die jullie verder helpen.** Stel per potje de inleg, rente, einddatum en een optioneel doel in. Kies bij een behaald doel voor alleen markeren, stoppen met inleggen of eenmalig opnemen. Ook gezamenlijk spaargeld en beleggingsrekeningen hebben een doel en beheer.
 - **Direct corrigeren.** Pas de actuele waarde van een potje of van gezamenlijk spaargeld aan zonder de historie te wijzigen. De komende inleg en prognose rekenen direct met de correctie mee.
 - **Inzicht in plaats van giswerk.** Zie het verschil tussen liquide en niet-liquide vermogen, volg de groei en bepaal per potje of het geld direct opneembaar is. Een vergelijking met [Nederlandse medianen](https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table) geeft extra context.
 - **Samen, online én offline.** Deel de stand via jullie eigen server, werk offline verder en krijg een melding bij belangrijke mijlpalen.
@@ -43,18 +43,18 @@ Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netw
 
 ## Actuele waarden corrigeren
 
-Wijzig op een uitgeklapte potkaart direct **Actuele waarde**, of gebruik de beheerpopup. Bij **Gezamenlijk spaargeld → beheer** kun je ook een maandelijkse storting en opname instellen. Een correctie wijzigt geen historische maanden, maar wel de actuele totalen, prognose en komende inleg. Bij het vastleggen wordt de gecorrigeerde stand de nieuwe basis. Met **Herstel** gebruik je weer de historische waarde.
+Wijzig op een uitgeklapte potkaart direct **Actuele waarde**, of gebruik de beheerpopup. Bij **Gezamenlijk spaargeld → beheer** stel je de maandelijkse storting en een optioneel doel in. Dezelfde inlegrij en bewerkacties zijn beschikbaar op het tabblad **Inleg** en in beheer. Een correctie wijzigt geen historische maanden, maar wel de actuele totalen, prognose en komende inleg. Bij het vastleggen wordt de gecorrigeerde stand de nieuwe basis. Met **Herstel** gebruik je weer de historische waarde.
 
-## Beleggingsrekeningen en noodbuffers
+## Rekeningen en potjes beheren
 
-Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Noodbuffers beheer je via **Noodbuffer → + Noodbuffer toevoegen**.
+Nieuwe installaties starten zonder beleggingsrekeningen. Voeg een rekening toe via **Beleggingen → + Beleggingsrekening toevoegen**. Beleggingsrekeningen hebben een eigen beheerknop voor naam, actuele waarde, inleg en doel. Noodbuffers beheer je via **Noodbuffer → + Noodbuffer toevoegen**.
 
-Bij het weghalen van een beleggingsrekening of noodbufferrekening kies je wat er met het actuele saldo is gebeurd. De volgende maandelijkse inleg is niet bij dat bedrag inbegrepen en stopt na het weghalen:
+Bij het weghalen van een beleggingsrekening, noodbufferrekening, spaarpotje of kinderpotje kies je wat er met het actuele saldo is gebeurd. De volgende maandelijkse inleg is niet bij dat bedrag inbegrepen en stopt na het weghalen:
 
 - **Overgeboekt:** kies één bestaande bestemming. Het actuele saldo wordt daar eenmalig bij opgeteld en de bronrekening stopt met meetellen en met inleggen.
 - **Opgenomen of niet meer ondergebracht:** het actuele saldo wordt vanaf die maand niet meer aan een potje toegerekend.
 
-De rekening blijft in eerdere maanden zichtbaar. Archiveren met deze geldverplaatsing vereist een serververbinding en maakt een back-up. Het laatste actieve profiel kan niet worden gearchiveerd.
+De rekening of het potje blijft in eerdere maanden zichtbaar. Archiveren vereist een serververbinding en maakt een back-up; in demo-modus blijft de wijziging tijdelijk. Het laatste actieve profiel kan niet worden gearchiveerd.
 
 ## Privé en onder jullie controle
 

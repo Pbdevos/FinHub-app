@@ -14,6 +14,36 @@
     return Number.isNaN(date.getTime()) ? null : monthIndex(date.getFullYear(), date.getMonth() + 1);
   };
   const randomId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const normalizeSettings = settings => {
+    const result = {...(settings || {})};
+    delete result.spaarOpname;
+    return result;
+  };
+  const DOEL_ACTIES = ["markeer", "stop", "opname"];
+  const normalizeDoelActie = (value, fallback = "markeer") => DOEL_ACTIES.includes(value) ? value : fallback;
+  const accountDoel = (settings, item) => {
+    if (!item) return 0;
+    const active = item.type === "savings" ? settings?.spaarDoelActief === true : item.doelActief !== false;
+    if (!active) return 0;
+    const fallback = item.type === "kid" ? settings?.kindDoel : 0;
+    return Math.max(0, Number(settings?.[item.doelKey] ?? item.doel ?? fallback) || 0);
+  };
+  const accountDoelActie = (item, settings) => normalizeDoelActie(
+    item?.type === "savings" ? settings?.spaarDoelActie : item?.doelActie,
+    !item || ["kid", "investment", "savings"].includes(item.type) ? "markeer" : "opname",
+  );
+  const applyGoal = (current, next, goal, action) => {
+    const value = Math.max(0, Number(next) || 0);
+    const target = Math.max(0, Number(goal) || 0);
+    if (target <= 0 || action === "markeer") return value;
+    if (action === "stop" && current >= target) return Math.max(0, Number(current) || 0);
+    if (action === "opname" && (current >= target || value >= target)) return 0;
+    return Math.min(target, value);
+  };
+  const spaarGoal = settings => {
+    const item = {type:"savings", doelKey:"spaarDoel", doel:num(settings, "spaarDoel"), doelActief:settings?.spaarDoelActief === true, doelActie:settings?.spaarDoelActie};
+    return {doel:accountDoel(settings, item), actie:accountDoelActie(item, settings)};
+  };
 
   function normalizePerson(input, options = {}) {
     if (!input || typeof input !== "object") return null;
@@ -54,17 +84,22 @@
     const entryKey = safeKey(input.entryKey, key);
     const inlegKey = safeKey(input.inlegKey, `inleg_${key}`);
     const csvKey = safeKey(input.csvKey, entryKey);
+    const doelKey = safeKey(input.doelKey, `doel_${key}`);
     const inleg = Number(input.inleg ?? 0);
-    if (!Number.isFinite(inleg) || inleg < 0) return null;
+    const doel = Number(input.doel ?? 0);
+    if (!Number.isFinite(inleg) || inleg < 0 || !Number.isFinite(doel) || doel < 0) return null;
     if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
     const timestamp = Number(input.updatedAt) || 0;
     return {
       ...input,
-      id, key, entryKey, inlegKey, csvKey, naam,
+      id, key, entryKey, inlegKey, doelKey, csvKey, naam,
       type:"investment",
       kleur:isHexColor(input.kleur) ? input.kleur : "#FA500F",
       liquide:false,
       inleg,
+      doel,
+      doelActief:input.doelActief === undefined ? doel > 0 : input.doelActief === true || input.doelActief === "true",
+      doelActie:normalizeDoelActie(input.doelActie, "markeer"),
       createdAt:Number(input.createdAt) || timestamp,
       updatedAt:timestamp,
       archivedAt:Number(input.archivedAt) || null,
@@ -142,13 +177,14 @@
     const investments = mergeInvestments(legacyInvestments(base, custom, source), Array.isArray(source.investments) ? source.investments : []);
     const next = {
       ...source,
+      ...(source.settings ? {settings:normalizeSettings(source.settings)} : {}),
       schemaVersion:2,
       people,
       peopleUpdatedAt:Math.max(Number(source.peopleUpdatedAt) || 0, ...people.map(person => person.updatedAt || 0)),
       investments,
       investmentsUpdatedAt:Math.max(Number(source.investmentsUpdatedAt) || 0, ...investments.map(investment => investment.updatedAt || 0)),
     };
-    const changed = !Array.isArray(source.people) || !Array.isArray(source.investments) || source.schemaVersion !== 2 || source.peopleUpdatedAt !== next.peopleUpdatedAt || source.investmentsUpdatedAt !== next.investmentsUpdatedAt || JSON.stringify(source.people) !== JSON.stringify(people) || JSON.stringify(source.investments) !== JSON.stringify(investments);
+    const changed = !Array.isArray(source.people) || !Array.isArray(source.investments) || source.schemaVersion !== 2 || source.peopleUpdatedAt !== next.peopleUpdatedAt || source.investmentsUpdatedAt !== next.investmentsUpdatedAt || JSON.stringify(source.people) !== JSON.stringify(people) || JSON.stringify(source.investments) !== JSON.stringify(investments) || JSON.stringify(source.settings) !== JSON.stringify(next.settings);
     return {state:next, changed};
   }
 
@@ -162,12 +198,14 @@
       const source = !localAccount ? remoteSide : !remoteAccount ? localSide : (remoteAccount.updatedAt >= localAccount.updatedAt ? remoteSide : localSide);
       const other = source === localSide ? remoteSide : localSide;
       const differs = !localAccount || !remoteAccount || localAccount.updatedAt !== remoteAccount.updatedAt;
-      const key = account.inlegKey;
-      const primary = source.settings?.[key] ?? source.account?.inleg;
-      const secondary = other.settings?.[key] ?? other.account?.inleg;
-      if (differs ? primary !== undefined : result[key] === undefined) {
-        const value = primary ?? secondary;
-        if (value !== undefined) result[key] = Math.max(0, Number(value) || 0);
+      for (const key of [account.inlegKey, account.doelKey].filter(Boolean)) {
+        const field = key === account.doelKey ? "doel" : "inleg";
+        const primary = source.settings?.[key] ?? source.account?.[field];
+        const secondary = other.settings?.[key] ?? other.account?.[field];
+        if (differs ? primary !== undefined : result[key] === undefined) {
+          const value = primary ?? secondary;
+          if (value !== undefined) result[key] = Math.max(0, Number(value) || 0);
+        }
       }
     }
     return result;
@@ -177,9 +215,10 @@
     const destinations = [{type:"savings", id:"spaar", entryKey:"spaar", naam:"Gezamenlijk spaargeld"}];
     for (const person of activePeople(family.people)) destinations.push({type:"person", id:person.id, entryKey:person.entryKey, naam:person.naam});
     for (const investment of activeInvestments(family.investments)) destinations.push({type:"investment", id:investment.id, entryKey:investment.entryKey, naam:investment.naam});
-    for (const pot of family.pots || []) destinations.push({type:pot.type === "kid" ? "kid" : "pot", id:pot.id, entryKey:pot.entryKey || pot.key, naam:pot.naam});
-    for (const kid of family.kids || []) destinations.push({type:"kid", id:kid.id, entryKey:kid.entryKey || kid.key, naam:kid.naam});
-    return destinations.filter(destination => !(destination.type === sourceType && destination.id === sourceId));
+    for (const pot of family.pots || []) if (!pot.archivedAt) destinations.push({type:"pot", id:pot.id, entryKey:pot.entryKey || pot.key, naam:pot.naam});
+    for (const kid of family.kids || []) if (!kid.archivedAt) destinations.push({type:"kid", id:kid.id, entryKey:kid.entryKey || kid.key, naam:kid.naam});
+    const normalizedSource = sourceType === "custom" ? "pot" : sourceType;
+    return destinations.filter(destination => !(destination.type === normalizedSource && destination.id === sourceId));
   }
 
   function findTransferDestination(family, destination, sourceType, sourceId) {
@@ -249,7 +288,7 @@
     const latest = latestRaw ? applyCorrections(latestRaw, current.correcties) : hasActiveCorrections(current.correcties) ? applyCorrections({spaar:0}, current.correcties) : latestRaw;
     const latestIndex = latestRaw ? monthIndex(latestRaw.jaar, latestRaw.maand) : -1;
     const scheduledIndex = current.vooruit ? monthIndex(current.vooruit.jaar, current.vooruit.maand) : -1;
-    const records = [...(family.people || []), ...(family.investments || [])];
+    const records = [...(family.people || []), ...(family.investments || []), ...(family.pots || []), ...(family.kids || [])];
     const eventsAfter = index => records.filter(record => {
       if (record.id === source.id || !record.archive) return false;
       const eventIndex = archiveMonth(record);
@@ -265,7 +304,7 @@
     }
     const base = current.vooruit && !upcoming && targetIndex > scheduledIndex ? current.vooruit : latest;
     const baseIndex = base === current.vooruit ? scheduledIndex : latestIndex;
-    const collectionKey = sourceType === "investment" ? "investments" : "people";
+    const collectionKey = {investment:"investments", person:"people", pot:"pots", custom:"pots", kid:"kids"}[sourceType] || "people";
     const withoutFamily = {...family, [collectionKey]:(family[collectionKey] || []).filter(record => record.id !== source.id)};
     const events = eventsAfter(baseIndex);
     const withSource = applyEvents(forecast(base, settings, Number(jaar), Number(maand), family, current.correcties), events);
@@ -301,8 +340,8 @@
   }
 
   return {
-    num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizePerson, normalizeInvestment,
-    mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
+    num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, accountDoel, accountDoelActie, applyGoal, spaarGoal,
+    normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
     peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
     legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination,
     normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt,

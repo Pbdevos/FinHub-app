@@ -52,7 +52,7 @@ function testClientCorrections() {
     investments:[],
     pots:[{id:"pot_test1234", key:"pot_pot_test1234", entryKey:"pot_pot_test1234", inlegKey:"inleg_pot_pot_test1234", doelKey:"doel_pot_pot_test1234", csvKey:"pot_pot_test1234", naam:"Vakantie", doel:1000, inleg:50, rente:0, createdAt:0, updatedAt:0}],
     kids:[{id:"kid_test1234", key:"kid_kid_test1234", entryKey:"kid_kid_test1234", inlegKey:"inleg_kid_kid_test1234", doelKey:"doel_kid_kid_test1234", csvKey:"kid_kid_test1234", naam:"Kind", doel:1000, inleg:10, rente:0, einddatumActief:false, createdAt:0, updatedAt:0}],
-    settings:{rendement:5, inlegPersonA:100, bufferDoel:0, autoPilot:false, autoDag:6, pensioenJaar:2060, hypoAuto:false, spaarInleg:0, spaarOpname:0},
+    settings:{rendement:5, inlegPersonA:100, bufferDoel:0, autoPilot:false, autoDag:6, pensioenJaar:2060, hypoAuto:false, spaarInleg:0},
     entries:[
       {id:"one", jaar:2025, maand:1, bufferA:100, spaar:200, pot_pot_test1234:50, kid_kid_test1234:25, updatedAt:1},
       {id:"two", jaar:2025, maand:2, bufferA:200, spaar:300, pot_pot_test1234:100, kid_kid_test1234:50, updatedAt:2},
@@ -87,24 +87,23 @@ function testClientCorrections() {
   context.api.toonSpaarBeheer();
   assert.strictEqual(context.api.getSpaarBeheerDraft().huidig, 300);
   assert.ok(context.elements.get("app").innerHTML.includes('id="spaar-actueel"'));
-  assert.ok(context.elements.get("app").innerHTML.includes('id="spaar-inleg"'));
-  assert.ok(context.elements.get("app").innerHTML.includes('id="spaar-opname"'));
+  assert.ok(context.elements.get("app").innerHTML.includes('id="beheer-inleg-savings-spaar"'));
+  assert.ok(!context.elements.get("app").innerHTML.includes('id="spaar-opname"'), "maandelijkse opname is verwijderd");
   context.api.setSpaarBeheerVeld("huidig", "500");
   context.api.setSpaarBeheerVeld("inleg", "25");
-  context.api.setSpaarBeheerVeld("opname", "5");
   context.api.pasSpaarBeheerToe();
   state = context.api.getState();
   assert.strictEqual(state.entries[1].spaar, 300, "de historische spaarwaarde blijft ongemoeid");
   assert.strictEqual(state.correcties.spaar.waarde, 500);
   assert.strictEqual(state.settings.spaarInleg, 25);
-  assert.strictEqual(state.settings.spaarOpname, 5);
-  assert.strictEqual(state.vooruit.spaar, 620, "spaarcorrectie, bufferinleg, storting en opname komen samen");
+  assert.strictEqual(state.settings.spaarOpname, undefined, "de oude opname-instelling wordt gemigreerd");
+  assert.strictEqual(state.vooruit.spaar, 625, "spaarcorrectie, bufferinleg en storting komen samen");
   const family = {people:state.people, investments:state.investments, pots:state.pots, kids:state.kids};
   const current = accounts.applyCorrections(state.entries[1], state.correcties);
   assert.strictEqual(entryTotal(current, family), 955.25, "het actuele totaal gebruikt alle correcties");
   const projection = context.api.potVooruit(current, state.settings, family);
   assert.strictEqual(projection[0].spaarFc, 500);
-  assert.strictEqual(projection[1].spaarFc, 620, "de prognose gebruikt dezelfde correctie en maandbedragen");
+  assert.strictEqual(projection[1].spaarFc, 625, "de prognose gebruikt dezelfde correctie en maandbedragen");
 
   const older = context.api.mergeStates(state, {...state, correcties:{...state.correcties, [pot.entryKey]:{waarde:999, updatedAt:1}}});
   assert.strictEqual(older.correcties[pot.entryKey].waarde, 175.25, "een oudere correctie wint niet bij sync");
@@ -121,7 +120,7 @@ function testClientCorrections() {
   context.api.herstelActueleWaarde("spaar");
   state = context.api.getState();
   assert.strictEqual(state.vooruit[kid.entryKey], 60, "herstel van een kinderpotje herberekent de komende inleg");
-  assert.strictEqual(state.vooruit.spaar, 420, "herstel van spaargeld behoudt alleen de maandelijkse instellingen");
+  assert.strictEqual(state.vooruit.spaar, 425, "herstel van spaargeld behoudt alleen de maandelijkse instellingen");
 
   context.api.corrigeerActueleWaarde(pot.entryKey, "175.25");
   context.api.corrigeerActueleWaarde(kid.entryKey, "80");
@@ -133,7 +132,7 @@ function testClientCorrections() {
   const march = state.entries.find(entry => entry.jaar === 2025 && entry.maand === 3);
   assert.strictEqual(march[pot.entryKey], 225.25);
   assert.strictEqual(march[kid.entryKey], 90);
-  assert.strictEqual(march.spaar, 620);
+  assert.strictEqual(march.spaar, 625);
   assert.strictEqual(state.entries[1][pot.entryKey], 100);
   assert.strictEqual(state.entries[1].spaar, 300);
   assert.strictEqual(state.correcties[pot.entryKey].waarde, null);
@@ -143,7 +142,7 @@ function testClientCorrections() {
   assert.strictEqual(state.vooruit.maand, 4);
   assert.strictEqual(state.vooruit[pot.entryKey], 275.25, "de volgende maand bouwt op de vastgelegde correctie");
   assert.strictEqual(state.vooruit[kid.entryKey], 100);
-  assert.strictEqual(state.vooruit.spaar, 740);
+  assert.strictEqual(state.vooruit.spaar, 750);
 
   context.confirm = () => true;
   context.reset();
