@@ -156,6 +156,8 @@
   .vaste-pot .row{padding:.35rem .6rem;margin:.25rem 0}
   .vaste-pot-details{margin-top:.35rem}
   .vaste-pot-note{margin:.35rem 0 0}
+  .vaste-pot h3{flex-wrap:wrap}
+  .vaste-pot-acties{display:flex;align-items:center;gap:.35rem;margin-left:auto;flex:none}
   @media(max-width:767px){.vaste-potten{gap:.5rem}.vaste-pot{padding:.55rem .65rem}.vaste-pot .big{font-size:1.2rem;margin-top:.2rem}.vaste-pot .bar{margin:.3rem 0}.vaste-pot .row{padding:.25rem .55rem;margin:.2rem 0}.vaste-pot-details{margin-top:.2rem}.vaste-pot-note{margin-top:.2rem}}
   input[type=month]{padding:.45rem .6rem;border:1px solid var(--slate-300);border-radius:.5rem;background:#fff;color:var(--slate-900);font:inherit}
   .dark input[type=month]{background:#0f172a;color:#e2e8f0;border-color:#1e293b;color-scheme:dark}
@@ -1184,8 +1186,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8";
-const BUILD = "b61"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.1";
+const BUILD = "b62"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -1573,9 +1575,12 @@ function zorgVooruit(D, bewaar, family = REAL_FAM){
   if(!laatste) return bestaand || null;
   const v = expectedNext(laatste, D.settings, km.jaar, km.maand, family, D.correcties);
   if(zelfdeMaand){
+    const previousRevision = Number(bestaand.potsUpdatedAt) || 0;
     const customKeys = new Set(activePotsFor(family).map(pot => pot.entryKey));
-    for(const [key, correction] of Object.entries(D.correcties || {})) if(correction && correction.updatedAt > (Number(bestaand.potsUpdatedAt) || 0)) customKeys.add(key);
-    if(spaarSettingsRevision > (Number(bestaand.potsUpdatedAt) || 0)) customKeys.add("spaar");
+    const changedAccounts = [...activePeople(family.people || []), ...activeInvestments(investmentsForFamily(family)), ...activeKidsFor(family)];
+    for(const account of changedAccounts) if((Number(account.updatedAt) || 0) > previousRevision) customKeys.add(account.entryKey || account.key);
+    for(const [key, correction] of Object.entries(D.correcties || {})) if(correction && correction.updatedAt > previousRevision) customKeys.add(key);
+    if(spaarSettingsRevision > previousRevision) customKeys.add("spaar");
     for(const [key, value] of Object.entries(bestaand)) if(!customKeys.has(key)) v[key] = value;
   }
   v.potsUpdatedAt = potRevision;
@@ -2018,6 +2023,8 @@ let commentTekst = "";
 function nieuweDemoState(){
   const copy = DEMO ? JSON.parse(JSON.stringify(DEMO)) : null;
   if(copy?.family){
+    copy.family.people = mergePeople([], copy.family.people || []);
+    copy.family.investments = mergeInvestments([], copy.family.investments || []);
     copy.family.kids = normKids(copy.family.kids);
     copy.family.pots = normPots(copy.family.pots);
   }
@@ -2386,9 +2393,22 @@ function pasBeheerToe(){
   const actueleWaarde = Number(d.huidig);
   const doel = Number(d.doel);
   if(!Number.isFinite(actueleWaarde) || actueleWaarde < 0){ msg = "Vul een geldige actuele waarde van nul of hoger in."; render(); return; }
-  if(!Number.isFinite(doel) || doel < 0 || (d.doelActief && doel <= 0)){ msg = "Vul een geldig doel in; een actief doel moet positief zijn."; render(); return; }
+  if(type !== "person" && (!Number.isFinite(doel) || doel < 0 || (d.doelActief && doel <= 0))){ msg = "Vul een geldig doel in; een actief doel moet positief zijn."; render(); return; }
+  if(type === "person" && !String(d.naam || "").trim()){ msg = "Vul een geldige naam in."; render(); return; }
+  const person = type === "person" ? savingsCollection(type).find(candidate => candidate.id === id) : null;
+  if(type === "person" && !person){ msg = "De noodbuffer bestaat niet meer."; render(); return; }
   const item = laatsteBeheerItems.find(candidate => candidate.type === type && candidate.id === id);
   if(item && actueleWaarde !== Number(item.huidig)) corrigeerActueleWaarde(item.entryKey || item.key, actueleWaarde);
+  if(type === "person"){
+    const naam = String(d.naam || "").trim();
+    setSavingsOption(type, id, "naam", naam);
+    if(demoMode && demoState) demoState.settings = {...demoState.settings, [personNaamKey(person)]:naam};
+    else setSettings({[personNaamKey(person)]:naam});
+    setSavingsAmount(type, id, "inleg", d.inleg);
+    beheerPot = null; beheerDraft = null;
+    msg = "Noodbuffer bijgewerkt; de historie is niet gewijzigd.";
+    render(); return;
+  }
   if(type === "investment"){
     setSavingsOption(type, id, "naam", d.naam);
     setSavingsOption(type, id, "doelActief", d.doelActief);
@@ -2420,6 +2440,7 @@ function pasBeheerToe(){
 }
 
 function savingsCollection(type){
+  if(type === "person") return demoMode && demoState ? demoState.family.people || [] : state.people || [];
   if(type === "investment") return demoMode && demoState ? demoState.family.investments || [] : state.investments || [];
   const isKid = type === "kid";
   if(demoMode && demoState) return isKid ? demoState.family.kids : demoState.family.pots;
@@ -2430,7 +2451,10 @@ function naSavingsWijziging(type, timestamp){
     demoState.settingsUpdatedAt = timestamp;
     render(); return;
   }
-  if(type === "investment"){
+  if(type === "person"){
+    state.peopleUpdatedAt = timestamp;
+    state.people = setPeople(state.people);
+  }else if(type === "investment"){
     state.investmentsUpdatedAt = timestamp;
     state.investments = setInvestments(state.investments);
   }else if(type === "kid"){
@@ -2453,7 +2477,7 @@ function wijzigSavingsItem(type, id, wijziging){
   return item;
 }
 function setSavingsOption(type, id, key, value){
-  const allowed = type === "investment" ? ["naam", "doelActief", "doelActie"] : ["naam", "kleur", "doelActief", "doelActie", "einddatumActief", "eindJaar", "eindMaand", "rente", "liquide", "historieVoorAanmaak", "historieMaanden"];
+  const allowed = type === "person" ? ["naam"] : type === "investment" ? ["naam", "doelActief", "doelActie"] : ["naam", "kleur", "doelActief", "doelActie", "einddatumActief", "eindJaar", "eindMaand", "rente", "liquide", "historieVoorAanmaak", "historieMaanden"];
   if(!allowed.includes(key)) return;
   if(key === "naam" && !String(value || "").trim()) return;
   if(key === "kleur" && !isHexColor(value)) return;
@@ -2468,7 +2492,7 @@ function setSavingsOption(type, id, key, value){
   });
 }
 function setSavingsAmount(type, id, key, value){
-  if(!["doel", "inleg"].includes(key)) return;
+  if(!["doel", "inleg"].includes(key) || (type === "person" && key !== "inleg")) return;
   const amountValue = Math.max(0, Number(value) || 0);
   wijzigSavingsItem(type, id, item => {
     const settingsKey = key === "doel" ? item.doelKey : item.inlegKey;
@@ -3031,7 +3055,18 @@ function renderPushInfo(s){
 function renderBeheerPopup(item, d){
   const type = item.type, id = item.id;
   const investment = type === "investment";
+  const person = type === "person";
+  const accountOnly = investment || person;
   const goalActions = [["markeer","Alleen markeren"],["stop","Inleg stoppen"],["opname","Saldo opnemen en inleg stoppen"]];
+  const goalFields = person ? "" : `${optieRij("Vast geld-einddoel", `<button class="toggle ${d.doelActief?"on":""}" onclick="setBeheerVeld('doelActief',${!d.doelActief})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${d.doelActief}"><span></span></button>`)}
+        ${d.doelActief?`${optieRij(`<label for="doel-${type}-${id}">Geld-einddoel</label>`, `<input id="doel-${type}-${id}" type="number" min="0" step="50" value="${d.doel}" onchange="setBeheerVeld('doel',this.value)">`)}
+        ${optieRij(`<label for="doel-actie-${type}-${id}">Bij bereikt doel</label>`, `<select id="doel-actie-${type}-${id}" onchange="setBeheerVeld('doelActie',this.value)">${goalActions.map(([value,label])=>`<option value="${value}" ${d.doelActie===value?"selected":""}>${label}</option>`).join("")}</select>`)}`:""}`;
+  const savingsFields = accountOnly ? "" : `${optieRij("Einddatum actief", `<button class="toggle ${d.einddatumActief?"on":""}" onclick="setBeheerVeld('einddatumActief',${!d.einddatumActief})" aria-label="Einddatum aan/uit" aria-pressed="${d.einddatumActief}"><span></span></button>`)}
+        ${d.einddatumActief?optieRij(`<label for="einddatum-${type}-${id}">Einddatum</label>`, `<input id="einddatum-${type}-${id}" type="month" value="${d.einddatum}" onchange="setBeheerVeld('einddatum',this.value)">`):""}
+        ${optieRij("Liquide geld", `<button class="toggle ${d.liquide?"on":""}" onclick="setBeheerVeld('liquide',${!d.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${d.liquide}"><span></span></button>`)}
+        ${optieRij("Eerdere historie toevoegen", `<button class="toggle ${d.historieVoorAanmaak?"on":""}" onclick="setBeheerVeld('historieVoorAanmaak',${!d.historieVoorAanmaak})" aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="${d.historieVoorAanmaak}"><span></span></button>`)}
+        ${d.historieVoorAanmaak ? `${optieRij(`<label for="historie-maanden-${type}-${id}">Aantal maanden historie</label>`, `<input id="historie-maanden-${type}-${id}" type="number" min="1" max="120" step="1" value="${d.historieMaanden}" onchange="setBeheerVeld('historieMaanden',this.value)">`)}<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Verwachte waarden voor ontbrekende of €0-bedragen in bestaande maanden vóór aanmaak: ${eur(d.huidig)} nu minus ${eur(Number(d.inleg) || 0)} inleg per maand terug, zonder rente en nooit onder €0. Bestaande bedragen blijven behouden.</p>` : `<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Alleen maanden vanaf de aanmaakmaand meetellen.</p>`}
+        ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.01" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}`;
   return `<div class="welcome-overlay" onclick="if(event.target===this)sluitBeheer()">
     <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer ${esc(item.naam)}">
       <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
@@ -3042,16 +3077,9 @@ function renderBeheerPopup(item, d){
         ${optieRij(`<label for="naam-${type}-${id}">Naam</label>`, `<input id="naam-${type}-${id}" type="text" maxlength="60" value="${esc(d.naam)}" onchange="setBeheerVeld('naam',this.value)">`)}
         ${optieRij(`<label for="beheer-actueel-${type}-${id}">Actuele waarde</label>`, `<input id="beheer-actueel-${type}-${id}" type="number" min="0" step="0.01" value="${d.huidig}" onchange="setBeheerVeld('huidig',this.value)">`)}
         <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Deze correctie wijzigt geen historie, maar wel de actuele totalen, prognose en komende inleg.</p>
-        ${investment?"":optieRij("Kleur", `<span class="pillrow" style="justify-content:flex-end">${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${d.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setBeheerVeld('kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${d.kleur===kleur}"></button>`).join("")}</span>`)}
-        ${optieRij("Vast geld-einddoel", `<button class="toggle ${d.doelActief?"on":""}" onclick="setBeheerVeld('doelActief',${!d.doelActief})" aria-label="Vast geld-einddoel aan/uit" aria-pressed="${d.doelActief}"><span></span></button>`)}
-        ${d.doelActief?`${optieRij(`<label for="doel-${type}-${id}">Geld-einddoel</label>`, `<input id="doel-${type}-${id}" type="number" min="0" step="50" value="${d.doel}" onchange="setBeheerVeld('doel',this.value)">`)}
-        ${optieRij(`<label for="doel-actie-${type}-${id}">Bij bereikt doel</label>`, `<select id="doel-actie-${type}-${id}" onchange="setBeheerVeld('doelActie',this.value)">${goalActions.map(([value,label])=>`<option value="${value}" ${d.doelActie===value?"selected":""}>${label}</option>`).join("")}</select>`)}`:""}
-        ${investment?"":`${optieRij("Einddatum actief", `<button class="toggle ${d.einddatumActief?"on":""}" onclick="setBeheerVeld('einddatumActief',${!d.einddatumActief})" aria-label="Einddatum aan/uit" aria-pressed="${d.einddatumActief}"><span></span></button>`)}
-        ${d.einddatumActief?optieRij(`<label for="einddatum-${type}-${id}">Einddatum</label>`, `<input id="einddatum-${type}-${id}" type="month" value="${d.einddatum}" onchange="setBeheerVeld('einddatum',this.value)">`):""}
-        ${optieRij("Liquide geld", `<button class="toggle ${d.liquide?"on":""}" onclick="setBeheerVeld('liquide',${!d.liquide})" aria-label="Meetellen als liquide geld aan/uit" aria-pressed="${d.liquide}"><span></span></button>`)}
-        ${optieRij("Eerdere historie toevoegen", `<button class="toggle ${d.historieVoorAanmaak?"on":""}" onclick="setBeheerVeld('historieVoorAanmaak',${!d.historieVoorAanmaak})" aria-label="Eerdere historie toevoegen aan/uit" aria-pressed="${d.historieVoorAanmaak}"><span></span></button>`)}
-        ${d.historieVoorAanmaak ? `${optieRij(`<label for="historie-maanden-${type}-${id}">Aantal maanden historie</label>`, `<input id="historie-maanden-${type}-${id}" type="number" min="1" max="120" step="1" value="${d.historieMaanden}" onchange="setBeheerVeld('historieMaanden',this.value)">`)}<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Verwachte waarden voor ontbrekende of €0-bedragen in bestaande maanden vóór aanmaak: ${eur(d.huidig)} nu minus ${eur(Number(d.inleg) || 0)} inleg per maand terug, zonder rente en nooit onder €0. Bestaande bedragen blijven behouden.</p>` : `<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Alleen maanden vanaf de aanmaakmaand meetellen.</p>`}
-        ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.01" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}`}
+        ${accountOnly?"":optieRij("Kleur", `<span class="pillrow" style="justify-content:flex-end">${POT_COLORS.map(kleur => `<button class="pill" style="width:1.8rem;height:1.8rem;padding:.2rem;background:${kleur};border:2px solid ${d.kleur===kleur?"var(--slate-900)":"transparent"}" onclick="setBeheerVeld('kleur','${kleur}')" aria-label="Kies kleur ${kleur}" aria-pressed="${d.kleur===kleur}"></button>`).join("")}</span>`)}
+        ${goalFields}
+        ${savingsFields}
         ${inlegRow(item, d.inleg, true, true, "beheer-inleg")}
       </div>
       <div style="margin-top:.9rem"><button class="btn red" style="width:100%" onclick="verwijderRekening('${type}','${id}')">Weghalen</button></div>
@@ -3255,6 +3283,13 @@ function render(){
       endBalance:p.endBalance, benodigd:p.benodigd, maanden:p.maanden, heeftHistorie:p.heeftHistorie, eindIndex:p.eindIndex,
     };
   });
+  const personItems = activePeople(FAM.people).map(person => ({
+    type:"person", id:person.id, key:person.key, entryKey:person.entryKey, inlegKey:person.inlegKey,
+    naam:personNaam(person, s), kleur:NOODBUFFER_KLEUR, huidig:latest ? personValue(person, latest) : 0,
+    inleg:personInleg(s, person), doel:0, doelActief:false, doelActie:"markeer", rente:0,
+    einddatumActief:false, liquide:true, historieVoorAanmaak:false, historieMaanden:null,
+    gecorrigeerd:correctieActief(D, person.entryKey),
+  }));
   const investmentItems = activeInvestments(investmentsForFamily(FAM)).map(investment => ({
     type:"investment", id:investment.id, key:investment.key, entryKey:investment.entryKey,
     inlegKey:investment.inlegKey, doelKey:investment.doelKey, naam:investment.naam,
@@ -3666,11 +3701,13 @@ function render(){
     <div class="grid g3 vaste-potten">
       <div class="card vaste-pot" ${inklapAttrs("toggleBuffer")}>
         <h3><span class="dot" style="background:var(--sky)"></span>${slotIcoon(true)} Noodbuffer
-          <span class="badge ${bufferOpDoel?"ok":""}" style="margin-left:auto">
+          <span class="badge ${bufferOpDoel?"ok":""}">
             ${bufferDoel<=0 ? "Doel instellen" : bufferOpDoel ? "Doel gehaald" : Math.round(bufferPct*100)+"%"}
           </span>
-          <button class="btn outline savings-manage-button" onclick="toonBufferBeheer()" aria-haspopup="dialog" aria-expanded="${bufferBeheerOpen}"><span aria-hidden="true">⚙</span><span>beheer</span></button>
-          <button class="sluit" onclick="toggleBuffer()" aria-label="Noodbuffer ${bufferOpen?"inklappen":"uitvouwen"}" aria-expanded="${bufferOpen}" aria-controls="noodbuffer-details">${collapseIcon(bufferOpen)}</button>
+          <span class="vaste-pot-acties">
+            <button class="btn outline savings-manage-button" onclick="toonBufferBeheer()" aria-haspopup="dialog" aria-expanded="${bufferBeheerOpen}"><span aria-hidden="true">⚙</span><span>beheer</span></button>
+            <button class="sluit" onclick="toggleBuffer()" aria-label="Noodbuffer ${bufferOpen?"inklappen":"uitvouwen"}" aria-expanded="${bufferOpen}" aria-controls="noodbuffer-details">${collapseIcon(bufferOpen)}</button>
+          </span>
         </h3>
         <div class="big" style="color:var(--sky)">${eur(bufferNu)}</div>
         <div class="bar noodbuffer-voortgang"><div style="width:${Math.min(100,Math.max(0,bufferPct*100))}%;background:var(--sky)"></div></div>
@@ -3681,7 +3718,8 @@ function render(){
         ${bufferOpen ? `<div id="noodbuffer-details" class="vaste-pot-details">
           ${activePeople(FAM.people).map(person=>`
             <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${esc(personNaam(person, s))}</b></span>
-            <span class="flexrow" style="gap:.35rem">+${eur(s[person.inlegKey] ?? person.inleg)}/m <b>${eur(latest?personValue(person, latest):0)}</b>
+            <span class="flexrow" style="gap:.35rem;flex-wrap:wrap;justify-content:flex-end">+${eur(s[person.inlegKey] ?? person.inleg)}/m <b>${eur(latest?personValue(person, latest):0)}</b>
+              <button class="btn outline savings-manage-button" onclick="toonBeheer('person','${person.id}')" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>beheer</span></button>
               <button class="sluit" onclick="openArchive('person','${person.id}')" aria-label="${esc(personNaam(person, s))} weghalen" ${activePeople(FAM.people).length<=1?"disabled title=\"Voeg eerst een ander profiel toe\"":""}>×</button>
             </span></div>`).join("")}
           <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePersonForm()" aria-haspopup="dialog" aria-expanded="${personFormOpen}">+ Noodbuffer toevoegen</button>
@@ -3702,7 +3740,9 @@ function render(){
       </div>
       <div class="card vaste-pot" ${inklapAttrs("toggleBeleggingen")}>
         <h3><span class="dot" style="background:var(--orange)"></span>${slotIcoon(false)} Beleggingen
-          <button class="sluit" onclick="toggleBeleggingen()" aria-label="Beleggingen ${beleggingenOpen?"inklappen":"uitvouwen"}" aria-expanded="${beleggingenOpen}" aria-controls="beleggingen-details">${collapseIcon(beleggingenOpen)}</button>
+          <span class="vaste-pot-acties">
+            <button class="sluit" onclick="toggleBeleggingen()" aria-label="Beleggingen ${beleggingenOpen?"inklappen":"uitvouwen"}" aria-expanded="${beleggingenOpen}" aria-controls="beleggingen-details">${collapseIcon(beleggingenOpen)}</button>
+          </span>
         </h3>
         <div class="big" style="color:var(--orange)">${eur(belegdNu)}</div>
         ${beleggingenOpen ? `<div id="beleggingen-details" class="vaste-pot-details">
@@ -3711,7 +3751,6 @@ function render(){
             <span class="flexrow" style="gap:.35rem;flex-wrap:wrap;justify-content:flex-end">+${eur(s[investment.inlegKey] ?? investment.inleg)}/m <b>${eur(latest?investmentValue(investment, latest):0)}</b>
               ${accountDoel(s, investment)>0?`<span class="badge ${latest && investmentValue(investment, latest)>=accountDoel(s, investment)?"ok":""}">${latest && investmentValue(investment, latest)>=accountDoel(s, investment)?"Doel gehaald":"Doel "+eur(accountDoel(s, investment))}</span>`:""}
               <button class="btn outline savings-manage-button" onclick="toonBeheer('investment','${investment.id}')" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>beheer</span></button>
-              <button class="sluit" onclick="openArchive('investment','${investment.id}')" aria-label="${esc(investment.naam)} weghalen">×</button>
             </span></div>`).join("")}
           ${activeInvestments(investmentsForFamily(FAM)).length ? "" : `<p class="muted" style="font-size:.75rem">Nog geen beleggingsrekeningen toegevoegd.</p>`}
           <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="toggleInvestmentForm()" aria-haspopup="dialog" aria-expanded="${investmentFormOpen}">+ Beleggingsrekening toevoegen</button>
@@ -4179,7 +4218,7 @@ function render(){
 
   const gezin = familieGegevens(s);
   laatsteSavingsItems = savingsItems;
-  laatsteBeheerItems = [...savingsItems, ...investmentItems];
+  laatsteBeheerItems = [...savingsItems, ...personItems, ...investmentItems];
   const beheerItem = beheerPot ? laatsteBeheerItems.find(i=>i.type===beheerPot.type && i.id===beheerPot.id) : null;
   document.getElementById("app").innerHTML = `
     ${welcomeStap > 0 ? renderWelcomeOverlay(s) : ""}
