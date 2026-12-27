@@ -9,10 +9,15 @@ Rekenkern wordt gespiegeld tussen client en `mijlpalen.js` — wijzigingen in de
 in de ander worden doorgevoerd.
 
 ## Tests
-Altijd draaien na wijzigingen:
-```bash
-for test in tests/*.test.js; do node "$test"; done
-```
+Kies vóór de wijziging een testscope op basis van de feature en de impact. Draai niet standaard alles.
+- **Alleen documentatie:** geen codetests; controleer de inhoud en de diff.
+- **UI of beheervolgorde:** draai alleen de relevante client- en beheertests.
+- **Rekenkern, synchronisatie of server:** draai de relevante tests voor beide spiegelkanten en de direct afhankelijke flows.
+- **Brede of onvoldoende bekende impact:** verbreed de scope gericht. Draai de volledige suite alleen wanneer gerichte tests onvoldoende dekking bieden of wanneer de eigenaar daar expliciet om vraagt:
+  ```bash
+  for test in tests/*.test.js; do node "$test"; done
+  ```
+Leg de gekozen scope en de onderbouwing vast in de commit of PR. Controleer altijd de syntax van gewijzigd JavaScript en de diff.
 De tests gebruiken fictieve gegevens, tijdelijke mappen en loopback.
 
 ## Versiebeleid (afspraak met de eigenaar)
