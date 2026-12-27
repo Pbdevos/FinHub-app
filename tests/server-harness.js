@@ -25,12 +25,12 @@ function request(port, route, method = "GET", body) {
   });
 }
 
-async function withServer({prefix, port, setup, env = {}}, run) {
+async function withServer({prefix, port, setup, env = {}, appDir = root}, run) {
   const dataDir = fs.mkdtempSync(prefix);
   let child;
   try {
     if (setup) await setup(dataDir);
-    child = spawn(process.execPath, [path.join(root, "server.js")], {
+    child = spawn(process.execPath, [path.join(appDir, "server.js")], {
       env:{...process.env, ...env, HOST:"127.0.0.1", PORT:String(port), DATA_DIR:dataDir},
       stdio:["ignore", "pipe", "pipe"],
     });

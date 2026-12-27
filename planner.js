@@ -4,7 +4,7 @@
  * Zo komen notificaties ook binnen als er geen app open is. Mijlpalen worden
  * alleen op dit vastlegmoment vastgesteld; het corrigeren van de historie
  * trigger nooit een nieuwe push. Release-pushes (app-updates) lopen via
- * server.js bij elke sync.
+ * server.js bij de serverstart, met sync als gededupliceerde fallback.
  */
 const crypto = require("crypto");
 const fs = require("fs");

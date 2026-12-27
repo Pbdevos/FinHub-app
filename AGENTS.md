@@ -17,7 +17,9 @@ De tests gebruiken fictieve gegevens, tijdelijke mappen en loopback.
 
 ## Versiebeleid (afspraak met de eigenaar)
 - **Grote versie** = `vX.Y` (bijv. v1.7 → v1.8). **Kleine versie** = patch `vX.Y.Z`.
-- Alleen grote versies geven een push-notificatie; patches niet.
+- Alleen grote versies geven een push-notificatie; patches niet. De server detecteert een grote
+  release bij het opstarten via `APP_VERSION`, slaat deze eerst op en pusht daarna met een TTL van
+  48 uur. Sync blijft als fallback bestaan en veroorzaakt geen duplicaten.
 - De eigenaar wil **geen versie-bump voor kleine tweaks/visuele wijzigingen**. Bump dus
   niet zelf; vraag het expliciet als een bump nodig lijkt.
 - `APP_VERSION`/`BUILD` staan in `public/index.html`, `BUILD` ook in `server.js`, en de
