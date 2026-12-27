@@ -8,10 +8,12 @@
  * Gebruik: PORT=8322 node server.js
  */
 const http = require("http");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDeletions, mergeSettings} = require("./pots.js");
-const {MAANDEN} = require("./mijlpalen.js");
+const accounts = require("./public/accounts.js");
+const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
 const BUILD = "b58"; // build-nummer, zichtbaar via /api/health
@@ -46,10 +48,14 @@ function loadRuntimeConfig() {
   const configuredPots = Array.isArray(custom.pots) ? custom.pots : (base.pots || []);
   const deletedPots = stored?.verwijderdePots || {};
   const deletedKids = stored?.verwijderdeKids || {};
+  const collections = accounts.migrateCollections(stored || {}, base, custom).state;
   return {
     ...base,
     ...custom,
-    people: Array.isArray(custom.people) ? custom.people : (base.people || []),
+    people:collections.people,
+    peopleUpdatedAt:collections.peopleUpdatedAt,
+    investments:collections.investments,
+    investmentsUpdatedAt:collections.investmentsUpdatedAt,
     kids: mergeKids(Array.isArray(stored?.kids) ? stored.kids : configuredKids(), [], deletedKids),
     pots: mergePots(Array.isArray(stored?.pots) ? stored.pots : configuredPots, [], deletedPots),
     settings: { ...(base.settings || {}), ...(custom.settings || {}) },
@@ -67,15 +73,24 @@ const MIME = {
 };
 
 function loadState() {
+  let stored;
   try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    stored = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
   } catch {
     return null;
   }
+  const migrated = accounts.migrateCollections(stored, readJson(DEFAULT_CONFIG_FILE, {}), readJson(CONFIG_FILE, {}));
+  if (migrated.changed) {
+    const backup = STATE_FILE + ".pre-dynamic-accounts.bak";
+    if (!fs.existsSync(backup)) fs.copyFileSync(STATE_FILE, backup);
+    saveState(migrated.state);
+  }
+  return migrated.state;
 }
 
 function newState() {
-  return {entries:[], settings:{}, settingsUpdatedAt:0, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}, releases:[], releasesUpdatedAt:0};
+  const collections = accounts.migrateCollections({}, readJson(DEFAULT_CONFIG_FILE, {}), readJson(CONFIG_FILE, {})).state;
+  return {entries:[], settings:{}, settingsUpdatedAt:0, people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt, investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt, pots:[], potsUpdatedAt:0, verwijderdePots:{}, kids:[], kidsUpdatedAt:0, verwijderdeKids:{}, vooruit:null, verwijderd:{}, releases:[], releasesUpdatedAt:0};
 }
 
 function saveState(s) {
@@ -188,7 +203,7 @@ function mergeReleases(localList, remoteList) {
 }
 
 function merge(incoming) {
-  const cur = loadState() || { entries: [], settings: null, settingsUpdatedAt: 0 };
+  const cur = loadState() || newState();
   const previousRuntime = loadRuntimeConfig();
   const previousCommentIds = new Set(commentItems([...(previousRuntime.entries || []), ...(cur.entries || [])], cur.vooruit)
     .map(({comment}) => comment.id));
@@ -219,9 +234,21 @@ function merge(incoming) {
   const currentKids = mergeKids(Array.isArray(cur.kids) ? cur.kids : configuredKids(), [], deletedKids);
   const incomingKids = mergeKids([], incoming.kids, deletedKids);
   const kids = mergeKids(currentKids, incomingKids, deletedKids);
+  const currentPeople = Array.isArray(cur.people) ? cur.people : [];
+  const incomingPeople = Array.isArray(incoming.people) ? incoming.people : [];
+  const people = accounts.mergePeople(currentPeople, incomingPeople);
+  const currentInvestments = Array.isArray(cur.investments) ? cur.investments : [];
+  const incomingInvestments = Array.isArray(incoming.investments) ? incoming.investments : [];
+  const investments = accounts.mergeInvestments(currentInvestments, incomingInvestments);
   const savings = mergeSettings(cur, incoming, [...currentKids, ...currentPots], [...incomingKids, ...incomingPots], [...kids, ...pots]);
+  savings.settings = accounts.mergeAccountSettings({settings:cur.settings}, {settings:incoming.settings}, currentPeople, incomingPeople, people, savings.settings);
+  savings.settings = accounts.mergeAccountSettings({settings:cur.settings}, {settings:incoming.settings}, currentInvestments, incomingInvestments, investments, savings.settings);
+  cur.people = people;
+  cur.investments = investments;
+  cur.peopleUpdatedAt = Math.max(Number(cur.peopleUpdatedAt) || 0, Number(incoming.peopleUpdatedAt) || 0, ...people.map(person => person.updatedAt || 0));
+  cur.investmentsUpdatedAt = Math.max(Number(cur.investmentsUpdatedAt) || 0, Number(incoming.investmentsUpdatedAt) || 0, ...investments.map(investment => investment.updatedAt || 0));
   cur.settings = savings.settings;
-  cur.settingsUpdatedAt = savings.settingsUpdatedAt;
+  cur.settingsUpdatedAt = Math.max(savings.settingsUpdatedAt, cur.peopleUpdatedAt, cur.investmentsUpdatedAt);
   cur.kids = savings.pots.filter(item => item.type === "kid");
   cur.pots = savings.pots.filter(item => item.type !== "kid");
   cur.verwijderdePots = deletedPots;
@@ -272,6 +299,68 @@ const planner = require("./planner.js")({
 });
 setInterval(() => planner.tick(), 60 * 1000).unref?.();
 
+function archiveEntryFor(current, family, settings, jaar, maand) {
+  const sorted = (current.entries || []).slice().sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
+  const latest = sorted[sorted.length - 1];
+  const existing = sorted.find(entry => entry.jaar === Number(jaar) && entry.maand === Number(maand));
+  if (existing) return {entry:existing, location:"entries", isNew:false};
+  if (current.vooruit?.jaar === Number(jaar) && current.vooruit?.maand === Number(maand)) return {entry:current.vooruit, location:"vooruit", isNew:false};
+  const entry = latest ? expectedNext(latest, settings, Number(jaar), Number(maand), family) : {spaar:0, door:null, comments:[], deletedComments:[]};
+  entry.id = crypto.randomBytes(12).toString("hex");
+  entry.jaar = Number(jaar); entry.maand = Number(maand); entry.updatedAt = 0;
+  const target = Number(jaar) * 12 + Number(maand) - 1;
+  const latestIndex = latest ? latest.jaar * 12 + latest.maand - 1 : -1;
+  return {entry, location:target > latestIndex ? "vooruit" : "entries", isNew:true};
+}
+
+function archiveDynamicAccount(current, runtime, body, sourceType) {
+  const collectionKey = sourceType === "investment" ? "investments" : "people";
+  const source = (current[collectionKey] || []).find(item => item.id === cleanId(body.id));
+  if (!source) throw new Error("De rekening bestaat niet.");
+  if (source.archivedAt) throw new Error("De rekening is al gearchiveerd.");
+  if (sourceType === "person" && accounts.activePeople(current.people).length <= 1) throw new Error("Het laatste profiel kan niet worden gearchiveerd. Voeg eerst een ander profiel toe.");
+  if (!accounts.validMonth(body.jaar, body.maand)) throw new Error("Kies een geldige archiveermaand.");
+  const settings = {...(runtime.settings || {}), ...(current.settings || {})};
+  const family = {people:current.people || runtime.people || [], investments:current.investments || runtime.investments || [], kids:runtime.kids || [], pots:runtime.pots || []};
+  const target = archiveEntryFor(current, family, settings, body.jaar, body.maand);
+  const amount = Math.max(0, Number(target.entry[source.entryKey]) || 0);
+  if (body.expectedAmount !== undefined && Math.abs(amount - Number(body.expectedAmount)) > 0.01) {
+    const error = new Error("Het saldo is ondertussen gewijzigd. Open het dialoog opnieuw en controleer het bedrag.");
+    error.status = 409;
+    throw error;
+  }
+  const destination = accounts.findTransferDestination(family, body.destination, sourceType, source.id);
+  if (body.destination?.type !== "withdrawn" && !destination) throw new Error("Kies een geldige bestaande bestemming.");
+  if (destination) {
+    const targetMonth = Number(body.jaar) * 12 + Number(body.maand) - 1;
+    if (destination.type === "person" || destination.type === "investment") {
+      const list = destination.type === "person" ? family.people : family.investments;
+      const record = list.find(item => item.id === destination.id);
+      if (!record || !accounts.activeForMonth(record, targetMonth)) throw new Error("De bestemming is in deze maand niet actief.");
+    } else if (destination.type === "pot" || destination.type === "kid") {
+      const list = destination.type === "kid" ? family.kids : family.pots;
+      const record = list.find(item => item.id === destination.id);
+      if (!record || !savingsHistorieActief(record, target.entry)) throw new Error("De bestemming is in deze maand niet actief.");
+    }
+  }
+  const timestamp = Date.now();
+  const archived = accounts.archiveRecord(source, {jaar:body.jaar, maand:body.maand, amount, destination, timestamp});
+  const nextEntry = accounts.applyArchiveToEntry(target.entry, source, destination, amount);
+  nextEntry.updatedAt = timestamp;
+  if (target.location === "vooruit") current.vooruit = nextEntry;
+  else if (target.isNew) current.entries = [...(current.entries || []), nextEntry].sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
+  else current.entries = current.entries.map(entry => entry.jaar === nextEntry.jaar && entry.maand === nextEntry.maand ? nextEntry : entry);
+  current[collectionKey] = current[collectionKey].map(item => item.id === source.id ? archived : item);
+  const updatedKey = sourceType === "investment" ? "investmentsUpdatedAt" : "peopleUpdatedAt";
+  current[updatedKey] = timestamp;
+  current.settingsUpdatedAt = timestamp;
+  const backup = STATE_FILE + `.pre-archive-${timestamp}.bak`;
+  if (fs.existsSync(STATE_FILE)) fs.copyFileSync(STATE_FILE, backup);
+  saveState(current);
+  dagSnapshot();
+  return {current, archived};
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   res.setHeader("Cache-Control", "no-store");
@@ -295,6 +384,96 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(405);
     return res.end();
+  }
+
+  if (url.pathname === "/api/investments" && req.method === "GET") {
+    const state = loadState() || newState();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({investments:state.investments || [], investmentsUpdatedAt:Number(state.investmentsUpdatedAt) || 0}));
+  }
+
+  if (url.pathname === "/api/investments" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const existing = (current.investments || []).find(item => item.id === cleanId(body.id));
+      if (existing) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ok:true, investment:existing, state:current}));
+      }
+      const timestamp = Date.now();
+      const investment = accounts.normalizeInvestment({...body, id:body.id || `investment_${crypto.randomBytes(12).toString("hex")}`, createdAt:body.createdAt || timestamp, updatedAt:body.updatedAt || timestamp}, {generateId:true, randomId:() => crypto.randomBytes(12).toString("hex")});
+      if (!investment) throw new Error("Vul een geldige naam, kleur en maandelijkse inleg in.");
+      current.investments = [...(current.investments || []), investment];
+      current.settings = {...(current.settings || {}), [investment.inlegKey]:investment.inleg};
+      current.settingsUpdatedAt = timestamp;
+      current.investmentsUpdatedAt = timestamp;
+      saveState(current);
+      dagSnapshot();
+      res.writeHead(201, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, investment, state:current}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De beleggingsrekening kon niet worden toegevoegd."}));
+    }
+  }
+
+  if (url.pathname === "/api/investments/archive" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const result = archiveDynamicAccount(current, loadRuntimeConfig(), body, "investment");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:result.current, archive:result.archived.archive}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De beleggingsrekening kon niet worden gearchiveerd."}));
+    }
+  }
+
+  if (url.pathname === "/api/people" && req.method === "GET") {
+    const state = loadState() || newState();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({people:state.people || [], peopleUpdatedAt:Number(state.peopleUpdatedAt) || 0}));
+  }
+
+  if (url.pathname === "/api/people" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const existing = (current.people || []).find(item => item.id === cleanId(body.id));
+      if (existing) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ok:true, person:existing, state:current}));
+      }
+      const timestamp = Date.now();
+      const person = accounts.normalizePerson({...body, id:body.id || `person_${crypto.randomBytes(12).toString("hex")}`, createdAt:body.createdAt || timestamp, updatedAt:body.updatedAt || timestamp}, {generateId:true, randomId:() => crypto.randomBytes(12).toString("hex")});
+      if (!person) throw new Error("Vul een geldige naam, kleur en maandelijkse inleg in.");
+      current.people = [...(current.people || []), person];
+      current.settings = {...(current.settings || {}), [person.inlegKey]:person.inleg};
+      current.settingsUpdatedAt = timestamp;
+      current.peopleUpdatedAt = timestamp;
+      saveState(current);
+      dagSnapshot();
+      res.writeHead(201, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, person, state:current}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De persoon kon niet worden toegevoegd."}));
+    }
+  }
+
+  if (url.pathname === "/api/people/archive" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const current = loadState() || newState();
+      const result = archiveDynamicAccount(current, loadRuntimeConfig(), body, "person");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ok:true, state:result.current, archive:result.archived.archive}));
+    } catch (error) {
+      res.writeHead(error.status || 400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({error:error.message || "De noodbufferrekening kon niet worden gearchiveerd."}));
+    }
   }
 
   if (url.pathname === "/api/pots" && req.method === "GET") {

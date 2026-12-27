@@ -772,8 +772,10 @@
 <div class="wrap" id="app"></div>
 <div id="tooltip"></div>
 <script src="/runtime-config.js"></script>
+<script src="/accounts.js"></script>
 <script>
 "use strict";
+const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, applyArchiveToEntry, archiveRecord} = FinHubAccounts;
 /* ==================== Basis ==================== */
 const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
 const aantal = n => new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(n);
@@ -781,9 +783,10 @@ const MAANDEN = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","no
 const uid = () => Math.random().toString(36).slice(2,10);
 const now = () => Date.now();
 
-const CONFIG = window.FINHUB_CONFIG;
-if (!CONFIG) throw new Error("Runtime-configuratie ontbreekt");
+if (!window.FINHUB_CONFIG) throw new Error("Runtime-configuratie ontbreekt");
+const CONFIG = {...window.FINHUB_CONFIG, ...migrateCollections({}, {}, window.FINHUB_CONFIG).state};
 const PEOPLE = CONFIG.people || [];
+const INVESTMENTS = CONFIG.investments || [];
 const DEMO = CONFIG.demo || null;
 const UI = { ...(CONFIG.presentation || {}) };
 const DEFAULT_SETTINGS = {
@@ -996,9 +999,10 @@ const slotIcoon = liquide => liquide === true
   : `<span class="slot-icoon" title="Niet liquide: vastgezet" aria-label="Niet liquide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>`;
 const sumKeys = (object, keys) => keys.reduce((total, key) => total + num(object, key), 0);
 const REAL_FAM = {
-  man: PEOPLE[0]?.naam || "Persoon A",
-  vrouw: PEOPLE[1]?.naam || "Persoon B",
+  man: activePeople(PEOPLE)[0]?.naam || "Persoon A",
+  vrouw: activePeople(PEOPLE)[1]?.naam || "Persoon B",
   people: PEOPLE,
+  investments: INVESTMENTS,
   kids: normKids(CONFIG.kids),
   pots: normPots(CONFIG.pots),
 };
@@ -1018,8 +1022,29 @@ function setKids(list, deleted = {}){
   }
   return REAL_FAM.kids;
 }
+function setPeople(list){
+  const people = mergePeople([], list);
+  PEOPLE.splice(0, PEOPLE.length, ...people);
+  REAL_FAM.people = PEOPLE;
+  REAL_FAM.man = activePeople(PEOPLE)[0]?.naam || "Persoon A";
+  REAL_FAM.vrouw = activePeople(PEOPLE)[1]?.naam || "Persoon B";
+  for(const person of PEOPLE){
+    if(DEFAULT_SETTINGS[person.inlegKey] === undefined) DEFAULT_SETTINGS[person.inlegKey] = person.inleg ?? 0;
+  }
+  return PEOPLE;
+}
+function setInvestments(list){
+  const investments = mergeInvestments([], list);
+  INVESTMENTS.splice(0, INVESTMENTS.length, ...investments);
+  REAL_FAM.investments = INVESTMENTS;
+  for(const investment of INVESTMENTS){
+    if(DEFAULT_SETTINGS[investment.inlegKey] === undefined) DEFAULT_SETTINGS[investment.inlegKey] = investment.inleg ?? 0;
+  }
+  return INVESTMENTS;
+}
 const potsFor = (family = REAL_FAM) => Array.isArray(family?.pots) ? family.pots : [];
 const kidsFor = (family = REAL_FAM) => Array.isArray(family?.kids) ? family.kids : [];
+const investmentsForFamily = (family = REAL_FAM, entry = null, settings = null) => Array.isArray(family?.investments) ? family.investments : legacyInvestments({}, settings ? {settings} : {}, {entries:entry ? [entry] : []});
 const potDoel = (settings, pot) => pot?.doelActief === false ? 0 : amount(settings?.[pot.doelKey] ?? pot.doel);
 const potInleg = (settings, pot) => amount(settings?.[pot.inlegKey] ?? pot.inleg);
 const kidDoel = (settings, kid) => kid?.doelActief === false ? 0 : amount(settings?.[kid.doelKey] ?? kid.doel ?? settings?.kindDoel ?? 0);
@@ -1054,7 +1079,6 @@ function kiesVrijePotKleur(pots = [...potsFor(), ...kidsFor()]){
   }
   return POT_COLORS[0];
 }
-const peopleEntryKeys = (family = REAL_FAM) => family.people.map((person) => person.entryKey);
 const kidKeys = (family = REAL_FAM) => kidsFor(family).map((kid) => kid.key);
 const potKeys = (family = REAL_FAM) => potsFor(family).map((pot) => pot.entryKey);
 const potForecastKey = pot => `${pot.key}Fc`;
@@ -1119,7 +1143,8 @@ function savingsPrognose(item, latest, settings){
   }
   return {huidig, doel, inleg, rente:savingsRente(settings, item), goalPoint, endBalance, benodigd, maanden, eindIndex:end, heeftHistorie:Boolean(latest)};
 }
-const bufferTotal = (entry, family = REAL_FAM) => sumKeys(entry, peopleEntryKeys(family));
+const bufferTotal = (entry, family = REAL_FAM) => (family.people || []).reduce((total, person) => total + personValue(person, entry), 0);
+const investmentTotal = (entry, family = REAL_FAM) => investmentsForFamily(family, entry).reduce((total, investment) => total + investmentValue(investment, entry), 0);
 const kidsTotal = (entry, family = REAL_FAM) => sumKeys(entry, savingsKeysForEntry(kidsFor(family), entry));
 const customPotTotal = (entry, family = REAL_FAM) => sumKeys(entry, savingsKeysForEntry(potsFor(family), entry));
 const liquideSavingsTotal = (entry, family = REAL_FAM) => {
@@ -1132,11 +1157,12 @@ const nietLiquideSavingsTotal = (entry, family = REAL_FAM) => {
   const pots = savingsKeysForEntry(potsFor(family).filter(pot => pot.liquide !== true), entry);
   return sumKeys(entry, pots) + nietLiquideKidsTotal(entry, family);
 };
-const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + sumKeys(entry, ["spaar", "bux", "ing"]);
-const peopleInleg = (settings, family = REAL_FAM) => sumKeys(settings, family.people.map((person) => person.inlegKey));
+const entryTotal = (entry, family = REAL_FAM) => bufferTotal(entry, family) + kidsTotal(entry, family) + customPotTotal(entry, family) + num(entry, "spaar") + investmentTotal(entry, family);
+const peopleInleg = (settings, family = REAL_FAM, month = null) => (month === null ? activePeople(family.people) : peopleForMonth(family.people, month)).reduce((total, person) => total + personInleg(settings, person), 0);
+const investmentInlegTotal = (settings, family = REAL_FAM, month = null, entry = null) => (month === null ? activeInvestments(investmentsForFamily(family, entry, settings)) : investmentsForMonth(investmentsForFamily(family, entry, settings), month)).reduce((total, investment) => total + investmentInleg(settings, investment), 0);
 const kidsInleg = (settings, family = REAL_FAM) => kidsFor(family).reduce((total, kid) => total + kidInleg(settings, kid), 0);
 const customPotInleg = (settings, family = REAL_FAM) => potsFor(family).reduce((total, pot) => total + potInleg(settings, pot), 0);
-const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family) + kidsInleg(settings, family) + customPotInleg(settings, family) + sumKeys(settings, ["inlegBux", "inlegIng"]);
+const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family) + kidsInleg(settings, family) + customPotInleg(settings, family) + investmentInlegTotal(settings, family);
 
 /* ==================== Lokale opslag (cache, werkt altijd) ==================== */
 const STORAGE_KEY = "financiele-hub-v7";
@@ -1210,14 +1236,16 @@ const eKey = e => `${e.jaar}-${e.maand}`;
 
 function normEntry(e, family = REAL_FAM){
   const entry = {
+    ...e,
     id: e.id ?? uid(), jaar: e.jaar ?? new Date().getFullYear(), maand: e.maand ?? new Date().getMonth() + 1,
-    spaar: num(e, "spaar"), bux: num(e, "bux"), ing: num(e, "ing"),
+    spaar: num(e, "spaar"),
     updatedAt: e.updatedAt ?? 0, door: e.door ?? null,
     comments: Array.isArray(e.comments) ? e.comments.slice() : [],
     deletedComments: Array.isArray(e.deletedComments) ? e.deletedComments.slice() : [],
   };
   if(e.potsUpdatedAt !== undefined) entry.potsUpdatedAt = Number(e.potsUpdatedAt) || 0;
   for (const person of family.people || PEOPLE) entry[person.entryKey] = num(e, person.entryKey);
+  for (const investment of investmentsForFamily(family, e)) entry[investment.entryKey] = num(e, investment.entryKey);
   for (const kid of kidsFor(family)) entry[kid.key] = num(e, kid.key);
   for (const pot of potsFor(family)) entry[pot.entryKey] = num(e, pot.entryKey);
   return entry;
@@ -1228,14 +1256,17 @@ function loadLocal(){
     if(raw){
       const p = JSON.parse(raw);
       if(Array.isArray(p.entries) && p.settings){
+        const collections = migrateCollections(p, {}, CONFIG).state;
         const verwijderdePots = p.verwijderdePots || {}, verwijderdeKids = p.verwijderdeKids || {};
         const pots = normPots(Array.isArray(p.pots) ? p.pots : CONFIG.pots).filter(pot => !isDeleted(pot, verwijderdePots));
         const kids = normKids(Array.isArray(p.kids) ? p.kids : CONFIG.kids).filter(kid => !isDeleted(kid, verwijderdeKids));
-        const family = {...REAL_FAM, pots, kids};
+        const family = {...REAL_FAM, people:collections.people, investments:collections.investments, pots, kids};
         return {
           entries: p.entries.map(e=>normEntry(e, family)),
           settings: {...DEFAULT_SETTINGS, ...p.settings},
           settingsUpdatedAt: p.settingsUpdatedAt ?? 0,
+          people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt,
+          investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt,
           pots, potsUpdatedAt:p.potsUpdatedAt ?? 0, verwijderdePots,
           kids, kidsUpdatedAt:p.kidsUpdatedAt ?? 0, verwijderdeKids,
           vooruit: p.vooruit ? normEntry(p.vooruit, family) : null,
@@ -1246,9 +1277,12 @@ function loadLocal(){
       }
     }
   }catch(e){/* opslag niet beschikbaar */}
+  const collections = migrateCollections({}, {}, CONFIG).state;
   const pots = normPots(CONFIG.pots), kids = normKids(CONFIG.kids);
-  const family = {...REAL_FAM, pots, kids};
+  const family = {...REAL_FAM, people:collections.people, investments:collections.investments, pots, kids};
   return { entries: DEFAULT_ENTRIES.map(e=>normEntry({...e, updatedAt:1}, family)), settings: {...DEFAULT_SETTINGS}, settingsUpdatedAt: 1,
+    people:collections.people, peopleUpdatedAt:collections.peopleUpdatedAt,
+    investments:collections.investments, investmentsUpdatedAt:collections.investmentsUpdatedAt,
     pots, potsUpdatedAt:0, verwijderdePots:{}, kids, kidsUpdatedAt:0, verwijderdeKids:{},
     releases: laadLegacyReleases(), releasesUpdatedAt: 0 };
 }
@@ -1256,6 +1290,8 @@ function saveLocal(state){
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
+      people:state.people || [], peopleUpdatedAt:state.peopleUpdatedAt || 0,
+      investments:state.investments || [], investmentsUpdatedAt:state.investmentsUpdatedAt || 0,
       pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, verwijderdePots:state.verwijderdePots || {},
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
@@ -1332,6 +1368,10 @@ function mergeCustomSettings(local, remote, localPots, remotePots, pots){
   };
 }
 function mergeStates(local, remote){
+  const localCollections = migrateCollections(local, {}, CONFIG).state;
+  const remoteCollections = migrateCollections(remote, {}, CONFIG).state;
+  const people = mergePeople(localCollections.people, remoteCollections.people);
+  const investments = mergeInvestments(localCollections.investments, remoteCollections.investments);
   const verwijderdePots = mergeDeletions(local.verwijderdePots, remote.verwijderdePots);
   const verwijderdeKids = mergeDeletions(local.verwijderdeKids, remote.verwijderdeKids);
   const localPots = mergePots(Array.isArray(local.pots) ? local.pots : CONFIG.pots, [], verwijderdePots);
@@ -1340,9 +1380,9 @@ function mergeStates(local, remote){
   const localKids = mergeKids(Array.isArray(local.kids) ? local.kids : CONFIG.kids, [], verwijderdeKids);
   const remoteKids = mergeKids([], remote.kids, verwijderdeKids);
   const kids = mergeKids(localKids, remoteKids, verwijderdeKids);
-  const family = {...REAL_FAM, pots, kids};
+  const family = {...REAL_FAM, people, investments, pots, kids};
   const map = {};
-  for(const e of local.entries) map[eKey(e)] = normEntry(e, family);
+  for(const e of (local.entries || [])) map[eKey(e)] = normEntry(e, family);
   for(const e of (remote.entries||[])){
     const r = normEntry(e, family);
     const cur = map[eKey(r)];
@@ -1354,14 +1394,14 @@ function mergeStates(local, remote){
       comments: mergeComments(cur.comments, r.comments, cur.deletedComments, r.deletedComments),
     };
   }
-  // verwijder-markeringen: maand-key -> tijdstip van verwijderen;
-  // alleen entries met een oudere updatedAt blijven geblokkeerd (later opnieuw aangemaakte maanden gelden gewoon)
   const verwijderd = { ...(local.verwijderd||{}) };
   for(const [k, t] of Object.entries(remote.verwijderd||{})) verwijderd[k] = Math.max(verwijderd[k]||0, t||0);
   const entries = Object.values(map)
     .filter(e=>!((verwijderd[eKey(e)]||0) > (e.updatedAt||0)))
     .sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
-  const savings = mergeCustomSettings(local, remote, [...localKids, ...localPots], [...remoteKids, ...remotePots], [...kids, ...pots]);
+  const savings = mergeCustomSettings(localCollections, remoteCollections, [...localKids, ...localPots], [...remoteKids, ...remotePots], [...kids, ...pots]);
+  savings.settings = mergeAccountSettings(localCollections, remoteCollections, localCollections.people, remoteCollections.people, people, savings.settings);
+  savings.settings = mergeAccountSettings(localCollections, remoteCollections, localCollections.investments, remoteCollections.investments, investments, savings.settings);
   const activeKids = savings.pots.filter(item => item.type === "kid");
   const activePots = savings.pots.filter(item => item.type !== "kid");
   let vooruit = null;
@@ -1371,12 +1411,15 @@ function mergeStates(local, remote){
     const klv = lv.jaar*12+lv.maand, krv = rv.jaar*12+rv.maand;
     vooruit = krv !== klv ? (krv > klv ? rv : lv) : ((rv.updatedAt||0) > (lv.updatedAt||0) ? rv : lv);
   } else vooruit = lv || rv || null;
+  const peopleUpdatedAt = Math.max(localCollections.peopleUpdatedAt || 0, remoteCollections.peopleUpdatedAt || 0, ...people.map(person => person.updatedAt || 0));
+  const investmentsUpdatedAt = Math.max(localCollections.investmentsUpdatedAt || 0, remoteCollections.investmentsUpdatedAt || 0, ...investments.map(investment => investment.updatedAt || 0));
   const potsUpdatedAt = Math.max(local.potsUpdatedAt || 0, remote.potsUpdatedAt || 0, ...activePots.map(pot => pot.updatedAt || 0));
   const kidsUpdatedAt = Math.max(local.kidsUpdatedAt || 0, remote.kidsUpdatedAt || 0, ...activeKids.map(kid => kid.updatedAt || 0));
   const releases = mergeReleases(local.releases, remote.releases);
   const releasesUpdatedAt = Math.max(local.releasesUpdatedAt || 0, remote.releasesUpdatedAt || 0, ...releases.map(r => r.tijd || 0));
-  setCustomPots(activePots, verwijderdePots); setKids(activeKids, verwijderdeKids);
-  return { entries, settings:savings.settings, settingsUpdatedAt:savings.settingsUpdatedAt,
+  setPeople(people); setInvestments(investments); setCustomPots(activePots, verwijderdePots); setKids(activeKids, verwijderdeKids);
+  return { entries, settings:savings.settings, settingsUpdatedAt:Math.max(savings.settingsUpdatedAt, peopleUpdatedAt, investmentsUpdatedAt),
+    people, peopleUpdatedAt, investments, investmentsUpdatedAt,
     pots:activePots, potsUpdatedAt, verwijderdePots, kids:activeKids, kidsUpdatedAt, verwijderdeKids, vooruit, verwijderd,
     releases, releasesUpdatedAt };
 }
@@ -1390,6 +1433,8 @@ async function sync(){
     const remote = await res.json();
     const merged = mergeStates(state, remote);
     state = merged;
+    state.people = setPeople(state.people);
+    state.investments = setInvestments(state.investments);
     state.pots = setCustomPots(state.pots, state.verwijderdePots);
     state.kids = setKids(state.kids, state.verwijderdeKids);
     saveLocal(state);
@@ -1398,6 +1443,8 @@ async function sync(){
       method:"POST",
       headers:{ "Content-Type":"application/json" },
       body: JSON.stringify({ entries: state.entries, settings: state.settings, settingsUpdatedAt: state.settingsUpdatedAt,
+      people:state.people || [], peopleUpdatedAt:state.peopleUpdatedAt || 0,
+      investments:state.investments || [], investmentsUpdatedAt:state.investmentsUpdatedAt || 0,
       pots: state.pots || [], potsUpdatedAt: state.potsUpdatedAt || 0, verwijderdePots:state.verwijderdePots || {},
       kids: state.kids || [], kidsUpdatedAt: state.kidsUpdatedAt || 0, verwijderdeKids:state.verwijderdeKids || {},
       vooruit: state.vooruit || null,
@@ -1423,9 +1470,11 @@ function touchSettings(){ state.settingsUpdatedAt = now(); pushSoon(); }
 
 /* ==================== Rekengedeelte ==================== */
 function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
-  const people = family.people;
-  const buffers = people.map((person) => num(vorige, person.entryKey));
-  const inlegs = people.map((person) => num(settings, person.inlegKey));
+  const targetMonth = monthIndex(jaar, maand);
+  const people = peopleForMonth(family.people || [], targetMonth);
+  const investments = investmentsForFamily(family, vorige, settings).filter(investment => activeForMonth(investment, targetMonth));
+  const buffers = people.map((person) => personValue(person, vorige));
+  const inlegs = people.map((person) => personInleg(settings, person));
   const totaal = buffers.reduce((sum, value) => sum + value, 0);
   const inlegTotaal = inlegs.reduce((sum, value) => sum + value, 0);
   let naarSpaar = 0;
@@ -1444,16 +1493,15 @@ function expectedNext(vorige, settings, jaar, maand, family = REAL_FAM){
   const result = {
     id: uid(), jaar, maand,
     spaar: Math.round(num(vorige, "spaar") + naarSpaar),
-    bux: num(vorige, "bux") + num(settings, "inlegBux"),
-    ing: num(vorige, "ing") + num(settings, "inlegIng"),
     updatedAt: 0, door: null, comments: [], deletedComments: [],
   };
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
+  investments.forEach(investment => { result[investment.entryKey] = investmentValue(investment, vorige) + investmentInleg(settings, investment); });
   kidsFor(family).forEach((kid) => {
-    result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, monthIndex(jaar, maand), false);
+    result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, targetMonth, false);
   });
   potsFor(family).forEach((pot) => {
-    result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, monthIndex(jaar, maand), false);
+    result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, targetMonth, false);
   });
   return result;
 }
@@ -1477,7 +1525,7 @@ function komendeInlegMaand(settings, entries){
 function zorgVooruit(D, bewaar, family = REAL_FAM){
   const km = komendeInlegMaand(D.settings, D.entries);
   const bestaand = bewaar ? state.vooruit : D.vooruit;
-  const potRevision = Math.max(Number(D.potsUpdatedAt) || 0, Number(D.kidsUpdatedAt) || 0);
+  const potRevision = Math.max(Number(D.potsUpdatedAt) || 0, Number(D.kidsUpdatedAt) || 0, Number(D.peopleUpdatedAt) || 0, Number(D.investmentsUpdatedAt) || 0);
   const laatste = D.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand)).pop();
   const zelfdeMaand = bestaand && bestaand.jaar===km.jaar && bestaand.maand===km.maand;
   if(zelfdeMaand && (Number(bestaand.potsUpdatedAt) || 0) === potRevision) return bestaand;
@@ -1499,9 +1547,7 @@ function zorgVooruit(D, bewaar, family = REAL_FAM){
 
 function potVooruit(start, settings, family = REAL_FAM){
   const r = num(settings, "rendement") / 100 / 12;
-  const inlegTotaal = peopleInleg(settings, family);
-  let buffer = bufferTotal(start, family), spaar = num(start, "spaar"),
-      belegd = num(start, "bux") + num(start, "ing");
+  let buffer = bufferTotal(start, family), spaar = num(start, "spaar"), belegd = investmentTotal(start, family);
   const familyKids = kidsFor(family);
   const kidAmounts = familyKids.map((kid) => savingsValue(kid, start));
   const kidOpgenomen = kidAmounts.map(() => false);
@@ -1517,10 +1563,15 @@ function potVooruit(start, settings, family = REAL_FAM){
   const out = [];
   const t0 = start.jaar * 12 + (start.maand - 1);
   const tEnd = num(settings, "pensioenJaar") * 12 + 11;
+  const archiveEvents = [...(family.people || []), ...investmentsForFamily(family, start, settings)]
+    .filter(record => record.archive && record.archive.jaar && record.archive.maand)
+    .map(record => ({record, index:monthIndex(record.archive.jaar, record.archive.maand), person:(family.people || []).some(person => person.id === record.id)}))
+    .filter(event => event.index > t0);
   for(let t = t0; t <= tEnd; t++){
     const jaar = Math.floor(t/12), maand = (t%12)+1;
     if(t > t0){
-      belegd = belegd * (1 + r) + num(settings, "inlegBux") + num(settings, "inlegIng");
+      belegd = belegd * (1 + r) + investmentInlegTotal(settings, family, t, start);
+      const inlegTotaal = peopleInleg(settings, family, t);
       const bufferDoel = num(settings, "bufferDoel");
       if(buffer < bufferDoel){
         const ruimte = bufferDoel - buffer;
@@ -1557,6 +1608,24 @@ function potVooruit(start, settings, family = REAL_FAM){
       if(stortingSpaar) spaar += stortingSpaar;
       if(opnSpaar)   spaar   = Math.max(0, spaar   - opnSpaar);
       if(opnBuffer)  buffer  = Math.max(0, buffer  - opnBuffer);
+      for(const event of archiveEvents.filter(candidate => candidate.index === t)){
+        const details = event.record.archive;
+        const amount = Math.max(0, Number(details.amount) || 0);
+        if(event.person) buffer = Math.max(0, buffer - amount);
+        else belegd = Math.max(0, belegd - amount);
+        const destination = details.destination;
+        if(!destination) continue;
+        if(destination.type === "savings") spaar += amount;
+        else if(destination.type === "person") buffer += amount;
+        else if(destination.type === "investment") belegd += amount;
+        else if(destination.type === "pot"){
+          const index = customPots.findIndex(pot => pot.id === destination.id);
+          if(index >= 0) potAmounts[index] += amount;
+        }else if(destination.type === "kid"){
+          const index = familyKids.findIndex(kid => kid.id === destination.id);
+          if(index >= 0) kidAmounts[index] += amount;
+        }
+      }
     }
     const isForecast = t > t0;
     const kids = kidAmounts.reduce((sum, value) => sum + value, 0);
@@ -1605,24 +1674,25 @@ function pensioenPrognose(projection, settings, family = REAL_FAM){
 }
 
 function csvHeader(family = REAL_FAM){
-  return ["jaar", "maand", ...(family.people || PEOPLE).map((person) => person.csvKey), "spaar", "bux", "ing",
+  return ["jaar", "maand", ...(family.people || PEOPLE).map((person) => person.csvKey), "spaar",
+    ...investmentsForFamily(family).map((investment) => investment.csvKey),
     ...kidsFor(family).map((kid) => kid.csvKey), ...potsFor(family).map((pot) => pot.csvKey)].join(";");
 }
 function parseCsv(text, family = REAL_FAM){
   const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const rows = [];
   const people = family.people || PEOPLE, kids = kidsFor(family), pots = potsFor(family);
+  const investments = investmentsForFamily(family);
   const splitLine = line => line.split(/[;,\t]/).map(p=>p.trim());
   const header = lines.length ? splitLine(lines[0]) : [];
   const hasHeader = String(header[0]).toLowerCase() === "jaar" && String(header[1]).toLowerCase() === "maand";
-  const fullColumns = 2 + people.length + 3 + kids.length + pots.length;
   for(let lineIndex=0; lineIndex<lines.length; lineIndex++){
     if(hasHeader && lineIndex === 0) continue;
     const parts = splitLine(lines[lineIndex]);
-    if(parts.length < 6) continue;
+    if(parts.length < 3) continue;
     if(isNaN(Number(parts[0])) || String(parts[1]).toLowerCase()==="maand") continue;
     const vals = parts.map(p=>Number(p.replace(",",".")));
-    if(vals.slice(0,6).some(isNaN)) continue;
+    if(vals.slice(0,2).some(isNaN)) continue;
     const row = { id:uid(), jaar:vals[0], maand:vals[1], updatedAt:0, door:null, comments:[], deletedComments:[] };
     if(hasHeader){
       const valueFor = key => {
@@ -1630,25 +1700,17 @@ function parseCsv(text, family = REAL_FAM){
         return index >= 0 ? vals[index] || 0 : 0;
       };
       for(const person of people) row[person.entryKey] = valueFor(person.csvKey);
-      row.spaar = valueFor("spaar"); row.bux = valueFor("bux"); row.ing = valueFor("ing");
+      row.spaar = valueFor("spaar");
+      for(const investment of investments) row[investment.entryKey] = valueFor(investment.csvKey);
       for(const kid of kids) row[kid.key] = valueFor(kid.csvKey);
       for(const pot of pots) row[pot.entryKey] = valueFor(pot.csvKey);
-    }else if(parts.length >= fullColumns){
+    }else{
       let index = 2;
       for(const person of people) row[person.entryKey] = vals[index++] || 0;
       row.spaar = vals[index++] || 0;
-      row.bux = vals[index++] || 0;
-      row.ing = vals[index++] || 0;
+      for(const investment of investments) row[investment.entryKey] = vals[index++] || 0;
       for(const kid of kids) row[kid.key] = vals[index++] || 0;
       for(const pot of pots) row[pot.entryKey] = vals[index++] || 0;
-    }else{
-      if(people[0]) row[people[0].entryKey] = vals[2] || 0;
-      if(people[1]) row[people[1].entryKey] = 0;
-      row.spaar = vals[3] || 0;
-      row.bux = vals[4] || 0;
-      row.ing = vals[5] || 0;
-      kids.forEach((kid, index) => { row[kid.key] = vals[6 + index] || 0; });
-      pots.forEach((pot, index) => { row[pot.entryKey] = vals[6 + kids.length + index] || 0; });
     }
     rows.push(normEntry(row, family));
   }
@@ -1659,7 +1721,8 @@ function toCsv(entries, family = REAL_FAM){
     .map(e=>[
       e.jaar, e.maand,
       ...(family.people || PEOPLE).map((person) => num(e, person.entryKey)),
-      num(e, "spaar"), num(e, "bux"), num(e, "ing"),
+      num(e, "spaar"),
+      ...investmentsForFamily(family, e).map((investment) => num(e, investment.entryKey)),
       ...kidsFor(family).map((kid) => num(e, kid.key)),
       ...potsFor(family).map((pot) => num(e, pot.entryKey)),
     ].join(";"));
@@ -1783,6 +1846,8 @@ function wireTooltips(){
 
 /* ==================== App-state en UI ==================== */
 let state = loadLocal();
+state.people = setPeople(state.people);
+state.investments = setInvestments(state.investments);
 state.pots = setCustomPots(state.pots, state.verwijderdePots);
 state.kids = setKids(state.kids, state.verwijderdeKids);
 let tab = "overzicht";
@@ -1918,6 +1983,9 @@ let pensioenEdit = false;
 let beheerPot = null, beheerDraft = null, laatsteSavingsItems = [];
 let bufferBeheerOpen = false, bufferBeheerDraft = null;
 let potFormOpen = false, potSaving = false;
+let investmentFormOpen = false, investmentSaving = false, investmentError = "";
+let investmentForm = {naam:"", inleg:"0", kleur:""};
+let archiveTarget = null, archiveChoice = "", archiveDestination = "", archiveError = "";
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
   return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid, historieVoorAanmaak:false};
@@ -2432,6 +2500,200 @@ async function verwijderSavingsItem(type, id){
 function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 
+function toggleInvestmentForm(){
+  investmentFormOpen = !investmentFormOpen;
+  investmentError = "";
+  if(investmentFormOpen) investmentForm = {naam:"", inleg:"0", kleur:""};
+  render();
+}
+function setInvestmentFormVeld(key, value){
+  investmentForm[key] = value;
+  investmentError = "";
+}
+function renderInvestmentFormPopup(){
+  return `<div class="welcome-overlay" onclick="if(event.target===this)toggleInvestmentForm()">
+    <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="Beleggingsrekening toevoegen">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h2 class="welcome-title">Beleggingsrekening toevoegen</h2>
+        <button class="sluit" onclick="toggleInvestmentForm()" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="space" style="margin-top:.7rem">
+        <div><label for="investment-naam">Naam</label>
+          <input id="investment-naam" type="text" maxlength="60" value="${esc(investmentForm.naam)}" placeholder="Bijvoorbeeld Meesman" oninput="setInvestmentFormVeld('naam',this.value)"></div>
+        <div><label for="investment-inleg">Maandelijkse inleg</label>
+          <input id="investment-inleg" type="number" min="0" step="10" value="${esc(investmentForm.inleg)}" oninput="setInvestmentFormVeld('inleg',this.value)"></div>
+        <div><label for="investment-kleur">Kleur</label>
+          <select id="investment-kleur" onchange="setInvestmentFormVeld('kleur',this.value)">
+            <option value="">Automatisch</option>
+            ${POT_COLORS.map(kleur => `<option value="${kleur}" ${investmentForm.kleur===kleur?"selected":""}>${kleur}</option>`).join("")}
+          </select></div>
+      </div>
+      <p class="muted" style="font-size:.75rem">De rekening is niet liquide en gebruikt het algemene rendement in de prognose. De actuele stand kun je daarna in het maandoverzicht invullen.</p>
+      ${investmentError?`<div class="msg">${esc(investmentError)}</div>`:""}
+      <div class="flexrow" style="gap:.5rem;margin-top:.7rem">
+        <button class="btn outline" style="flex:1" onclick="toggleInvestmentForm()">Annuleren</button>
+        <button class="btn green" style="flex:1" onclick="addInvestment()" ${investmentSaving?"disabled":""}>${investmentSaving?"Toevoegen…":"Toevoegen"}</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function addInvestment(){
+  const naam = investmentForm.naam.trim();
+  const inleg = Number(investmentForm.inleg);
+  if(!naam || naam.length > 60){ investmentError = "Vul een geldige naam van maximaal 60 tekens in."; render(); return; }
+  if(!Number.isFinite(inleg) || inleg < 0){ investmentError = "De maandelijkse inleg moet nul of hoger zijn."; render(); return; }
+  if(investmentForm.kleur && !isHexColor(investmentForm.kleur)){ investmentError = "Kies een geldige kleur."; render(); return; }
+  const timestamp = now();
+  const investment = normalizeInvestment({
+    id:`investment_${uid()}${uid()}`, naam, inleg,
+    kleur:investmentForm.kleur || kiesVrijePotKleur(),
+    createdAt:timestamp, updatedAt:timestamp,
+  });
+  if(!investment){ investmentError = "De beleggingsrekening kon niet worden aangemaakt."; render(); return; }
+  if(demoMode){
+    demoState.family.investments = [...(demoState.family.investments || []), investment];
+    demoState.settings[investment.inlegKey] = inleg;
+    investmentFormOpen = false;
+    msg = "Beleggingsrekening toegevoegd aan de demo.";
+    render(); return;
+  }
+  state.investments = [...(state.investments || []), investment];
+  state.settings = {...state.settings, [investment.inlegKey]:inleg};
+  state.settingsUpdatedAt = timestamp;
+  state.investmentsUpdatedAt = timestamp;
+  state.investments = setInvestments(state.investments);
+  investmentFormOpen = false;
+  investmentForm = {naam:"", inleg:"0", kleur:""};
+  saveLocal(state); pushSoon();
+  msg = "Beleggingsrekening toegevoegd; de wijziging wordt gesynchroniseerd.";
+  render();
+  if(!navigator.onLine) return;
+  investmentSaving = true;
+  try{
+    const res = await fetch("/api/investments", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(investment)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || "Toevoegen mislukt");
+    if(data.state){
+      state = mergeStates(state, data.state);
+      state.people = setPeople(state.people);
+      state.investments = setInvestments(state.investments);
+      state.pots = setCustomPots(state.pots, state.verwijderdePots);
+      state.kids = setKids(state.kids, state.verwijderdeKids);
+      saveLocal(state);
+    }
+    msg = "Beleggingsrekening toegevoegd.";
+  }catch(e){
+    msg = "Server onbereikbaar; de rekening is lokaal bewaard en wordt later gesynchroniseerd.";
+  }finally{
+    investmentSaving = false;
+    render();
+  }
+}
+function archiveSource(){
+  if(!archiveTarget) return null;
+  const list = archiveTarget.type === "investment" ? INVESTMENTS : PEOPLE;
+  const raw = list.find(item => item.id === archiveTarget.id);
+  return archiveTarget.type === "investment" ? normalizeInvestment(raw) : normalizePerson(raw);
+}
+function archivePreview(){
+  const source = archiveSource();
+  if(!source) return null;
+  const km = komendeInlegMaand(state.settings, state.entries);
+  const sorted = state.entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
+  const latest = sorted[sorted.length-1];
+  let entry = state.entries.find(item => item.jaar === km.jaar && item.maand === km.maand);
+  if(!entry && state.vooruit?.jaar === km.jaar && state.vooruit?.maand === km.maand) entry = state.vooruit;
+  if(!entry && latest) entry = expectedNext(latest, state.settings, km.jaar, km.maand, REAL_FAM);
+  if(!entry) entry = {jaar:km.jaar, maand:km.maand};
+  return {source, jaar:km.jaar, maand:km.maand, amount:Math.max(0, num(entry, source.entryKey))};
+}
+function openArchive(type, id){
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  archiveTarget = {type, id};
+  archiveChoice = ""; archiveDestination = ""; archiveError = "";
+  render();
+}
+function closeArchive(){
+  archiveTarget = null; archiveChoice = ""; archiveDestination = ""; archiveError = "";
+  render();
+}
+function setArchiveChoice(value){
+  archiveChoice = value;
+  if(value !== "transfer") archiveDestination = "";
+  archiveError = "";
+  render();
+}
+function setArchiveDestination(value){
+  archiveDestination = value;
+  archiveError = "";
+  render();
+}
+function renderArchivePopup(){
+  const preview = archivePreview();
+  if(!preview) return "";
+  const sourceName = preview.source.naam;
+  const destinations = transferDestinations(REAL_FAM, archiveTarget.type, archiveTarget.id);
+  const typeLabels = {savings:"Spaargeld", person:"Noodbuffer", investment:"Belegging", pot:"Potje", kid:"Kinderpotje"};
+  return `<div class="welcome-overlay">
+    <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="${esc(sourceName)} weghalen">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h2 class="welcome-title">${esc(sourceName)} weghalen</h2>
+        <button class="sluit" onclick="closeArchive()" aria-label="Sluiten">✕</button>
+      </div>
+      <p style="margin-top:.7rem">Er staat <b>${eur(preview.amount)}</b> op deze rekening voor <b>${MAANDEN[preview.maand-1]} ${preview.jaar}</b>. Wat is er met dat geld gebeurd?</p>
+      <div class="space" style="margin-top:.7rem">
+        <label class="optie-rij"><span><input type="radio" name="archive-choice" value="transfer" ${archiveChoice==="transfer"?"checked":""} onchange="setArchiveChoice('transfer')"> Overgeboekt naar een bestaand potje</span></label>
+        ${archiveChoice==="transfer"?`<div><label for="archive-destination">Bestemming</label>
+          <select id="archive-destination" value="${esc(archiveDestination)}" onchange="setArchiveDestination(this.value)">
+            <option value="">Kies een bestemming</option>
+            ${destinations.map(destination => `<option value="${destination.type}:${destination.id}" ${archiveDestination===`${destination.type}:${destination.id}`?"selected":""}>${esc(destination.naam)} · ${typeLabels[destination.type] || "Potje"}</option>`).join("")}
+          </select></div>`:""}
+        <label class="optie-rij"><span><input type="radio" name="archive-choice" value="withdrawn" ${archiveChoice==="withdrawn"?"checked":""} onchange="setArchiveChoice('withdrawn')"> Opgenomen of niet meer ondergebracht in een potje</span></label>
+      </div>
+      <p class="muted" style="font-size:.75rem">${archiveChoice==="transfer"?"Het volledige bedrag wordt eenmalig bij de gekozen bestemming opgeteld. ":"Het bedrag wordt vanaf deze maand niet meer aan een potje toegerekend. "}De rekening telt tot de vorige maand mee en de maandelijkse inleg stopt. Archiveren met een geldverplaatsing vereist een serververbinding.</p>
+      ${archiveError?`<div class="msg">${esc(archiveError)}</div>`:""}
+      <div class="flexrow" style="gap:.5rem;margin-top:.7rem">
+        <button class="btn outline" style="flex:1" onclick="closeArchive()">Annuleren</button>
+        <button class="btn red" style="flex:1" onclick="confirmArchive()" ${!archiveChoice || (archiveChoice==="transfer" && !archiveDestination)?"disabled":""}>Definitief weghalen</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function confirmArchive(){
+  const preview = archivePreview();
+  if(!preview || !archiveTarget) return;
+  if(!archiveChoice || (archiveChoice === "transfer" && !archiveDestination)){
+    archiveError = "Kies wat er met het geld is gebeurd."; render(); return;
+  }
+  if(!navigator.onLine){ archiveError = "Verbind met de server om deze wijziging atomair uit te voeren."; render(); return; }
+  const destination = archiveChoice === "transfer" ? (() => {
+    const separator = archiveDestination.indexOf(":");
+    return {type:archiveDestination.slice(0, separator), id:archiveDestination.slice(separator + 1)};
+  })() : {type:"withdrawn"};
+  const choice = archiveChoice;
+  archiveError = "";
+  try{
+    const res = await fetch(archiveTarget.type === "investment" ? "/api/investments/archive" : "/api/people/archive", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id:archiveTarget.id, jaar:preview.jaar, maand:preview.maand, expectedAmount:preview.amount, destination}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || "Weghalen mislukt");
+    const destinationName = data.archive?.destination?.naam || (choice === "transfer" ? "de gekozen bestemming" : "nergens");
+    state = mergeStates(state, data.state);
+    state.people = setPeople(state.people);
+    state.investments = setInvestments(state.investments);
+    state.pots = setCustomPots(state.pots, state.verwijderdePots);
+    state.kids = setKids(state.kids, state.verwijderdeKids);
+    saveLocal(state);
+    archiveTarget = null; archiveChoice = ""; archiveDestination = "";
+    msg = choice === "withdrawn" ? `${preview.source.naam} is gearchiveerd; het geld is niet meer toegerekend.` : `${eur(preview.amount)} is overgeboekt naar ${destinationName} en ${preview.source.naam} is gearchiveerd.`;
+  }catch(e){
+    archiveError = e.message || "Weghalen mislukt. Er is niets gewijzigd.";
+  }
+  render();
+}
+
 function renderReleaseNotes(){
   const gv = notesVersie || groteVersie(APP_VERSION);
   const notes = RELEASE_NOTES[gv];
@@ -2613,7 +2875,7 @@ function render(){
     const kidsLiquide = kidsFor(FAM).reduce((sum, kid) => sum + (kid.liquide === true ? savingsValue(kid, e) : 0), 0);
     const row = {
       label:`${MAANDEN[e.maand-1]} ${e.jaar}`, tijd:e.jaar*12+e.maand, jaar:e.jaar, maand:e.maand,
-      buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:num(e, "bux")+num(e, "ing"), kids,
+      buffer:bufferTotal(e, FAM), spaar:num(e, "spaar"), belegd:investmentTotal(e, FAM), kids,
       kidsLiquide, kidsNietLiquide:kids-kidsLiquide,
       totaal:entryTotal(e, FAM),
     };
@@ -2636,7 +2898,7 @@ function render(){
     if(isFinite(pKeuze.maanden)) projFiltered = projection.filter(p=>p.jaar*12+p.maand<=lt+pKeuze.maanden);
   }
 
-  const belegdNu = latest ? num(latest, "bux") + num(latest, "ing") : 0;
+  const belegdNu = latest ? investmentTotal(latest, FAM) : 0;
   const liquideNu = latest ? bufferTotal(latest, FAM) + num(latest, "spaar") + liquideSavingsTotal(latest, FAM) : 0;
   const nietLiquideNu = latest ? belegdNu + nietLiquideSavingsTotal(latest, FAM) : 0;
   const totaalNu = latest ? entryTotal(latest, FAM) : 0;
@@ -2707,7 +2969,7 @@ function render(){
       if(crossing(was,nw,1)) out.push(`Noodbuffer vol: vangnet compleet. Vanaf nu schuift de inleg vanzelf naar het spaargeld.`);
     }
     const gates = (was,nw,label)=>{ for(const g of mGrenzen) if(crossing(was,nw,g)) out.push(`${label} door de ${mGrensTxt(g)}.`); };
-    gates(num(p, "bux")+num(p, "ing"), num(e, "bux")+num(e, "ing"), "Beleggingen");
+    gates(investmentTotal(p, FAM), investmentTotal(e, FAM), "Beleggingen");
     gates(num(p, "spaar"), num(e, "spaar"), "Spaarpot");
     gates(mTot(p), mTot(e), "Totaal vermogen");
     return out;
@@ -3101,9 +3363,13 @@ function render(){
         </h3>
         <div class="big" style="color:var(--orange)">${eur(belegdNu)}</div>
         ${beleggingenOpen ? `<div id="beleggingen-details" class="vaste-pot-details">
-          ${[["BUX",latest?latest.bux:0,s.inlegBux],["ING",latest?latest.ing:0,s.inlegIng]].map(b=>`
-            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--orange)"></span><b>${b[0]}</b></span>
-            <span>+${eur(b[2])}/m <b>${eur(b[1])}</b></span></div>`).join("")}
+          ${activeInvestments(FAM.investments).map(investment=>`
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:${investment.kleur}"></span><b>${esc(investment.naam)}</b></span>
+            <span class="flexrow" style="gap:.35rem">+${eur(s[investment.inlegKey] ?? investment.inleg)}/m <b>${eur(latest?investmentValue(investment, latest):0)}</b>
+              <button class="sluit" onclick="openArchive('investment','${investment.id}')" aria-label="${esc(investment.naam)} weghalen">×</button>
+            </span></div>`).join("")}
+          ${activeInvestments(FAM.investments).length ? "" : `<p class="muted" style="font-size:.75rem">Nog geen beleggingsrekeningen toegevoegd.</p>`}
+          <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="toggleInvestmentForm()" aria-haspopup="dialog" aria-expanded="${investmentFormOpen}">+ Beleggingsrekening toevoegen</button>
         </div>` : ""}
         ${infonote("belegd","Dit is jullie pensioenpot voor later. De pensioenindicatie gebruikt de stand in "+s.pensioenJaar+".")}
       </div>
@@ -3337,8 +3603,7 @@ function render(){
       kleur: NOODBUFFER_KLEUR, inlegKey: person.inlegKey,
     })),
     { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
-    { key:"bux",     label:"BUX (belegd)",     kleur:"#FA500F", inlegKey:"inlegBux" },
-    { key:"ing",     label:"ING (belegd)",     kleur:"#FA500F", inlegKey:"inlegIng" },
+    ...activeInvestments(FAM.investments).map((investment) => ({ key:investment.entryKey, label:`${investment.naam} (belegd)`, kleur:investment.kleur, inlegKey:investment.inlegKey, inleg:investment.inleg, type:"investment" })),
     ...kidsFor(FAM).map((kid) => ({ key:kid.key, label:kid.naam, kleur:kid.kleur, inlegKey:kid.inlegKey, doelKey:kid.doelKey, inleg:kid.inleg, type:"kid" })),
     ...potsFor(FAM).map((pot) => ({ key:pot.entryKey, label:pot.naam, kleur:pot.kleur, inlegKey:pot.inlegKey, doelKey:pot.doelKey, inleg:pot.inleg, type:"custom" })),
   ];
@@ -3578,6 +3843,8 @@ function render(){
     ${beheerItem && beheerDraft ? renderBeheerPopup(beheerItem, beheerDraft) : ""}
     ${bufferBeheerOpen && bufferBeheerDraft ? renderBufferBeheerPopup(bufferBeheerDraft) : ""}
     ${potFormPopup}
+    ${investmentFormOpen ? renderInvestmentFormPopup() : ""}
+    ${archiveTarget ? renderArchivePopup() : ""}
     ${detailPopup}
     <div class="header" style="gap:.5rem">
       <div class="flexrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
@@ -3959,7 +4226,7 @@ function saveDetail(){
   if(!detailId) return;
   const e = detailDoel();
   if(!e) return;
-  for(const p of [...PEOPLE.map((person) => person.entryKey), "spaar", "bux", "ing", ...kidsFor().map((kid) => kid.key), ...potsFor().map((pot) => pot.entryKey)]){
+  for(const p of [...PEOPLE.map((person) => person.entryKey), "spaar", ...INVESTMENTS.map((investment) => investment.entryKey), ...kidsFor().map((kid) => kid.key), ...potsFor().map((pot) => pot.entryKey)]){
     const el = document.getElementById("ed-"+p);
     if(el) e[p] = Number(el.value)||0;
   }
@@ -4142,6 +4409,8 @@ window.toggleSeries = toggleSeries;
 window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
 window.setSettings = setSettings;
 window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormType = setPotFormType; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
+window.toggleInvestmentForm = toggleInvestmentForm; window.setInvestmentFormVeld = setInvestmentFormVeld; window.addInvestment = addInvestment;
+window.openArchive = openArchive; window.closeArchive = closeArchive; window.setArchiveChoice = setArchiveChoice; window.setArchiveDestination = setArchiveDestination; window.confirmArchive = confirmArchive;
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;
 window.openDetail = openDetail; window.closeDetail = closeDetail; window.setDetailEdit = setDetailEdit;

@@ -1,0 +1,219 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.FinHubAccounts = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const num = (object, key) => Number(object?.[key]) || 0;
+  const cleanId = value => String(value || "").replace(/[^A-Za-z0-9_]/g, "");
+  const safeKey = (value, fallback) => /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(String(value || "")) ? String(value) : fallback;
+  const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ""));
+  const monthIndex = (jaar, maand) => Number(jaar) * 12 + Number(maand) - 1;
+  const validMonth = (jaar, maand) => Number.isInteger(Number(jaar)) && Number(jaar) >= 1900 && Number(jaar) <= 9999 && Number.isInteger(Number(maand)) && Number(maand) >= 1 && Number(maand) <= 12;
+  const timestampMonth = value => {
+    const date = new Date(Number(value));
+    return Number.isNaN(date.getTime()) ? null : monthIndex(date.getFullYear(), date.getMonth() + 1);
+  };
+  const randomId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
+  function normalizePerson(input, options = {}) {
+    if (!input || typeof input !== "object") return null;
+    const naam = typeof input.naam === "string" ? input.naam.trim() : "";
+    if (!naam || naam.length > 60) return null;
+    let id = cleanId(input.id || input.key);
+    if (!id && options.generateId) id = `person_${(options.randomId || randomId)()}`;
+    if (!id || id.length > 64) return null;
+    const key = safeKey(input.key, id);
+    const entryKey = safeKey(input.entryKey, key.startsWith("person_") ? `buffer_${id}` : `buffer_${key}`);
+    const inlegKey = safeKey(input.inlegKey, `inleg_${key}`);
+    const csvKey = safeKey(input.csvKey, entryKey);
+    const inleg = Number(input.inleg ?? 0);
+    if (!Number.isFinite(inleg) || inleg < 0) return null;
+    if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
+    const timestamp = Number(input.updatedAt) || 0;
+    return {
+      ...input,
+      id, key, naam, entryKey, inlegKey, csvKey,
+      avatarClass:String(input.avatarClass || "person-custom"),
+      kleur:isHexColor(input.kleur) ? input.kleur : "",
+      inleg,
+      createdAt:Number(input.createdAt) || timestamp,
+      updatedAt:timestamp,
+      archivedAt:Number(input.archivedAt) || null,
+      archive:input.archive && typeof input.archive === "object" ? input.archive : null,
+    };
+  }
+
+  function normalizeInvestment(input, options = {}) {
+    if (!input || typeof input !== "object") return null;
+    const naam = typeof input.naam === "string" ? input.naam.trim() : "";
+    if (!naam || naam.length > 60) return null;
+    let id = cleanId(input.id || input.key);
+    if (!id && options.generateId) id = `investment_${(options.randomId || randomId)()}`;
+    if (!id || id.length > 64) return null;
+    const key = safeKey(input.key, id);
+    const entryKey = safeKey(input.entryKey, key);
+    const inlegKey = safeKey(input.inlegKey, `inleg_${key}`);
+    const csvKey = safeKey(input.csvKey, entryKey);
+    const inleg = Number(input.inleg ?? 0);
+    if (!Number.isFinite(inleg) || inleg < 0) return null;
+    if (input.kleur !== undefined && input.kleur !== null && input.kleur !== "" && !isHexColor(input.kleur)) return null;
+    const timestamp = Number(input.updatedAt) || 0;
+    return {
+      ...input,
+      id, key, entryKey, inlegKey, csvKey, naam,
+      type:"investment",
+      kleur:isHexColor(input.kleur) ? input.kleur : "#FA500F",
+      liquide:false,
+      inleg,
+      createdAt:Number(input.createdAt) || timestamp,
+      updatedAt:timestamp,
+      archivedAt:Number(input.archivedAt) || null,
+      archive:input.archive && typeof input.archive === "object" ? input.archive : null,
+    };
+  }
+
+  function mergeRecords(localList, remoteList, normalize) {
+    const map = new Map();
+    for (const raw of Array.isArray(localList) ? localList : []) {
+      const record = normalize(raw);
+      if (record) map.set(record.id, record);
+    }
+    for (const raw of Array.isArray(remoteList) ? remoteList : []) {
+      const record = normalize(raw);
+      if (!record) continue;
+      const current = map.get(record.id);
+      if (!current || record.updatedAt >= current.updatedAt) map.set(record.id, record);
+    }
+    return [...map.values()];
+  }
+
+  const mergePeople = (localList, remoteList) => mergeRecords(localList, remoteList, normalizePerson);
+  const mergeInvestments = (localList, remoteList) => mergeRecords(localList, remoteList, normalizeInvestment);
+  const activePeople = list => (Array.isArray(list) ? list : []).map(item => normalizePerson(item)).filter(person => person && !person.archivedAt);
+  const activeInvestments = list => (Array.isArray(list) ? list : []).map(item => normalizeInvestment(item)).filter(investment => investment && !investment.archivedAt);
+
+  function archiveMonth(record) {
+    if (record?.archive && validMonth(record.archive.jaar, record.archive.maand)) return monthIndex(record.archive.jaar, record.archive.maand);
+    return record?.archivedAt ? timestampMonth(record.archivedAt) : null;
+  }
+
+  function activeForMonth(record, index) {
+    if (!record) return false;
+    if (index === undefined || index === null) return !record.archivedAt;
+    const created = record.createdAt ? timestampMonth(record.createdAt) : null;
+    if (created !== null && index < created) return false;
+    const archived = archiveMonth(record);
+    return archived === null || index < archived;
+  }
+
+  const peopleForMonth = (list, index) => (Array.isArray(list) ? list : []).map(item => normalizePerson(item)).filter(person => person && activeForMonth(person, index));
+  const investmentsForMonth = (list, index) => (Array.isArray(list) ? list : []).map(item => normalizeInvestment(item)).filter(investment => investment && activeForMonth(investment, index));
+  const personValue = (person, entry) => person && activeForMonth(person, entry ? monthIndex(entry.jaar, entry.maand) : undefined) ? num(entry, person.entryKey) : 0;
+  const investmentValue = (investment, entry) => investment && activeForMonth(investment, entry ? monthIndex(entry.jaar, entry.maand) : undefined) ? num(entry, investment.entryKey) : 0;
+  const personInleg = (settings, person) => Math.max(0, Number(settings?.[person?.inlegKey] ?? person?.inleg) || 0);
+  const investmentInleg = (settings, investment) => Math.max(0, Number(settings?.[investment?.inlegKey] ?? investment?.inleg) || 0);
+
+  const legacyInvestmentDefaults = [
+    {id:"legacy_bux", key:"bux", entryKey:"bux", inlegKey:"inlegBux", csvKey:"bux", naam:"BUX", kleur:"#FA500F"},
+    {id:"legacy_ing", key:"ing", entryKey:"ing", inlegKey:"inlegIng", csvKey:"ing", naam:"ING", kleur:"#FA500F"},
+  ];
+
+  function legacyInvestments(base = {}, custom = {}, state = {}) {
+    if (Array.isArray(custom.investments)) return custom.investments.map(item => normalizeInvestment(item)).filter(Boolean);
+    if (Array.isArray(state.investments)) return mergeInvestments([], state.investments);
+    const settings = {...(base.settings || {}), ...(custom.settings || {}), ...(state.settings || {})};
+    const entries = [...(base.entries || []), ...(custom.entries || []), ...(state.entries || [])];
+    const hasCustom = Object.keys(custom || {}).length > 0 && Number(custom.schemaVersion || 0) < 2;
+    const indicated = legacyInvestmentDefaults.some(account => Object.prototype.hasOwnProperty.call(settings, account.inlegKey) || entries.some(entry => Object.prototype.hasOwnProperty.call(entry, account.entryKey)));
+    if (hasCustom || indicated) return legacyInvestmentDefaults.map(account => normalizeInvestment({
+      ...account,
+      inleg:num(settings, account.inlegKey),
+      createdAt:0,
+      updatedAt:0,
+    }));
+    if (Array.isArray(base.investments)) return base.investments.map(item => normalizeInvestment(item)).filter(Boolean);
+    return [];
+  }
+
+  function migrateCollections(state = {}, base = {}, custom = {}) {
+    const source = state && typeof state === "object" ? state : {};
+    const configuredPeople = Array.isArray(custom.people) ? custom.people : (Array.isArray(base.people) ? base.people : []);
+    const people = mergePeople(configuredPeople, Array.isArray(source.people) ? source.people : []);
+    const investments = mergeInvestments(legacyInvestments(base, custom, source), Array.isArray(source.investments) ? source.investments : []);
+    const next = {
+      ...source,
+      schemaVersion:2,
+      people,
+      peopleUpdatedAt:Math.max(Number(source.peopleUpdatedAt) || 0, ...people.map(person => person.updatedAt || 0)),
+      investments,
+      investmentsUpdatedAt:Math.max(Number(source.investmentsUpdatedAt) || 0, ...investments.map(investment => investment.updatedAt || 0)),
+    };
+    const changed = !Array.isArray(source.people) || !Array.isArray(source.investments) || source.schemaVersion !== 2 || JSON.stringify(source.people) !== JSON.stringify(people) || JSON.stringify(source.investments) !== JSON.stringify(investments);
+    return {state:next, changed};
+  }
+
+  function mergeAccountSettings(local, remote, localList, remoteList, mergedList, settings) {
+    const result = {...settings};
+    for (const account of mergedList) {
+      const localAccount = localList.find(candidate => candidate.id === account.id);
+      const remoteAccount = remoteList.find(candidate => candidate.id === account.id);
+      const localSide = {account:localAccount, settings:local.settings};
+      const remoteSide = {account:remoteAccount, settings:remote.settings};
+      const source = !localAccount ? remoteSide : !remoteAccount ? localSide : (remoteAccount.updatedAt >= localAccount.updatedAt ? remoteSide : localSide);
+      const other = source === localSide ? remoteSide : localSide;
+      const differs = !localAccount || !remoteAccount || localAccount.updatedAt !== remoteAccount.updatedAt;
+      const key = account.inlegKey;
+      const primary = source.settings?.[key] ?? source.account?.inleg;
+      const secondary = other.settings?.[key] ?? other.account?.inleg;
+      if (differs ? primary !== undefined : result[key] === undefined) {
+        const value = primary ?? secondary;
+        if (value !== undefined) result[key] = Math.max(0, Number(value) || 0);
+      }
+    }
+    return result;
+  }
+
+  function transferDestinations(family = {}, sourceType = "", sourceId = "") {
+    const destinations = [{type:"savings", id:"spaar", entryKey:"spaar", naam:"Gezamenlijk spaargeld"}];
+    for (const person of activePeople(family.people)) destinations.push({type:"person", id:person.id, entryKey:person.entryKey, naam:person.naam});
+    for (const investment of activeInvestments(family.investments)) destinations.push({type:"investment", id:investment.id, entryKey:investment.entryKey, naam:investment.naam});
+    for (const pot of family.pots || []) destinations.push({type:pot.type === "kid" ? "kid" : "pot", id:pot.id, entryKey:pot.entryKey || pot.key, naam:pot.naam});
+    for (const kid of family.kids || []) destinations.push({type:"kid", id:kid.id, entryKey:kid.entryKey || kid.key, naam:kid.naam});
+    return destinations.filter(destination => !(destination.type === sourceType && destination.id === sourceId));
+  }
+
+  function findTransferDestination(family, destination, sourceType, sourceId) {
+    if (!destination || destination.type === "withdrawn") return null;
+    return transferDestinations(family, sourceType, sourceId).find(candidate => candidate.type === destination.type && candidate.id === destination.id) || undefined;
+  }
+
+  function applyArchiveToEntry(entry, source, destination, amount) {
+    const next = {...entry, [source.entryKey]:0};
+    if (destination) next[destination.entryKey] = num(entry, destination.entryKey) + Math.max(0, Number(amount) || 0);
+    return next;
+  }
+
+  function archiveRecord(record, details) {
+    const destination = details.destination || null;
+    return {
+      ...record,
+      archivedAt:details.timestamp,
+      updatedAt:details.timestamp,
+      archive:{
+        jaar:Number(details.jaar),
+        maand:Number(details.maand),
+        amount:Math.max(0, Number(details.amount) || 0),
+        disposition:destination ? "transfer" : "withdrawn",
+        destination:destination ? {type:destination.type, id:destination.id, entryKey:destination.entryKey, naam:destination.naam} : null,
+      },
+    };
+  }
+
+  return {
+    num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizePerson, normalizeInvestment,
+    mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
+    peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
+    legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination,
+    applyArchiveToEntry, archiveRecord,
+  };
+});

@@ -4,8 +4,9 @@ const vm = require("vm");
 
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+const accountsSource = fs.readFileSync(path.join(root, "public/accounts.js"), "utf8");
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((match) => match[1]).filter(Boolean);
-const clientSource = scripts.join("\n");
+const clientSource = [accountsSource, ...scripts].join("\n");
 
 function makeContext(runtimeConfig, initialStorage = {}) {
   const elements = new Map();
@@ -72,11 +73,14 @@ function makeContext(runtimeConfig, initialStorage = {}) {
   vm.createContext(context);
   vm.runInContext(clientSource, context, { timeout: 5000 });
   context.api = vm.runInContext(`({
-    entryTotal, bufferTotal, kidsTotal, customPotTotal, customPotInleg, totalInleg, expectedNext, potVooruit, pensioenPrognose, pensioenGeboortejaarKey,
+    entryTotal, bufferTotal, investmentTotal, kidsTotal, customPotTotal, customPotInleg, totalInleg, expectedNext, potVooruit, pensioenPrognose, pensioenGeboortejaarKey,
     savingsHistorieActief, savingsValue,
     toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
     normEntry, normPot, normKid, mergeStates, mergePots, mergeKids, csvHeader, getState: () => state, getDemoState: () => demoState,
     potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],
+    getPeople: () => state.people || [], getInvestments: () => state.investments || [], setPeople, setInvestments,
+    activePeople, activeInvestments, transferDestinations, archivePreview, openArchive, closeArchive, setArchiveChoice, setArchiveDestination, confirmArchive,
+    toggleInvestmentForm, setInvestmentFormVeld, addInvestment,
     monthIndex, savingsEndIndex, nextSavingsAmount, savingsPrognose, setSavingsOption, setPotFormOptie, nieuwPotForm,
     isReleaseMilestone, isGroteRelease, shade, getReleases: () => state.releases || [], mergeReleases, normReleases, liquideSavingsTotal, nietLiquideKidsTotal, nietLiquideSavingsTotal,
     inzichtBenchmark, gezondheidSignaal, signedEur, collapseIcon,

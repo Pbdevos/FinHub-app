@@ -33,6 +33,7 @@ module.exports = function createPlanner(deps) {
       if (!st) return;
       const config = loadRuntimeConfig();
       const family = {people: config.people || [], kids: config.kids || [], pots: config.pots || []};
+      if (Array.isArray(config.investments)) family.investments = config.investments;
       let settings = {...(config.settings || {}), ...(st.settings || {})};
       const nu = now();
       const j = nu.getFullYear(), m = nu.getMonth() + 1, d = nu.getDate();
