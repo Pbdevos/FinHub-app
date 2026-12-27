@@ -101,8 +101,11 @@ assert.ok(!releaseFeedHtml.includes(`${appVersion} uitgebracht`), "de huidige pa
 const kerstContext = makeContext(config, { "finhub-thema": "kerst" });
 assert.strictEqual(kerstContext.api.isKerstModus(), true);
 assert.strictEqual(kerstContext.api.getThema(), "kerst");
-assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 14, "feestelijke sneeuw: 14 vlokken");
-assert.ok(kerstContext.elements.get("kerst-sneeuw").children.every(v => v.className === "sneeuwvlok"));
+assert.strictEqual(kerstContext.elements.get("kerst-sneeuw").children.length, 14, "feestelijke sneeuw: 14 witte bolletjes");
+const sneeuwBolletjes = kerstContext.elements.get("kerst-sneeuw").children;
+assert.ok(sneeuwBolletjes.every(v => v.className.split(" ").includes("sneeuwvlok")));
+assert.ok(sneeuwBolletjes.some(v => v.className.split(" ").includes("sneeuwvlok-alt")), "de bolletjes gebruiken twee dwarrelbanen");
+assert.ok(sneeuwBolletjes.every(v => v.textContent === "" && v.style.width === v.style.height && /px$/.test(v.style.width)), "sneeuw bestaat uit ronde CSS-bolletjes zonder vloktekens");
 const discoContext = makeContext(config, { "finhub-thema": "disco" });
 assert.strictEqual(discoContext.api.getThema(), "disco");
 assert.strictEqual(discoContext.elements.get("thema-atmosfeer").children.length, 28, "Disco heeft 28 confettideeltjes");
@@ -121,7 +124,7 @@ for(const theme of ["licht","donker","kerst","roze","lente","ocean","sunset","di
   assert.ok(!html.includes("color:var(--sky)") && !html.includes("color:var(--green)") && !html.includes("color:var(--orange)"), `${theme}: potbedragen gebruiken geen themavariabelen`);
 }
 const pageSource = indexSource;
-const refinementStart = pageSource.indexOf("  body.kerst{\n    --t-bg:#081226");
+const refinementStart = pageSource.indexOf("  body.kerst{\n    --t-bg:#061a38");
 assert.ok(refinementStart >= 0, "de gezamenlijke thema-verfijning is aanwezig");
 const refinementCss = pageSource.slice(refinementStart, pageSource.indexOf("</style>", refinementStart));
 const themeSelectors = {kerst:"body.kerst", roze:"body.thema-roze", lente:"body.thema-lente", ocean:"body.thema-ocean", sunset:"body.thema-sunset", disco:"body.thema-disco"};
@@ -167,15 +170,24 @@ for(const [theme, selector, source] of effectThemes){
   }
 }
 assert.ok(pageSource.includes("body .wrap .card{background-color:var(--panel-base);background-image:radial-gradient("), "alle gewone panelen delen het lichte verloop");
-assert.ok(pageSource.includes("body.kerst .card{background:radial-gradient(") && pageSource.includes("body.thema-disco .card{background:linear-gradient("), "Kerst en Disco behouden hun sterkere paneelverlopen");
+assert.ok(/body\.kerst \.card\{[^}]*background:radial-gradient\(/.test(pageSource) && pageSource.includes("body.thema-disco .card{background:linear-gradient("), "Kerst en Disco behouden hun sterkere paneelverlopen");
 assert.ok(pageSource.includes("body :is(.bar>div,.savings-row-progress>div)::after{") && pageSource.includes("animation:bar-shine var(--bar-shine-duration)"), "alle gevulde balken delen de per thema afgestemde glansanimatie");
 assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
 assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
 assert.ok(pageSource.includes('<div id="thema-atmosfeer" aria-hidden="true"></div>'), "de decoratielaag is altijd aanwezig maar alleen per thema zichtbaar");
+assert.ok(pageSource.includes("--t-bg:#061a38") && pageSource.includes("#164a80"), "Kerst heeft een blauwer hemelverloop");
+assert.ok(pageSource.includes("--kerst-rand:rgba(147,197,253,.18)") && pageSource.includes("border:1px solid var(--kerst-rand)"), "Kerst heeft subtiele kaderranden");
+assert.ok(pageSource.includes("border-top-color:var(--kerst-rand-goud)"), "Kerst-kaders hebben een subtiele gouden bovenrand");
+assert.ok(pageSource.includes("drop-shadow(0 0 8px rgba(255,255,255,.9))") && pageSource.includes("@keyframes kerst-goud{from{opacity:.4}to{opacity:.85}}"), "Kerst-sterren fonkelen prominenter");
+for(const marker of ["@keyframes kerst-dwarrel", "@keyframes kerst-dwarrel-alt", "border-radius:50%;background:rgba(255,255,255,.9)"]){
+  assert.ok(pageSource.includes(marker), `Kerst-sneeuw gebruikt witte dwarrelende bolletjes: ${marker}`);
+}
+assert.ok(!pageSource.includes("@keyframes kerst-val"), "de oude rechte sneeuwval is vervangen");
 for(const marker of ["body.kerst #thema-atmosfeer{background:", "@keyframes roze-drijf", "@keyframes lente-wieg", "@keyframes ocean-rimpel", "@keyframes sunset-gloed", "@keyframes disco-achtergrond", "@keyframes disco-kaart", "@keyframes disco-val-links", "@keyframes bar-shine"]){
   assert.ok(refinementCss.includes(marker), `thema-decoratie en gedeelde glans: ${marker}`);
 }
 assert.ok(refinementCss.includes("@media(prefers-reduced-motion:reduce)") && refinementCss.includes("#thema-atmosfeer::before,#thema-atmosfeer::after"), "alle thema-animaties respecteren reduced motion");
+assert.ok(refinementCss.includes(".sneeuwvlok{display:none}"), "ook de dwarrelende Kerst-bolletjes verdwijnen bij reduced motion");
 assert.ok(refinementCss.includes("body :is(.bar>div,.savings-row-progress>div)::after{display:none}"), "balkglans verdwijnt in elk thema bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco,body.thema-disco *,body.thema-disco *::before,body.thema-disco *::after{animation:none!important;transition:none!important}"), "Disco zet alle animaties en transities stil bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco .disco-confetti{display:none}"), "confetti verdwijnt bij reduced motion");
