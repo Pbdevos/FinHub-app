@@ -21,6 +21,21 @@
   };
   const DOEL_ACTIES = ["markeer", "stop", "opname"];
   const normalizeDoelActie = (value, fallback = "markeer") => DOEL_ACTIES.includes(value) ? value : fallback;
+  const DOEL_BESTEMMING_TYPES = ["savings", "person", "investment", "pot", "kid"];
+  const parseDoelBestemming = value => {
+    const raw = typeof value === "string" ? value : value && typeof value === "object" ? `${value.type || ""}:${value.id || ""}` : "";
+    const separator = raw.indexOf(":");
+    if (separator <= 0) return null;
+    const rawType = raw.slice(0, separator);
+    const type = rawType === "custom" ? "pot" : rawType;
+    const id = cleanId(raw.slice(separator + 1));
+    if (!DOEL_BESTEMMING_TYPES.includes(type) || !id || id.length > 64 || (type === "savings" && id !== "spaar")) return null;
+    return {type, id};
+  };
+  const normalizeDoelBestemming = value => {
+    const destination = parseDoelBestemming(value);
+    return destination ? `${destination.type}:${destination.id}` : "";
+  };
   const accountDoel = (settings, item) => {
     if (!item) return 0;
     const active = item.type === "savings" ? settings?.spaarDoelActief === true : item.doelActief !== false;
@@ -31,6 +46,9 @@
   const accountDoelActie = (item, settings) => normalizeDoelActie(
     item?.type === "savings" ? settings?.spaarDoelActie : item?.doelActie,
     !item || ["kid", "investment", "savings"].includes(item.type) ? "markeer" : "opname",
+  );
+  const accountDoelBestemming = (item, settings) => normalizeDoelBestemming(
+    item?.type === "savings" ? settings?.spaarDoelBestemming : item?.doelBestemming,
   );
   const applyGoal = (current, next, goal, action) => {
     const value = Math.max(0, Number(next) || 0);
@@ -100,6 +118,7 @@
       doel,
       doelActief:input.doelActief === undefined ? doel > 0 : input.doelActief === true || input.doelActief === "true",
       doelActie:normalizeDoelActie(input.doelActie, "markeer"),
+      doelBestemming:normalizeDoelBestemming(input.doelBestemming),
       createdAt:input.createdAt === undefined || input.createdAt === null ? timestamp : Number(input.createdAt) || 0,
       updatedAt:timestamp,
       archivedAt:Number(input.archivedAt) || null,
@@ -226,6 +245,49 @@
     return transferDestinations(family, sourceType, sourceId).find(candidate => candidate.type === destination.type && candidate.id === destination.id) || undefined;
   }
 
+  function goalTransferDestination(family, item, settings, sourceType, sourceId, jaar, maand) {
+    const reference = parseDoelBestemming(accountDoelBestemming(item, settings));
+    if (!reference) return null;
+    const normalizedSource = sourceType === "custom" ? "pot" : sourceType;
+    if (reference.type === normalizedSource && reference.id === sourceId) return null;
+    if (reference.type === "savings") return {type:"savings", id:"spaar", entryKey:"spaar", naam:"Gezamenlijk spaargeld"};
+    const collectionKey = {person:"people", investment:"investments", pot:"pots", kid:"kids"}[reference.type];
+    const record = (family?.[collectionKey] || []).find(candidate => candidate.id === reference.id);
+    if (!record || !activeForMonth(record, monthIndex(jaar, maand))) return null;
+    return {type:reference.type, id:reference.id, entryKey:record.entryKey || record.key, naam:record.naam};
+  }
+
+  function applyGoalTransfers(result, previous, family, settings, candidates, jaar, maand) {
+    if (!candidates.length) return result;
+    const markers = {...(previous?.goalTransfers || {})};
+    const credits = [];
+    for (const candidate of candidates) {
+      const key = candidate.entryKey;
+      const current = Math.max(0, Number(candidate.current) || 0);
+      const next = Math.max(0, Number(candidate.next) || 0);
+      const goal = Math.max(0, Number(candidate.goal) || 0);
+      const carry = Math.max(0, Number(candidate.carry) || 0);
+      if (markers[key]) {
+        result[key] = current + carry;
+        continue;
+      }
+      const destination = goalTransferDestination(family, candidate.item, settings, candidate.type, candidate.id, jaar, maand);
+      if (!destination) {
+        result[key] = current >= goal && goal > 0 ? current + carry : applyGoal(current, next, goal, "stop");
+        continue;
+      }
+      if (goal > 0 && (current >= goal || next >= goal)) {
+        const amount = current >= goal ? current + carry : next;
+        result[key] = 0;
+        markers[key] = {jaar:Number(jaar), maand:Number(maand), amount, destination:{type:destination.type, id:destination.id, entryKey:destination.entryKey, naam:destination.naam}};
+        credits.push({destination, amount});
+      } else result[key] = applyGoal(current, next, goal, "stop");
+    }
+    for (const {destination, amount} of credits) result[destination.entryKey] = num(result, destination.entryKey) + amount;
+    if (Object.keys(markers).length) result.goalTransfers = markers;
+    return result;
+  }
+
   function normalizeCorrections(input) {
     const result = {};
     if (!input || typeof input !== "object" || Array.isArray(input)) return result;
@@ -340,10 +402,10 @@
   }
 
   return {
-    num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, accountDoel, accountDoelActie, applyGoal, spaarGoal,
+    num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, parseDoelBestemming, normalizeDoelBestemming, accountDoel, accountDoelActie, accountDoelBestemming, applyGoal, spaarGoal,
     normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
     peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
-    legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination,
+    legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, goalTransferDestination, applyGoalTransfers,
     normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt,
     applyArchiveToEntry, archiveProjection, archiveRecord,
   };

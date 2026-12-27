@@ -62,7 +62,7 @@ module.exports = function createPlanner(deps) {
         const bestaat = entries.some(e => e.jaar === j && e.maand === m);
         if (!bestaat && laatste && laatsteIndex < j * 12 + m) {
           const vooruitIsActueel = st.vooruit && st.vooruit.jaar === j && st.vooruit.maand === m
-            && (Number(st.vooruit.potsUpdatedAt) || 0) >= Math.max(Number(st.correctiesUpdatedAt) || 0, Number(settings.spaarSettingsUpdatedAt) || 0);
+            && (Number(st.vooruit.potsUpdatedAt) || 0) >= Math.max(Number(st.correctiesUpdatedAt) || 0, Number(settings.spaarSettingsUpdatedAt) || 0, Number(st.potsUpdatedAt) || 0, Number(st.kidsUpdatedAt) || 0, Number(st.peopleUpdatedAt) || 0, Number(st.investmentsUpdatedAt) || 0);
           const klaar = vooruitIsActueel
             ? {...st.vooruit} : expectedNext(laatste, settings, j, m, family, st.correcties);
           klaar.id = crypto.randomBytes(6).toString("hex");

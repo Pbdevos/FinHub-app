@@ -9,7 +9,7 @@ Financiële Hub maakt van losse rekeningen, spaarpotjes en doelen één rustig f
 ## Waarom Financiële Hub?
 
 - **Alles op één plek.** Buffer, spaargeld, beleggingen, spaarpotjes, kinderpotjes en hypotheek komen samen in één overzicht.
-- **Doelen die jullie verder helpen.** Stel per potje de inleg, rente, einddatum en een optioneel doel in. Kies bij een behaald doel voor alleen markeren, stoppen met inleggen of eenmalig opnemen. Ook gezamenlijk spaargeld en beleggingsrekeningen hebben een doel en beheer.
+- **Doelen die jullie verder helpen.** Stel per potje de inleg, rente, einddatum en een optioneel doel in. Kies bij een behaald doel voor doorsparen, stoppen met inleggen of eenmalige overboeking naar een ander potje. Ook gezamenlijk spaargeld en beleggingsrekeningen hebben een doel en beheer.
 - **Direct corrigeren.** Pas de actuele waarde van een potje of van gezamenlijk spaargeld aan zonder de historie te wijzigen. De komende inleg en prognose rekenen direct met de correctie mee.
 - **Inzicht in plaats van giswerk.** Zie het verschil tussen liquide en niet-liquide vermogen, volg de groei en bepaal per potje of het geld direct opneembaar is. Een vergelijking met [Nederlandse medianen](https://opendata.cbs.nl/#/CBS/nl/dataset/83834NED/table) geeft extra context.
 - **Samen, online én offline.** Deel de stand via jullie eigen server, werk offline verder en krijg een melding bij belangrijke mijlpalen.
@@ -55,6 +55,12 @@ Bij het weghalen van een beleggingsrekening, noodbufferrekening, spaarpotje of k
 - **Opgenomen of niet meer ondergebracht:** het actuele saldo wordt vanaf die maand niet meer aan een potje toegerekend.
 
 De rekening of het potje blijft in eerdere maanden zichtbaar. Archiveren vereist een serververbinding en maakt een back-up; in demo-modus blijft de wijziging tijdelijk. Het laatste actieve profiel kan niet worden gearchiveerd.
+
+## Geld overboeken zonder weghalen
+
+Met **Geld in ander potje storten** op een rekeningkaart kies je een bestemming en bedrag. De knop is ook in de compacte weergave beschikbaar. Alleen de actuele stand van bron en bestemming verandert; de historie blijft behouden en de wijziging synchroniseert via de bestaande correcties. Noodbufferrekeningen verwijder je niet langer via een direct kruisje, maar via **beheer → Weghalen**.
+
+Bij **Actie bij behalen doel → Geld in een ander potje storten** kies je ook een bestemming. Bij het behalen van het doel gaat het saldo eenmalig naar dat potje en stopt de eigen inleg. Een vastgelegde doeloverboeking wordt in een latere maand niet herhaald. Bestaande oude opname-acties zonder bestemming behouden hun oude gedrag totdat je een bestemming kiest.
 
 ## Privé en onder jullie controle
 

@@ -16,7 +16,7 @@ const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b62"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b63"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -310,16 +310,26 @@ function archiveEntryFor(current, family, settings, source, sourceType, jaar, ma
   return target;
 }
 
-function archiveDynamicAccount(current, runtime, body, sourceType) {
-  const normalizedType = sourceType === "custom" ? "pot" : sourceType;
-  const collectionKey = {investment:"investments", person:"people", pot:"pots", kid:"kids"}[normalizedType];
-  if (!collectionKey) throw new Error("Dit rekeningtype kan niet worden gearchiveerd.");
-  const family = {
+function currentFamily(current, runtime) {
+  return {
     people:accounts.mergePeople(runtime.people || [], current.people || []),
     investments:accounts.mergeInvestments(runtime.investments || [], current.investments || []),
     pots:mergePots(runtime.pots || [], current.pots || [], current.verwijderdePots),
     kids:mergeKids(runtime.kids || [], current.kids || [], current.verwijderdeKids),
   };
+}
+
+function validateGoalDestination(family, item, sourceType) {
+  if (item.doelActie !== "opname" || !item.doelBestemming) return;
+  const reference = accounts.parseDoelBestemming(item.doelBestemming);
+  if (!reference || !accounts.findTransferDestination(family, reference, sourceType, item.id)) throw new Error("Kies een geldige bestaande bestemming voor de doeloverboeking.");
+}
+
+function archiveDynamicAccount(current, runtime, body, sourceType) {
+  const normalizedType = sourceType === "custom" ? "pot" : sourceType;
+  const collectionKey = {investment:"investments", person:"people", pot:"pots", kid:"kids"}[normalizedType];
+  if (!collectionKey) throw new Error("Dit rekeningtype kan niet worden gearchiveerd.");
+  const family = currentFamily(current, runtime);
   const source = (family[collectionKey] || []).find(item => item.id === cleanId(body.id));
   if (!source) throw new Error("De rekening bestaat niet.");
   if (source.archivedAt) throw new Error("De rekening is al gearchiveerd.");
@@ -409,6 +419,7 @@ const server = http.createServer(async (req, res) => {
       const timestamp = Date.now();
       const investment = accounts.normalizeInvestment({...body, id:body.id || `investment_${crypto.randomBytes(12).toString("hex")}`, createdAt:body.createdAt || timestamp, updatedAt:body.updatedAt || timestamp}, {generateId:true, randomId:() => crypto.randomBytes(12).toString("hex")});
       if (!investment) throw new Error("Vul een geldige naam, kleur en maandelijkse inleg in.");
+      validateGoalDestination(currentFamily(current, loadRuntimeConfig()), investment, "investment");
       current.investments = [...(current.investments || []), investment];
       current.settings = {...(current.settings || {}), [investment.inlegKey]:investment.inleg};
       current.settingsUpdatedAt = timestamp;
@@ -500,6 +511,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ok:true, pot:existing, state:{...current, pots:currentPots}}));
       }
       const pot = validateNewPot(body, [...currentKids, ...currentPots]);
+      validateGoalDestination(currentFamily(current, loadRuntimeConfig()), pot, "pot");
       const timestamp = Date.now();
       const next = {
         ...current,
@@ -579,6 +591,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ok:true, kid:existing, state:{...current, kids:currentKids}}));
       }
       const kid = validateNewKid(body, [...currentKids, ...currentPots]);
+      validateGoalDestination(currentFamily(current, loadRuntimeConfig()), kid, "kid");
       const timestamp = Date.now();
       const next = {
         ...current,

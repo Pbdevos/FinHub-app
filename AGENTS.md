@@ -111,7 +111,8 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - **Noodbuffer**: kaal collapse-pijltje via `toggleBuffer()`; alleen uitgeklapt verschijnen de
   individuele persoonsrijen. Elke persoonsrij heeft een eigen beheerknop voor naam, actuele waarde
   en inleg. Het gezamenlijke bufferdoel blijft via de categorie-beheerknop wijzigen; toevoegen gaat
-  via **Noodbuffer toevoegen** en archiveren via de gedeelde archive-flow.
+  via **Noodbuffer toevoegen** en archiveren via de gedeelde archive-flow. De persoonsrijen hebben
+  geen direct verwijderkruisje; weghalen blijft beschikbaar via **beheer → Weghalen**.
   Alle profiel- en noodbufferweergaven gebruiken altijd `NOODBUFFER_KLEUR`; er is geen kleurkeuze
   en er wordt nooit naar een geboortejaar gevraagd. De informatieknop en -notitie zijn bewust
   weg. Mobiel start ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
@@ -129,8 +130,8 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   beleggingsrijen altijd `BELEGGING_KLEUR` (`#FA500F`), nooit een oude of themakleur.
   Gearchiveerde personen en rekeningen verdwijnen uit deze lijst maar blijven in historische
   maanddetails beschikbaar. Dezelfde `inlegRow()`, `saveInleg()` en `verwijderRekening()`
-  worden in Inleg en beheer gebruikt; beide plekken kunnen inleg wijzigen en dynamische
-  rekeningen weghalen.
+  worden in Inleg en beheer gebruikt; beide plekken kunnen inleg wijzigen. Noodbufferrekeningen
+  hebben in Inleg geen verwijderkruisje en worden alleen via beheer weggehaald.
 - **Statustekst zo kort mogelijk** ("Doel in jul 2026.", "Nodig: € 50/mnd.", "(+€ 120)").
 - **Rente staat altijd klein** als detailrij; overige info zit in de statustekst.
 - Uitgeklapte potjes houden **dezelfde voldoende tussenruimte** via `.potlijst` (gap .75rem,
@@ -139,12 +140,18 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 ## Doelen en gedeelde bediening
 - Spaarpotjes, kinderpotjes, gezamenlijk spaargeld en beleggingsrekeningen hebben een
   optioneel doel. De actie is `markeer`, `stop` of `opname`; nieuwe doelen standaard `markeer`.
-  Legacy algemene potjes migreren naar `opname` met `legacyDoelActie` en legacy kinderpotjes naar
-  `markeer`, zodat bestaand gedrag niet stilletjes verandert. Nieuwe `opname` boekt overal af;
-  alleen het gemarkeerde legacy-pad behoudt de oude komende-inlegweergave. `applyGoal()` mag een saldo bij `stop` nooit
-  verlagen wanneer het al boven het doel staat.
-- `spaarDoel`, `spaarDoelActief` en `spaarDoelActie` sturen gezamenlijk sparen aan. Beleggingen
-  hebben een eigen `doelKey`, `doel`, `doelActief` en `doelActie`.
+  De zichtbare keuzes zijn **Doorsparen**, **Inleg stoppen** en **Geld in een ander potje storten**.
+  Bij `opname` met een geldige `doelBestemming` gaat het saldo eenmalig naar die bestemming en stopt
+  de eigen inleg. `goalTransfers` op de maandentry voorkomt dubbele overboekingen in client, server
+  en prognose. Een oude `opname` zonder bestemming behoudt het legacy-gedrag totdat een bestemming
+  wordt gekozen. Legacy algemene potjes migreren naar `opname` met `legacyDoelActie` en legacy
+  kinderpotjes naar `markeer`. `applyGoal()` mag een saldo bij `stop` nooit verlagen wanneer het al
+  boven het doel staat.
+- **Geld in ander potje storten** staat op elke rekeningkaart, ook in compactweergave. De dialoog
+  vraagt bestemming en bedrag en werkt bron en bestemming atomair bij via `state.correcties`; historie
+  blijft ongewijzigd en synchronisatie gebruikt de bestaande correctiemerge.
+- `spaarDoel`, `spaarDoelActief`, `spaarDoelActie` en `spaarDoelBestemming` sturen gezamenlijk sparen
+  aan. Beleggingen hebben een eigen `doelKey`, `doel`, `doelActief`, `doelActie` en `doelBestemming`.
 - De maandelijkse opname uit beheer is verwijderd, inclusief `spaarOpname` en de bijbehorende
   berekening. Bestaande settings migreren die dode sleutel weg. De afzonderlijke opnamesimulatie
   in de projectie blijft een eigen functie.

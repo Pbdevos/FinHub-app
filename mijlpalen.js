@@ -85,26 +85,53 @@ function expectedNext(vorige, settings, jaar, maand, family, correcties = null){
       naarSpaar = inlegTotaal - ruimte;
     }
   }
+  const goalTransferCandidates = [];
   const goal = accounts.spaarGoal(settings);
-  const spaarNext = num(vorige, "spaar") + naarSpaar + num(settings, "spaarInleg");
+  const spaarItem = {type:"savings", doelKey:"spaarDoel", doel:num(settings, "spaarDoel"), doelActief:settings.spaarDoelActief === true, doelActie:settings.spaarDoelActie};
+  const spaarCurrent = num(vorige, "spaar");
+  const spaarNext = spaarCurrent + naarSpaar + num(settings, "spaarInleg");
+  const spaarRaw = Math.max(0, Math.round(spaarNext));
+  const spaarTransfer = goal.actie === "opname" && Boolean(accounts.accountDoelBestemming(spaarItem, settings));
   const result = {
     id: null, jaar, maand,
-    spaar: Math.max(0, Math.round(accounts.applyGoal(num(vorige, "spaar"), spaarNext, goal.doel, goal.actie))),
+    spaar: spaarTransfer ? spaarRaw : Math.max(0, Math.round(accounts.applyGoal(spaarCurrent, spaarNext, goal.doel, goal.actie))),
     updatedAt: 0, door: null, comments: [], deletedComments: [],
   };
+  if(vorige.goalTransfers) result.goalTransfers = {...vorige.goalTransfers};
+  if(spaarTransfer) goalTransferCandidates.push({item:spaarItem, type:"savings", id:"spaar", entryKey:"spaar", current:spaarCurrent, next:spaarRaw, goal:goal.doel, carry:naarSpaar});
   people.forEach((person, index) => { result[person.entryKey] = Math.round(buffers[index]); });
   investments.forEach(investment => {
     const current = accounts.investmentValue(investment, vorige);
     const next = current + accounts.investmentInleg(settings, investment);
-    result[investment.entryKey] = accounts.applyGoal(current, next, accounts.accountDoel(settings, investment), accounts.accountDoelActie(investment, settings));
+    const action = accounts.accountDoelActie(investment, settings);
+    const transfer = action === "opname" && Boolean(accounts.accountDoelBestemming(investment, settings));
+    result[investment.entryKey] = transfer ? next : accounts.applyGoal(current, next, accounts.accountDoel(settings, investment), action);
+    if(transfer) goalTransferCandidates.push({item:investment, type:"investment", id:investment.id, entryKey:investment.entryKey, current, next, goal:accounts.accountDoel(settings, investment)});
   });
   (family.kids || []).filter(kid => accounts.activeForMonth(kid, targetMonth)).forEach((kid) => {
-    result[kid.key] = nextSavingsAmount(savingsValue(kid, vorige), kid, settings, targetMonth, false);
+    const key = kid.entryKey || kid.key;
+    const current = savingsValue(kid, vorige);
+    const end = savingsEndIndex(kid);
+    const action = accounts.accountDoelActie(kid, settings);
+    const transfer = action === "opname" && Boolean(accounts.accountDoelBestemming(kid, settings)) && (end === null || targetMonth <= end);
+    if(transfer){
+      const next = current + savingsInleg(settings, kid);
+      result[key] = next;
+      goalTransferCandidates.push({item:kid, type:"kid", id:kid.id, entryKey:key, current, next, goal:accounts.accountDoel(settings, kid)});
+    }else result[key] = nextSavingsAmount(current, kid, settings, targetMonth, false);
   });
   (family.pots || []).filter(pot => accounts.activeForMonth(pot, targetMonth)).forEach((pot) => {
-    result[pot.entryKey] = nextSavingsAmount(savingsValue(pot, vorige), pot, settings, targetMonth, false);
+    const current = savingsValue(pot, vorige);
+    const end = savingsEndIndex(pot);
+    const action = accounts.accountDoelActie(pot, settings);
+    const transfer = action === "opname" && Boolean(accounts.accountDoelBestemming(pot, settings)) && (end === null || targetMonth <= end);
+    if(transfer){
+      const next = current + savingsInleg(settings, pot);
+      result[pot.entryKey] = next;
+      goalTransferCandidates.push({item:pot, type:"pot", id:pot.id, entryKey:pot.entryKey, current, next, goal:accounts.accountDoel(settings, pot)});
+    }else result[pot.entryKey] = nextSavingsAmount(current, pot, settings, targetMonth, false);
   });
-  return result;
+  return accounts.applyGoalTransfers(result, vorige, family, settings, goalTransferCandidates, jaar, maand);
 }
 
 function hypoLooptijdMaanden(s){

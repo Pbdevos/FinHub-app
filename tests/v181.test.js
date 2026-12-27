@@ -31,7 +31,8 @@ function testRowsAndAlignment() {
   const context = makeContext(config());
   const html = context.elements.get("app").innerHTML;
   assert.ok(html.includes("toonBeheer('person','personA')"), "elke noodbufferrekening heeft een beheerknop");
-  assert.ok(html.includes("openArchive('person','personA')"), "de bestaande directe noodbufferactie blijft behouden");
+  assert.ok(!html.includes("openArchive('person','personA')"), "noodbufferrekeningen hebben geen direct verwijderkruisje meer");
+  assert.ok(html.includes("openTransfer('person','personA')"), "elke noodbufferrekening heeft een overboekingsknop");
   assert.ok(html.includes("toonBeheer('investment','inv_test1234')"), "beleggingen behouden hun beheerknop");
   assert.ok(!html.includes("openArchive('investment','inv_test1234')"), "beleggingen hebben geen direct verwijderkruisje meer");
   assert.ok(html.includes('class="vaste-pot-acties"'), "vaste potacties hebben een gezamenlijke rechts uitgelijnde container");
@@ -105,14 +106,14 @@ function testLegacyCreationDates() {
 
 function testPatchRelease() {
   const context = makeContext(config());
-  assert.strictEqual(context.api.groteVersie("v1.8.1"), "v1.8");
-  assert.strictEqual(context.api.isGroteRelease("v1.8.1"), false, "een patch is geen grote release");
-  assert.deepStrictEqual(Array.from(context.api.getReleases(), release => release.versie), ["v1.8.1"]);
+  assert.strictEqual(context.api.groteVersie("v1.8.2"), "v1.8");
+  assert.strictEqual(context.api.isGroteRelease("v1.8.2"), false, "een patch is geen grote release");
+  assert.deepStrictEqual(Array.from(context.api.getReleases(), release => release.versie), ["v1.8.2"]);
   context.meerUpdates();
-  assert.ok(!context.elements.get("app").innerHTML.includes("v1.8.1 uitgebracht"), "een patch verschijnt niet als grote update in de feed");
+  assert.ok(!context.elements.get("app").innerHTML.includes("v1.8.2 uitgebracht"), "een patch verschijnt niet als grote update in de feed");
   const source = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
-  assert.ok(source.includes('const APP_VERSION = "v1.8.1"'));
-  assert.ok(source.includes('const BUILD = "b62"'));
+  assert.ok(source.includes('const APP_VERSION = "v1.8.2"'));
+  assert.ok(source.includes('const BUILD = "b63"'));
 }
 
 testRowsAndAlignment();
@@ -120,4 +121,4 @@ testPersonManagement();
 testDemoPersonManagement();
 testLegacyCreationDates();
 testPatchRelease();
-console.log("v1.8.1-tests: OK");
+console.log("v1.8.2-tests: OK");

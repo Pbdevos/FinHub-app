@@ -80,7 +80,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],
     getActivePots: () => activePotsFor(demoMode && demoState ? archiveFamily() : REAL_FAM), getActiveKids: () => activeKidsFor(demoMode && demoState ? archiveFamily() : REAL_FAM),
     getPeople: () => state.people || [], getInvestments: () => state.investments || [], setPeople, setInvestments,
-    activePeople, activeInvestments, transferDestinations, archivePreview, openArchive, closeArchive, setArchiveChoice, setArchiveDestination, confirmArchive,
+    activePeople, activeInvestments, transferDestinations, goalTransferDestination, applyGoalTransfers, accountDoelBestemming, parseDoelBestemming, archivePreview, openArchive, closeArchive, setArchiveChoice, setArchiveDestination, confirmArchive,
     toggleInvestmentForm, setInvestmentFormVeld, addInvestment,
     togglePersonForm, setPersonFormVeld, addPerson,
     monthIndex, savingsEndIndex, nextSavingsAmount, savingsPrognose, setSavingsOption, setPotFormOptie, nieuwPotForm,
@@ -99,6 +99,8 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     getSpaarBeheerDraft: () => spaarBeheerDraft, getSavingsItems: () => laatsteSavingsItems,
     corrigeerActueleWaarde, herstelActueleWaarde, toonSpaarBeheer, sluitSpaarBeheer, setSpaarBeheerVeld, pasSpaarBeheerToe,
     setPushStatus: value => { PUSH.status = value; },
+    openTransfer, closeTransfer, setTransferDestination, setTransferAmount, confirmTransfer, transferSource,
+    getTransferTarget: () => transferTarget, getTransferDestination: () => transferDestination, getTransferAmount: () => transferAmount,
   })`, context);
   return context;
 }
