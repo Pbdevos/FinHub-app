@@ -64,8 +64,11 @@ assert.strictEqual(noCosts.keerJaarkosten, null);
 const {pensioenJaarkosten, pensioenGeboortejaar_personA, pensioenGeboortejaar_personB, ...withoutPensioenSettings} = settings;
 const defaultContext = makeContext({...config, settings:withoutPensioenSettings});
 assert.strictEqual(defaultContext.api.getState().settings.pensioenJaarkosten, 40000);
-assert.strictEqual(defaultContext.api.getState().settings.pensioenGeboortejaar_personA, 1990);
-assert.strictEqual(defaultContext.api.getState().settings.pensioenGeboortejaar_personB, 1990);
+assert.strictEqual(defaultContext.api.getState().settings.pensioenGeboortejaar_personA, null);
+assert.strictEqual(defaultContext.api.getState().settings.pensioenGeboortejaar_personB, null);
+const unknownAge = defaultContext.api.pensioenPrognose(projection, defaultContext.api.getState().settings, family);
+assert.strictEqual(unknownAge.referentieGeboortejaar, null);
+assert.strictEqual(unknownAge.leeftijd, null, "zonder geboortejaar wordt geen leeftijd verzonnen");
 
 context.setTab("projectie");
 let html = context.elements.get("app").innerHTML;

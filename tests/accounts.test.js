@@ -53,6 +53,50 @@ async function testClientInvestments() {
   assert.strictEqual(context.api.getState().settings[added.inlegKey], 40);
   assert.ok(context.elements.get("app").innerHTML.includes("Indexfonds"));
 
+  context.api.openArchive("person", "personA");
+  assert.strictEqual(context.api.archivePreview(), null, "het laatste profiel kan niet worden gearchiveerd");
+  const inlegBeforePerson = context.api.totalInleg(context.api.getState().settings);
+  context.api.setPersonFormVeld("naam", "Sam");
+  context.api.setPersonFormVeld("inleg", "50");
+  await context.api.addPerson();
+  assert.strictEqual(context.api.activePeople(context.api.getPeople()).length, 2);
+  const addedPerson = context.api.getPeople().find(item => item.naam === "Sam");
+  assert.ok(addedPerson);
+  assert.strictEqual(context.api.getState().settings[addedPerson.inlegKey], 50);
+  assert.strictEqual(context.api.getState().settings[`pensioenGeboortejaar_${addedPerson.key}`], null);
+  assert.strictEqual(context.api.totalInleg(context.api.getState().settings) - inlegBeforePerson, 50);
+  assert.ok(context.elements.get("app").innerHTML.includes("+ Inlegger toevoegen"));
+  context.api.openArchive("person", addedPerson.id);
+  assert.ok(context.api.archivePreview());
+  assert.ok(context.elements.get("app").innerHTML.includes("Overgeboekt naar een bestaand potje"));
+  assert.ok(context.elements.get("app").innerHTML.includes("Opgenomen of niet meer ondergebracht in een potje"));
+  context.api.closeArchive();
+
+  context.api.openArchive("investment", "inv_meesman");
+  const preview = context.api.archivePreview();
+  const sourceRecord = context.api.getInvestments().find(item => item.id === "inv_meesman");
+  const clientDestination = {type:"savings", id:"spaar", entryKey:"spaar", naam:"Gezamenlijk spaargeld"};
+  const timestamp = Date.now() + 1000;
+  const archivedRecord = accounts.archiveRecord(sourceRecord, {jaar:preview.jaar, maand:preview.maand, amount:preview.amount, destination:clientDestination, timestamp});
+  const remoteEntry = accounts.applyArchiveToEntry({jaar:preview.jaar, maand:preview.maand, spaar:0, [sourceRecord.entryKey]:preview.amount}, sourceRecord, clientDestination, preview.amount);
+  remoteEntry.updatedAt = timestamp;
+  const remoteState = {...context.api.getState(), investments:context.api.getInvestments().map(item => item.id === sourceRecord.id ? archivedRecord : item), vooruit:remoteEntry};
+  let archiveRequest;
+  context.navigator.onLine = true;
+  context.fetch = async (route, options) => {
+    archiveRequest = {route, options};
+    return {ok:true, json:async () => ({state:remoteState, archive:archivedRecord.archive})};
+  };
+  context.api.setArchiveChoice("transfer");
+  context.api.setArchiveDestination("savings:spaar");
+  await context.api.confirmArchive();
+  assert.strictEqual(archiveRequest.route, "/api/investments/archive");
+  const archiveBody = JSON.parse(archiveRequest.options.body);
+  assert.strictEqual(archiveBody.expectedAmount, preview.amount);
+  assert.deepStrictEqual(archiveBody.destination, {type:"savings", id:"spaar"});
+  assert.strictEqual(context.api.getInvestments().find(item => item.id === sourceRecord.id).archive.destination.type, "savings");
+  assert.ok(context.elements.get("app").innerHTML.includes("is overgeboekt naar Gezamenlijk spaargeld"));
+
   const source = accounts.normalizeInvestment({id:"inv_source", key:"inv_source", entryKey:"inv_source", inlegKey:"inleg_inv_source", csvKey:"inv_source", naam:"Bron", createdAt:0});
   const february = {jaar:2025, maand:2, inv_source:100, spaar:50};
   const march = {jaar:2025, maand:3, inv_source:100, spaar:50};
@@ -139,6 +183,30 @@ async function testServerArchive() {
     const addedBody = JSON.parse(added.body);
     assert.strictEqual(addedBody.investment.naam, "Meesman");
     assert.strictEqual(addedBody.state.settings[addedBody.investment.inlegKey], 25);
+
+    const personTransfer = await request(port, "/api/people/archive", "POST", {id:"personB", jaar:2025, maand:3, expectedAmount:100, destination:{type:"person", id:"personA"}});
+    assert.strictEqual(personTransfer.status, 200, personTransfer.body);
+    state = JSON.parse(personTransfer.body).state;
+    assert.strictEqual(state.vooruit.bufferA, 300);
+    assert.strictEqual(state.vooruit.bufferB, 0);
+    family = {people:state.people, investments:state.investments, kids:[], pots:[]};
+    assert.strictEqual(entryTotal(state.vooruit, family), 1170, "overboeken tussen bufferrekeningen behoudt het totaal");
+    const lastPerson = await request(port, "/api/people/archive", "POST", {id:"personA", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});
+    assert.strictEqual(lastPerson.status, 400, "het laatste profiel blijft beschermd");
+
+    const newPerson = await request(port, "/api/people", "POST", {id:"person_new", naam:"Nieuw", inleg:75, createdAt:1});
+    assert.strictEqual(newPerson.status, 201, newPerson.body);
+    const newPersonBody = JSON.parse(newPerson.body);
+    assert.strictEqual(newPersonBody.state.settings[newPersonBody.person.inlegKey], 75);
+    const secondPersonTransfer = await request(port, "/api/people/archive", "POST", {id:"personA", jaar:2025, maand:3, expectedAmount:300, destination:{type:"person", id:"person_new"}});
+    assert.strictEqual(secondPersonTransfer.status, 200, secondPersonTransfer.body);
+    state = JSON.parse(secondPersonTransfer.body).state;
+    assert.strictEqual(state.vooruit.bufferA, 0);
+    assert.strictEqual(state.vooruit[newPersonBody.person.entryKey], 300);
+    family = {people:state.people, investments:state.investments, kids:[], pots:[]};
+    assert.strictEqual(entryTotal(state.vooruit, family), 1170);
+    const lastNewPerson = await request(port, "/api/people/archive", "POST", {id:"person_new", jaar:2025, maand:3, expectedAmount:300, destination:{type:"withdrawn"}});
+    assert.strictEqual(lastNewPerson.status, 400);
   } finally {
     child.kill("SIGTERM");
     fs.rmSync(dataDir, {recursive:true, force:true});

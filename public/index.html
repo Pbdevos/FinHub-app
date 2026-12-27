@@ -1086,7 +1086,11 @@ const pensioenGeboortejaarKey = person => `pensioenGeboortejaar_${cleanKey(perso
 const personNaamKey = person => `personNaam_${cleanKey(person.key)}`;
 const personKleurKey = person => `personKleur_${cleanKey(person.key)}`;
 const PERSON_KLEUREN = ["#2A9AF0", "#EC4899", "#3AA475", "#FA500F", "#8B5CF6", "#F59E0B", "#EF4444", "#14B8A6", "#6366F1", "#84CC16"];
-const defaultPersonKleur = person => person.avatarClass === "person-a" ? "#2A9AF0" : person.avatarClass === "person-b" ? "#EC4899" : "#64748b";
+const defaultPersonKleur = person => isHexColor(person.kleur) ? person.kleur : person.avatarClass === "person-a" ? "#2A9AF0" : person.avatarClass === "person-b" ? "#EC4899" : "#64748b";
+function personGeboortejaar(settings, person){
+  const value = Number(settings?.[pensioenGeboortejaarKey(person)]);
+  return Number.isInteger(value) && value >= 1900 && value <= new Date().getFullYear() ? value : null;
+}
 function personNaam(person, settings){
   const custom = String(settings?.[personNaamKey(person)] || "").trim().slice(0, 60);
   return custom || person.naam || "Persoon";
@@ -1095,9 +1099,9 @@ function personKleur(person, settings){
   const custom = settings?.[personKleurKey(person)];
   return isHexColor(custom) ? custom : defaultPersonKleur(person);
 }
-for(const person of PEOPLE){
+for(const person of activePeople(PEOPLE)){
   const key = pensioenGeboortejaarKey(person);
-  if(!Number(DEFAULT_SETTINGS[key])) DEFAULT_SETTINGS[key] = 1990;
+  if(DEFAULT_SETTINGS[key] === undefined) DEFAULT_SETTINGS[key] = null;
 }
 function nextSavingsAmount(balance, item, settings, targetMonth, withInterest = true){
   const current = Math.max(0, Number(balance) || 0);
@@ -1647,11 +1651,9 @@ function potVooruit(start, settings, family = REAL_FAM){
 
 function pensioenPrognose(projection, settings, family = REAL_FAM){
   const huidigJaar = new Date().getFullYear();
-  const personen = (family.people || PEOPLE).map(person => {
-    const geboortejaar = Math.min(huidigJaar, Math.max(1900, Math.round(Number(settings[pensioenGeboortejaarKey(person)]) || 1990)));
-    return {person, geboortejaar};
-  });
-  const referentieGeboortejaar = personen.length ? Math.max(...personen.map(item => item.geboortejaar)) : 1990;
+  const personen = activePeople(family.people || PEOPLE).map(person => ({person, geboortejaar:personGeboortejaar(settings, person)}));
+  const bekendeJaren = personen.filter(item => item.geboortejaar !== null).map(item => item.geboortejaar);
+  const referentieGeboortejaar = bekendeJaren.length ? Math.max(...bekendeJaren) : null;
   const pensioenJaar = Math.round(Number(settings.pensioenJaar)) || huidigJaar + 40;
   const pensioenPunt = projection.find(row => row.jaar === pensioenJaar && row.maand === 12)
     || projection.filter(row => row.jaar === pensioenJaar).pop() || null;
@@ -1659,14 +1661,13 @@ function pensioenPrognose(projection, settings, family = REAL_FAM){
   const jaarkosten = amount(settings.pensioenJaarkosten);
   const belegd = pensioenPunt ? num(pensioenPunt, "belegdFc") : null;
   const keerJaarkosten = pensioenPunt && jaarkosten > 0 ? belegd / jaarkosten : null;
-  const pensioenLeeftijd = Math.max(0, pensioenJaar - referentieGeboortejaar);
-  const huidigeLeeftijd = start ? Math.max(0, start.jaar - referentieGeboortejaar) : null;
-  const berekendeLeeftijd = keerJaarkosten !== null ? pensioenLeeftijd - keerJaarkosten : null;
-  const leeftijd = berekendeLeeftijd !== null && huidigeLeeftijd !== null
-    ? Math.max(huidigeLeeftijd, berekendeLeeftijd) : berekendeLeeftijd;
+  const pensioenLeeftijd = referentieGeboortejaar === null ? null : Math.max(0, pensioenJaar - referentieGeboortejaar);
+  const huidigeLeeftijd = start && referentieGeboortejaar !== null ? Math.max(0, start.jaar - referentieGeboortejaar) : null;
+  const berekendeLeeftijd = keerJaarkosten !== null && pensioenLeeftijd !== null ? pensioenLeeftijd - keerJaarkosten : null;
+  const leeftijd = berekendeLeeftijd === null ? null : huidigeLeeftijd === null ? berekendeLeeftijd : Math.max(huidigeLeeftijd, berekendeLeeftijd);
   return {
     personen, referentieGeboortejaar,
-    verschillendeGeboortejaren:new Set(personen.map(item => item.geboortejaar)).size > 1,
+    verschillendeGeboortejaren:new Set(bekendeJaren).size > 1,
     pensioenJaar, pensioenPunt, pensioenLeeftijd, jaarkosten, belegd, keerJaarkosten,
     jarenEerder:keerJaarkosten, leeftijd,
     nuAl:berekendeLeeftijd !== null && huidigeLeeftijd !== null && berekendeLeeftijd <= huidigeLeeftijd,
@@ -1856,15 +1857,17 @@ let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
 let csvText = "", msg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 function huidigeGebruikerKey(){
-  if(PEOPLE.length <= 1) return PEOPLE[0]?.key || "";
+  const people = activePeople(PEOPLE);
+  if(people.length <= 1) return people[0]?.key || "";
   try{
     const saved = localStorage.getItem(IDENTITY_KEY);
-    if(saved && PEOPLE.some(p => p.key === saved)) return saved;
+    if(saved && people.some(p => p.key === saved)) return saved;
   }catch(e){/* opslag niet beschikbaar */}
-  return PEOPLE[0]?.key || "";
+  return people[0]?.key || "";
 }
 function huidigeGebruikerNaam(settings){
-  const person = PEOPLE.find(p => p.key === huidigeGebruikerKey()) || PEOPLE[0];
+  const people = activePeople(PEOPLE);
+  const person = people.find(p => p.key === huidigeGebruikerKey()) || people[0];
   return person ? personNaam(person, settings) : "";
 }
 function setIdentity(key){
@@ -1884,13 +1887,14 @@ function wisselProfiel(){
 function toggleKleurPicker(key){ kleurPickerOpen = kleurPickerOpen === key ? null : key; render(); }
 
 function isNieuweInstallatie(){
-  if(PEOPLE.length === 0) return true;
-  const heeftAangepasteNaam = PEOPLE.some(p => {
+  const people = activePeople(PEOPLE);
+  if(people.length === 0) return true;
+  const heeftAangepasteNaam = people.some(p => {
     const custom = String(state?.settings?.[personNaamKey(p)] || "").trim();
     return custom.length > 0 && custom !== p.naam;
   });
   if(heeftAangepasteNaam) return false;
-  const configNamenZijnPlaceholders = PEOPLE.every(p =>
+  const configNamenZijnPlaceholders = people.every(p =>
     /^Persoon [A-Z]$/i.test(String(p.naam || "").trim()) || !String(p.naam || "").trim()
   );
   return configNamenZijnPlaceholders;
@@ -1921,10 +1925,10 @@ function welcomeStapVolgende(){
     if(!welcomeForm.naam.trim()) return;
     const patch = {};
     const jaar = new Date().getFullYear();
-    if(PEOPLE[0]){
-      patch[personNaamKey(PEOPLE[0])] = welcomeForm.naam.trim().slice(0, 60);
-      if(welcomeForm.geboortejaar) patch[pensioenGeboortejaarKey(PEOPLE[0])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.geboortejaar) || 1990)));
-      if(isHexColor(welcomeForm.kleur)) patch[personKleurKey(PEOPLE[0])] = welcomeForm.kleur;
+    if(activePeople(PEOPLE)[0]){
+      patch[personNaamKey(activePeople(PEOPLE)[0])] = welcomeForm.naam.trim().slice(0, 60);
+      if(welcomeForm.geboortejaar) patch[pensioenGeboortejaarKey(activePeople(PEOPLE)[0])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.geboortejaar))));
+      if(isHexColor(welcomeForm.kleur)) patch[personKleurKey(activePeople(PEOPLE)[0])] = welcomeForm.kleur;
     }
     setSettings(patch);
     welcomeStap = 2;
@@ -1939,10 +1943,10 @@ function welcomeStapVolgende(){
 function welcomeOpslaanEnDoorgaan(){
   const patch = {};
   const jaar = new Date().getFullYear();
-  if(welcomeForm.heeftPartner && PEOPLE[1]){
-    patch[personNaamKey(PEOPLE[1])] = welcomeForm.partnerNaam.trim().slice(0, 60);
-    if(welcomeForm.partnerGeboortejaar) patch[pensioenGeboortejaarKey(PEOPLE[1])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.partnerGeboortejaar) || 1990)));
-    if(isHexColor(welcomeForm.partnerKleur)) patch[personKleurKey(PEOPLE[1])] = welcomeForm.partnerKleur;
+  if(welcomeForm.heeftPartner && activePeople(PEOPLE)[1]){
+    patch[personNaamKey(activePeople(PEOPLE)[1])] = welcomeForm.partnerNaam.trim().slice(0, 60);
+    if(welcomeForm.partnerGeboortejaar) patch[pensioenGeboortejaarKey(activePeople(PEOPLE)[1])] = Math.min(jaar, Math.max(1900, Math.round(Number(welcomeForm.partnerGeboortejaar))));
+    if(isHexColor(welcomeForm.partnerKleur)) patch[personKleurKey(activePeople(PEOPLE)[1])] = welcomeForm.partnerKleur;
   }
   setSettings(patch);
   welcomeStap = 4;
@@ -1986,6 +1990,8 @@ let potFormOpen = false, potSaving = false;
 let investmentFormOpen = false, investmentSaving = false, investmentError = "";
 let investmentForm = {naam:"", inleg:"0", kleur:""};
 let archiveTarget = null, archiveChoice = "", archiveDestination = "", archiveError = "";
+let personFormOpen = false, personSaving = false, personError = "";
+let personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
 function nieuwPotForm(type = "custom"){
   const kid = type === "kid";
   return {type:kid?"kid":"custom", naam:"", doel:"1000", inleg:"50", kleur:"", rente:"0", doelActief:true, einddatumActief:kid, eindJaar:"", eindMaand:"", liquide:!kid, historieVoorAanmaak:false};
@@ -2500,6 +2506,98 @@ async function verwijderSavingsItem(type, id){
 function verwijderPot(id){ return verwijderSavingsItem("custom", id); }
 function verwijderKid(id){ return verwijderSavingsItem("kid", id); }
 
+function togglePersonForm(){
+  personFormOpen = !personFormOpen;
+  personError = "";
+  if(personFormOpen) personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
+  render();
+}
+function setPersonFormVeld(key, value){
+  personForm[key] = value;
+  personError = "";
+}
+function renderPersonFormPopup(){
+  return `<div class="welcome-overlay" onclick="if(event.target===this)togglePersonForm()">
+    <div class="welcome-card pot-form-popup" role="dialog" aria-modal="true" aria-label="Inlegger toevoegen">
+      <div class="flexrow" style="justify-content:space-between;gap:.5rem">
+        <h2 class="welcome-title">Inlegger toevoegen</h2>
+        <button class="sluit" onclick="togglePersonForm()" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="space" style="margin-top:.7rem">
+        <div><label for="person-naam">Naam</label>
+          <input id="person-naam" type="text" maxlength="60" value="${esc(personForm.naam)}" oninput="setPersonFormVeld('naam',this.value)"></div>
+        <div><label for="person-inleg">Maandelijkse inleg in de noodbuffer</label>
+          <input id="person-inleg" type="number" min="0" step="10" value="${esc(personForm.inleg)}" oninput="setPersonFormVeld('inleg',this.value)"></div>
+        <div><label for="person-geboortejaar">Geboortejaar (optioneel)</label>
+          <input id="person-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${esc(personForm.geboortejaar)}" oninput="setPersonFormVeld('geboortejaar',this.value)"></div>
+        <div><label for="person-kleur">Profielkleur</label>
+          <select id="person-kleur" onchange="setPersonFormVeld('kleur',this.value)">
+            <option value="">Automatisch</option>
+            ${PERSON_KLEUREN.map(kleur => `<option value="${kleur}" ${personForm.kleur===kleur?"selected":""}>${kleur}</option>`).join("")}
+          </select></div>
+      </div>
+      ${personError?`<div class="msg">${esc(personError)}</div>`:""}
+      <div class="flexrow" style="gap:.5rem;margin-top:.7rem">
+        <button class="btn outline" style="flex:1" onclick="togglePersonForm()">Annuleren</button>
+        <button class="btn green" style="flex:1" onclick="addPerson()" ${personSaving?"disabled":""}>${personSaving?"Toevoegen…":"Toevoegen"}</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function addPerson(){
+  const naam = personForm.naam.trim();
+  const inleg = Number(personForm.inleg);
+  const geboortejaar = personForm.geboortejaar === "" ? null : Number(personForm.geboortejaar);
+  if(!naam || naam.length > 60){ personError = "Vul een geldige naam van maximaal 60 tekens in."; render(); return; }
+  if(!Number.isFinite(inleg) || inleg < 0){ personError = "De maandelijkse inleg moet nul of hoger zijn."; render(); return; }
+  if(geboortejaar !== null && (!Number.isInteger(geboortejaar) || geboortejaar < 1900 || geboortejaar > new Date().getFullYear())){
+    personError = "Vul een geldig geboortejaar in of laat het veld leeg."; render(); return;
+  }
+  const timestamp = now();
+  const kleur = personForm.kleur || PERSON_KLEUREN[activePeople(PEOPLE).length % PERSON_KLEUREN.length];
+  const person = normalizePerson({id:`person_${uid()}${uid()}`, naam, inleg, kleur, avatarClass:"person-custom", createdAt:timestamp, updatedAt:timestamp});
+  if(!person){ personError = "De inlegger kon niet worden aangemaakt."; render(); return; }
+  const settingsPatch = {[person.inlegKey]:inleg, [pensioenGeboortejaarKey(person)]:geboortejaar, [personKleurKey(person)]:kleur};
+  if(demoMode){
+    demoState.family.people = [...(demoState.family.people || []), person];
+    demoState.settings = {...demoState.settings, ...settingsPatch};
+    personFormOpen = false;
+    msg = "Inlegger toegevoegd aan de demo.";
+    render(); return;
+  }
+  state.people = [...(state.people || []), person];
+  state.settings = {...state.settings, ...settingsPatch};
+  state.settingsUpdatedAt = timestamp;
+  state.peopleUpdatedAt = timestamp;
+  state.people = setPeople(state.people);
+  personFormOpen = false;
+  personForm = {naam:"", inleg:"0", geboortejaar:"", kleur:""};
+  saveLocal(state); pushSoon();
+  msg = "Inlegger toegevoegd; de wijziging wordt gesynchroniseerd.";
+  render();
+  if(!navigator.onLine) return;
+  personSaving = true;
+  try{
+    const res = await fetch("/api/people", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(person)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || "Toevoegen mislukt");
+    if(data.state){
+      state = mergeStates(state, data.state);
+      state.people = setPeople(state.people);
+      state.investments = setInvestments(state.investments);
+      state.pots = setCustomPots(state.pots, state.verwijderdePots);
+      state.kids = setKids(state.kids, state.verwijderdeKids);
+      saveLocal(state);
+    }
+    msg = "Inlegger toegevoegd.";
+  }catch(e){
+    msg = "Server onbereikbaar; de inlegger is lokaal bewaard en wordt later gesynchroniseerd.";
+  }finally{
+    personSaving = false;
+    render();
+  }
+}
+
 function toggleInvestmentForm(){
   investmentFormOpen = !investmentFormOpen;
   investmentError = "";
@@ -2609,6 +2707,7 @@ function archivePreview(){
 }
 function openArchive(type, id){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  if(type === "person" && activePeople(PEOPLE).length <= 1){ msg = "Het laatste profiel kan niet worden weggehaald. Voeg eerst een andere inlegger toe."; render(); return; }
   archiveTarget = {type, id};
   archiveChoice = ""; archiveDestination = ""; archiveError = "";
   render();
@@ -2840,7 +2939,7 @@ function renderWelcomeOverlay(s){
       </div>
       <button type="button" class="welcome-btn-primary" onclick="welcomeOpslaanEnDoorgaan()">Opslaan en doorgaan</button>`;
   } else if(welcomeStap === 4){
-    const personen = PEOPLE.map(p => ({ person:p, naam:personNaam(p, s), kleur:personKleur(p, s) }));
+    const personen = activePeople(PEOPLE).map(p => ({ person:p, naam:personNaam(p, s), kleur:personKleur(p, s) }));
     inhoud = `
       <h2 class="welcome-title">Wie ben jij?</h2>
       <p class="muted" style="font-size:.85rem;margin:0 0 1rem">Kies je profiel om te beginnen.</p>
@@ -2859,7 +2958,10 @@ function renderWelcomeOverlay(s){
 
 function render(){
   const D = demoMode && DEMO ? demoState : state;
-  const FAM = demoMode && DEMO ? {...demoState.family, kids:normKids(demoState.family.kids), pots:normPots(demoState.family.pots)} : REAL_FAM;
+  const FAM = demoMode && DEMO ? {...demoState.family,
+    people:mergePeople(demoState.family.people || [], []),
+    investments:Array.isArray(demoState.family.investments) ? mergeInvestments(demoState.family.investments, []) : INVESTMENTS,
+    kids:normKids(demoState.family.kids), pots:normPots(demoState.family.pots)} : REAL_FAM;
   const KIND_NAMEN = "Kinderpotjes";
   const HYP = demoMode && DEMO ? demoState.hypotheek : {
     origineel: num(D.settings, "hypoOrigineel"), resterend: num(D.settings, "hypoRest"),
@@ -3342,9 +3444,12 @@ function render(){
           <span class="muted" style="font-size:.72rem;font-weight:700">Doel: ${eur(bufferDoel)}</span>
         </div>
         ${bufferOpen ? `<div id="noodbuffer-details" class="vaste-pot-details">
-          ${FAM.people.map((person) => [personNaam(person, s), latest?num(latest, person.entryKey):0, s[person.inlegKey]]).map(p=>`
-            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${p[0]}</b></span>
-            <span>+${eur(p[2])}/m <b>${eur(p[1])}</b></span></div>`).join("")}
+          ${activePeople(FAM.people).map(person=>`
+            <div class="row"><span class="flexrow"><span class="dot" style="width:.5rem;height:.5rem;background:var(--sky-light)"></span><b>${esc(personNaam(person, s))}</b></span>
+            <span class="flexrow" style="gap:.35rem">+${eur(s[person.inlegKey] ?? person.inleg)}/m <b>${eur(latest?personValue(person, latest):0)}</b>
+              <button class="sluit" onclick="openArchive('person','${person.id}')" aria-label="${esc(personNaam(person, s))} weghalen" ${activePeople(FAM.people).length<=1?"disabled title=\"Voeg eerst een ander profiel toe\"":""}>×</button>
+            </span></div>`).join("")}
+          <button class="btn outline" style="width:100%;padding:.45rem;border-style:dashed;font-size:.8rem" onclick="togglePersonForm()" aria-haspopup="dialog" aria-expanded="${personFormOpen}">+ Inlegger toevoegen</button>
         </div>` : ""}
       </div>
       <div class="card vaste-pot">
@@ -3456,7 +3561,9 @@ function render(){
     ? ` · incl. gesimuleerde spaarinleg (${num(s, "stortingSpaarKeren")}× ${eur(num(s, "stortingSpaarBedrag"))} per jaar)` : "";
   const pensioenLeeftijdTekst = pensioen.leeftijd !== null ? `${aantal(pensioen.leeftijd)} jaar` : "—";
   const pensioenKeerTekst = pensioen.keerJaarkosten !== null ? `${aantal(pensioen.keerJaarkosten)}×` : "—";
-  const pensioenDetails = !pensioen.pensioenPunt
+  const pensioenDetails = pensioen.referentieGeboortejaar === null
+    ? "Vul een geldig geboortejaar in om de pensioenleeftijd te berekenen."
+    : !pensioen.pensioenPunt
     ? "Het ingestelde pensioenjaar valt buiten de projectie."
     : pensioen.jaarkosten <= 0 ? "Vul gezamenlijke jaarkosten hoger dan nul in."
     : pensioen.nuAl ? "Nu al haalbaar volgens deze eenvoudige aanname."
@@ -3598,12 +3705,12 @@ function render(){
     </div>`;
 
   const POTJES = [
-    ...FAM.people.map((person) => ({
-      key: person.entryKey, label: `Buffer ${personNaam(person, s)}`,
-      kleur: NOODBUFFER_KLEUR, inlegKey: person.inlegKey,
+    ...(FAM.people || []).map((person) => ({
+      id:person.id, type:"person", key: person.entryKey, label: `Buffer ${personNaam(person, s)}`,
+      kleur: NOODBUFFER_KLEUR, inlegKey: person.inlegKey, archivedAt:person.archivedAt,
     })),
     { key:"spaar",   label:"Spaargeld",        kleur:"#3AA475" },
-    ...activeInvestments(FAM.investments).map((investment) => ({ key:investment.entryKey, label:`${investment.naam} (belegd)`, kleur:investment.kleur, inlegKey:investment.inlegKey, inleg:investment.inleg, type:"investment" })),
+    ...investmentsForFamily(FAM).map((investment) => ({ id:investment.id, key:investment.entryKey, label:`${investment.naam} (belegd)`, kleur:investment.kleur, inlegKey:investment.inlegKey, inleg:investment.inleg, type:"investment", archivedAt:investment.archivedAt })),
     ...kidsFor(FAM).map((kid) => ({ key:kid.key, label:kid.naam, kleur:kid.kleur, inlegKey:kid.inlegKey, doelKey:kid.doelKey, inleg:kid.inleg, type:"kid" })),
     ...potsFor(FAM).map((pot) => ({ key:pot.entryKey, label:pot.naam, kleur:pot.kleur, inlegKey:pot.inlegKey, doelKey:pot.doelKey, inleg:pot.inleg, type:"custom" })),
   ];
@@ -3619,7 +3726,12 @@ function render(){
   const detailVolgende = detailNavIdx >= 0 && detailNavIdx < detailMaanden.length-1 ? detailMaanden[detailNavIdx+1] : null;
   const detailIdx = detailEntry && !detailIsVooruit ? sorted.indexOf(detailEntry) : -1;
   const detailMijlpalen = detailIdx>0 ? mijlPerMaand[detailIdx] : [];
-  const detailPotjes = POTJES.filter(p => {
+  const detailPotjes = !detailEntry ? [] : POTJES.filter(p => {
+    if(p.type === "person" || p.type === "investment"){
+      const list = p.type === "person" ? FAM.people : investmentsForFamily(FAM);
+      const item = list.find(candidate => candidate.id === p.id);
+      return item && activeForMonth(item, monthIndex(detailEntry.jaar, detailEntry.maand));
+    }
     const item = p.type === "kid" ? kidsFor(FAM).find(kid => kid.key === p.key) : p.type === "custom" ? potsFor(FAM).find(pot => pot.entryKey === p.key) : null;
     return !item || savingsHistorieActief(item, detailEntry);
   });
@@ -3641,7 +3753,7 @@ function render(){
         <button class="btn ${editInleg?"green":"outline"}" onclick="setEditInleg(${!editInleg})">${editInleg?"Gereed":"Aanpassen"}</button>
       </div>
       <div class="space" style="margin-top:.6rem">
-        ${POTJES.filter(p=>p.inlegKey).map(p=>`
+        ${POTJES.filter(p=>p.inlegKey && !p.archivedAt).map(p=>`
           <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid ${tint(p.kleur,0.35)};background:${tint(p.kleur,0.07)};border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
             <label class="flexrow" style="gap:.4rem;min-width:0"><span class="dot" style="width:.55rem;height:.55rem;background:${p.kleur};flex:none"></span>${esc(p.label)}</label>
             ${editInleg
@@ -3844,6 +3956,7 @@ function render(){
     ${bufferBeheerOpen && bufferBeheerDraft ? renderBufferBeheerPopup(bufferBeheerDraft) : ""}
     ${potFormPopup}
     ${investmentFormOpen ? renderInvestmentFormPopup() : ""}
+    ${personFormOpen ? renderPersonFormPopup() : ""}
     ${archiveTarget ? renderArchivePopup() : ""}
     ${detailPopup}
     <div class="header" style="gap:.5rem">
@@ -3898,12 +4011,13 @@ function render(){
 
         ${(() => {
           const currentKey = huidigeGebruikerKey();
-          const person = FAM.people.find(p => p.key === currentKey) || FAM.people[0];
+          const people = activePeople(FAM.people);
+          const person = people.find(p => p.key === currentKey) || people[0];
           if(!person) return "";
           const naam = personNaam(person, s);
           const kleur = personKleur(person, s);
           const gebKey = pensioenGeboortejaarKey(person);
-          const geboortejaar = Math.min(new Date().getFullYear(), Math.max(1900, Math.round(Number(s[gebKey]) || 1990)));
+          const geboortejaar = personGeboortejaar(s, person);
           const pickerOpen = kleurPickerOpen === person.key;
           return `<div>
           <div style="border:1px solid var(--slate-200);border-radius:.6rem;padding:.6rem .7rem">
@@ -3917,14 +4031,14 @@ function render(){
               </div>
               <div style="flex:none">
                 <label for="profiel-geboortejaar" style="font-size:.72rem;display:block;margin-bottom:.2rem">Geboortedatum (jaar)</label>
-                <input id="profiel-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value)||1990)))})" style="width:7rem;flex:none;text-align:center">
+                <input id="profiel-geboortejaar" type="number" min="1900" max="${new Date().getFullYear()}" step="1" value="${geboortejaar ?? ""}" aria-label="Geboortejaar" title="Geboortejaar" onchange="setSettings({['${gebKey}']:!this.value?null:Math.min(${new Date().getFullYear()},Math.max(1900,Math.round(Number(this.value))))})" style="width:7rem;flex:none;text-align:center">
               </div>
             </div>
             ${pickerOpen ? `<div class="flexrow" style="gap:.35rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--slate-200)">
               ${PERSON_KLEUREN.map(k => `<button type="button" onclick="setSettings({['${personKleurKey(person)}']:'${k}'});toggleKleurPicker('${esc(cleanKey(person.key))}')" aria-label="Kleur ${k}" aria-pressed="${kleur === k}" style="width:1.7rem;height:1.7rem;border-radius:9999px;border:2px solid ${kleur === k ? 'var(--slate-900)' : 'transparent'};background:${k};cursor:pointer;padding:0"></button>`).join("")}
             </div>` : ""}
           </div>
-          ${PEOPLE.length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
+          ${activePeople(PEOPLE).length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
         </div>`;
         })()}
 
@@ -4410,6 +4524,7 @@ window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset
 window.setSettings = setSettings;
 window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormType = setPotFormType; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
 window.toggleInvestmentForm = toggleInvestmentForm; window.setInvestmentFormVeld = setInvestmentFormVeld; window.addInvestment = addInvestment;
+window.togglePersonForm = togglePersonForm; window.setPersonFormVeld = setPersonFormVeld; window.addPerson = addPerson;
 window.openArchive = openArchive; window.closeArchive = closeArchive; window.setArchiveChoice = setArchiveChoice; window.setArchiveDestination = setArchiveDestination; window.confirmArchive = confirmArchive;
 window.setSavingsEdit = setSavingsEdit; window.setSavingsOption = setSavingsOption; window.setSavingsAmount = setSavingsAmount; window.setSavingsEndDate = setSavingsEndDate; window.verwijderPot = verwijderPot; window.verwijderKid = verwijderKid;
 window.setEditInleg = setEditInleg; window.setVastlegEdit = setVastlegEdit; window.toggleCsv = toggleCsv;

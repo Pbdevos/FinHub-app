@@ -305,11 +305,13 @@ function archiveEntryFor(current, family, settings, jaar, maand) {
   const existing = sorted.find(entry => entry.jaar === Number(jaar) && entry.maand === Number(maand));
   if (existing) return {entry:existing, location:"entries", isNew:false};
   if (current.vooruit?.jaar === Number(jaar) && current.vooruit?.maand === Number(maand)) return {entry:current.vooruit, location:"vooruit", isNew:false};
-  const entry = latest ? expectedNext(latest, settings, Number(jaar), Number(maand), family) : {spaar:0, door:null, comments:[], deletedComments:[]};
+  const target = Number(jaar) * 12 + Number(maand) - 1;
+  const scheduledIndex = current.vooruit ? current.vooruit.jaar * 12 + current.vooruit.maand - 1 : -1;
+  const base = current.vooruit && target > scheduledIndex ? current.vooruit : latest;
+  const entry = base ? expectedNext(base, settings, Number(jaar), Number(maand), family) : {spaar:0, door:null, comments:[], deletedComments:[]};
   entry.id = crypto.randomBytes(12).toString("hex");
   entry.jaar = Number(jaar); entry.maand = Number(maand); entry.updatedAt = 0;
-  const target = Number(jaar) * 12 + Number(maand) - 1;
-  const latestIndex = latest ? latest.jaar * 12 + latest.maand - 1 : -1;
+  const latestIndex = Math.max(latest ? latest.jaar * 12 + latest.maand - 1 : -1, scheduledIndex);
   return {entry, location:target > latestIndex ? "vooruit" : "entries", isNew:true};
 }
 
@@ -350,6 +352,7 @@ function archiveDynamicAccount(current, runtime, body, sourceType) {
   if (target.location === "vooruit") current.vooruit = nextEntry;
   else if (target.isNew) current.entries = [...(current.entries || []), nextEntry].sort((a, b) => a.jaar * 12 + a.maand - (b.jaar * 12 + b.maand));
   else current.entries = current.entries.map(entry => entry.jaar === nextEntry.jaar && entry.maand === nextEntry.maand ? nextEntry : entry);
+  if (target.location === "entries" && current.vooruit?.jaar === nextEntry.jaar && current.vooruit?.maand === nextEntry.maand) current.vooruit = null;
   current[collectionKey] = current[collectionKey].map(item => item.id === source.id ? archived : item);
   const updatedKey = sourceType === "investment" ? "investmentsUpdatedAt" : "peopleUpdatedAt";
   current[updatedKey] = timestamp;

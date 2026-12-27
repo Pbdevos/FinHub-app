@@ -81,6 +81,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     getPeople: () => state.people || [], getInvestments: () => state.investments || [], setPeople, setInvestments,
     activePeople, activeInvestments, transferDestinations, archivePreview, openArchive, closeArchive, setArchiveChoice, setArchiveDestination, confirmArchive,
     toggleInvestmentForm, setInvestmentFormVeld, addInvestment,
+    togglePersonForm, setPersonFormVeld, addPerson,
     monthIndex, savingsEndIndex, nextSavingsAmount, savingsPrognose, setSavingsOption, setPotFormOptie, nieuwPotForm,
     isReleaseMilestone, isGroteRelease, shade, getReleases: () => state.releases || [], mergeReleases, normReleases, liquideSavingsTotal, nietLiquideKidsTotal, nietLiquideSavingsTotal,
     inzichtBenchmark, gezondheidSignaal, signedEur, collapseIcon,
