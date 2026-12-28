@@ -56,6 +56,8 @@ async function testClientManagement() {
   context.setSavingsEdit("custom", customPot.id, true);
   const manageHtml = context.elements.get("app").innerHTML;
   assert.ok(manageHtml.includes(`id="naam-custom-${customPot.id}"`), "beheer opent direct het bewerkformulier");
+  assert.ok(manageHtml.includes(`id="beheer-inleg-custom-${customPot.id}"`), "beheer toont het inlegveld");
+  assert.ok(manageHtml.includes(">Inleg</label>"), "het inlegveld heeft een zichtbaar label");
   assert.ok(manageHtml.includes('onclick="verwijderRekening'), "weghalen staat in de aanpassingsopties");
   assert.ok(manageHtml.includes("optie-rij"), "aanpassingsopties zijn uniform opgebouwd");
   context.setSavingsEdit("custom", customPot.id, false);
