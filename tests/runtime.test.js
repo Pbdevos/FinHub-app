@@ -196,6 +196,10 @@ assert.ok(refinementCss.includes("button:not(:disabled):hover{transform:translat
 assert.ok(refinementCss.includes(".tabs button:not(.active):not(:disabled):hover{background:var(--slate-200)"), "inactieve tabs krijgen een duidelijke hoverachtergrond");
 assert.ok(refinementCss.includes("box-shadow:0 6px 16px rgba(15,23,42,.20)"), "knoppen krijgen een zichtbaarere hover-schaduw");
 assert.ok(refinementCss.includes("button:not(:disabled):hover{transform:none}"), "hover-upscale verdwijnt bij reduced motion");
+assert.ok(pageSource.includes("--detail-surface:#f8fafc") && pageSource.includes("--detail-surface:#243349"), "maandvlakken hebben een lichtere oppervlakte in licht en donker");
+assert.ok(refinementCss.includes("--detail-surface:var(--t-card2)") && refinementCss.includes("--detail-surface-strong:var(--t-border)"), "alle thema's delen de verhoogde maandvlakken");
+assert.ok(pageSource.includes(".month-entry{display:flex;") && pageSource.includes("background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow)"), "entries gebruiken zachte vlakken zonder harde rand");
+assert.ok(pageSource.includes(".comment-list{display:flex;flex-direction:column;") && pageSource.includes(".comment-bubble.own{align-self:flex-end;"), "comments gebruiken chat-bubbels met een eigen reactie rechts");
 assert.ok(!refinementCss.includes("--sky:"), "thema's overschrijven de vaste potkleuren niet meer");
 assert.ok(context.periodeSlider("10j", "setProjRangeIdx").includes('class="periode-slider" style="width:100%;--periode-pct:75.00%"'), "de periode-vulling volgt de geselecteerde periode");
 assert.ok(context.periodeSlider("5j", "setRangeIdx").includes("--periode-pct:62.50%"), "de bestaande periode-schuif blijft ongewijzigd");
@@ -585,6 +589,12 @@ assert.ok(firstMonthPopupHtml.includes('onclick="openDetail(\'two\')"'), "de vol
 assert.ok(navButton(firstMonthPopupHtml, "Vorige maand").includes("disabled"), "de eerste maand heeft geen vorige maand");
 popupContext.openDetail("two");
 const monthPopupHtml = popupContext.elements.get("app").innerHTML;
+const monthNavHtml = monthPopupHtml.match(/<nav class="month-nav"[\s\S]*?<\/nav>/)?.[0] || "";
+assert.ok(monthNavHtml.includes("month-nav-prev") && monthNavHtml.includes("month-nav-title") && monthNavHtml.includes("month-nav-next"), "de maandnavigatie heeft drie vaste onderdelen");
+assert.ok(monthNavHtml.indexOf("month-nav-prev") < monthNavHtml.indexOf("month-nav-title") && monthNavHtml.indexOf("month-nav-title") < monthNavHtml.indexOf("month-nav-next"), "de maandnaam staat tussen vorige en volgende");
+assert.ok(monthNavHtml.includes('<h3 class="month-nav-title"><span>feb 2025</span>'), "de maandnaam staat in de centrale navigatierij");
+assert.ok(monthPopupHtml.includes('class="month-entry"') && monthPopupHtml.includes('class="month-entry month-entry-total"'), "de maandentries en het totaal gebruiken de nieuwe vlakken");
+assert.ok(monthPopupHtml.includes('class="comment-bubble own"') && monthPopupHtml.includes('class="comment-text"'), "de bestaande comment verschijnt als chat-bubbel");
 assert.ok(monthPopupHtml.includes('class="welcome-card detail-popup"'), "historie opent een blur-popup");
 assert.ok(monthPopupHtml.includes('role="dialog"'));
 assert.ok(monthPopupHtml.includes("Fictieve testopmerking"), "de popup bevat de bestaande maandinformatie");
