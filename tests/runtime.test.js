@@ -200,6 +200,11 @@ assert.ok(pageSource.includes("--detail-surface:#f8fafc") && pageSource.includes
 assert.ok(refinementCss.includes("--detail-surface:var(--t-card2)") && refinementCss.includes("--detail-surface-strong:var(--t-border)"), "alle thema's delen de verhoogde maandvlakken");
 assert.ok(pageSource.includes(".month-entry{display:flex;") && pageSource.includes("background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow)"), "entries gebruiken zachte vlakken zonder harde rand");
 assert.ok(pageSource.includes(".comment-list{display:flex;flex-direction:column;") && pageSource.includes(".comment-bubble.own{align-self:flex-end;"), "comments gebruiken chat-bubbels met een eigen reactie rechts");
+assert.ok(pageSource.includes("--comment-own-surface:#f1f5f9") && pageSource.includes("background:var(--comment-own-surface)"), "eigen comments zijn in white mode lichter");
+assert.ok(pageSource.includes("max-width:82%;margin:0 .75rem"), "commentbubbels staan minder ver tegen de zijkanten");
+assert.ok(pageSource.includes(".detail-popup{position:relative;display:flex;flex-direction:column;height:90vh;max-width:44rem;max-height:90vh;overflow:hidden;padding:0}"), "de maandpopup heeft een vaste hoogte");
+assert.ok(pageSource.includes(".detail-popup .card{flex:1;min-height:0;overflow-y:auto;"), "de maandpopup scrolt intern");
+assert.ok(pageSource.includes(".detail-close{position:absolute;top:.65rem;right:.65rem;"), "de sluitknop blijft rechtsboven staan");
 assert.ok(!refinementCss.includes("--sky:"), "thema's overschrijven de vaste potkleuren niet meer");
 assert.ok(context.periodeSlider("10j", "setProjRangeIdx").includes('class="periode-slider" style="width:100%;--periode-pct:75.00%"'), "de periode-vulling volgt de geselecteerde periode");
 assert.ok(context.periodeSlider("5j", "setRangeIdx").includes("--periode-pct:62.50%"), "de bestaande periode-schuif blijft ongewijzigd");
@@ -595,6 +600,7 @@ assert.ok(monthNavHtml.indexOf("month-nav-prev") < monthNavHtml.indexOf("month-n
 assert.ok(monthNavHtml.includes('<h3 class="month-nav-title"><span>feb 2025</span>'), "de maandnaam staat in de centrale navigatierij");
 assert.ok(monthPopupHtml.includes('class="month-entry"') && monthPopupHtml.includes('class="month-entry month-entry-total"'), "de maandentries en het totaal gebruiken de nieuwe vlakken");
 assert.ok(monthPopupHtml.includes('class="comment-bubble own"') && monthPopupHtml.includes('class="comment-text"'), "de bestaande comment verschijnt als chat-bubbel");
+assert.ok(monthPopupHtml.includes('class="sluit detail-close" onclick="closeDetail()" aria-label="Sluiten"'), "de maandpopup heeft een eigen sluitknop rechtsboven");
 assert.ok(monthPopupHtml.includes('class="welcome-card detail-popup"'), "historie opent een blur-popup");
 assert.ok(monthPopupHtml.includes('role="dialog"'));
 assert.ok(monthPopupHtml.includes("Fictieve testopmerking"), "de popup bevat de bestaande maandinformatie");
@@ -634,6 +640,21 @@ assert.ok(futurePopupHtml.includes('onclick="openDetail(\'two\')"'), "vanuit de 
 assert.ok(navButton(futurePopupHtml, "Volgende maand").includes("disabled"), "de laatste maand heeft geen volgende maand");
 popupContext.setTab("overzicht");
 assert.ok(!popupContext.elements.get("app").innerHTML.includes("detail-popup"), "een tabwissel sluit de popup");
+const cristineContext = makeContext({
+  ...config,
+  people: config.people.map(person => person.key === "personB" ? {...person, naam:"Cristine"} : person),
+  entries: config.entries.map(entry => ({...entry, comments:[{id:"cristine-comment", door:"Cristine", tekst:"Roze profiel"}]})),
+});
+const cristineOverviewHtml = cristineContext.elements.get("app").innerHTML;
+assert.ok(cristineOverviewHtml.includes("<b>Cristine</b>") && cristineOverviewHtml.includes("background:#2A9AF0"), "Noodbuffer in Overzicht blijft blauw");
+cristineContext.setTab("historie");
+cristineContext.openDetail("two");
+const cristineHtml = cristineContext.elements.get("app").innerHTML;
+assert.ok(cristineHtml.includes('class="avatar" style="background:#EC4899"'), "Cristine gebruikt haar standaard roze profielkleur in comments");
+assert.ok(cristineHtml.includes('class="comment-bubble"'), "een comment van een ander profiel blijft een eigen bubbel");
+cristineContext.setTab("inleg");
+const cristineInlegHtml = cristineContext.elements.get("app").innerHTML;
+assert.ok(cristineInlegHtml.includes("Buffer Cristine") && cristineInlegHtml.includes("background:#2A9AF0"), "Noodbuffer in Inleg blijft blauw");
 context.toggleUpdatePaneel();
 assert.strictEqual(context.api.isUpdatePaneelDicht(), true);
 context.toggleUpdatePaneelFromPanel({ target: { closest: () => null } });
@@ -689,7 +710,7 @@ assert.ok(context.elements.get("app").innerHTML.match(/<input id="stortingkeren"
 context.setSettings({personKleur_personA:"#123456"});
 context.setTab("instellingen");
 const settingsHtml = context.elements.get("app").innerHTML;
-assert.ok(!settingsHtml.includes("#123456"), "een oude profielkleur wordt genegeerd");
+assert.ok(settingsHtml.includes("#123456"), "een geldige profielkleur wordt buiten Noodbuffer gebruikt");
 assert.ok(settingsHtml.includes("settings-gear"));
 assert.ok(settingsHtml.includes(appVersion));
 assert.ok(settingsHtml.includes(build));
@@ -702,7 +723,7 @@ assert.ok(settingsHtml.includes('id="gezin-naam"'), "familienaam is invoerbaar")
 assert.ok(settingsHtml.includes("Familienaam"));
 assert.ok(settingsHtml.includes('id="gezin-icoon"'), "het gekozen familieicoon staat naast de naam");
 assert.ok(settingsHtml.indexOf('id="gezin-icoon"') < settingsHtml.indexOf('id="gezin-naam"'), "het familieicoon staat links van de familienaam");
-assert.ok(settingsHtml.includes('class="avatar" style="background:#2A9AF0;width:1.8rem;height:1.8rem;font-size:.75rem;margin-bottom:.1rem"'), "het profiel gebruikt de vaste noodbufferkleur");
+assert.ok(settingsHtml.includes('class="avatar" style="background:#123456;width:1.8rem;height:1.8rem;font-size:.75rem;margin-bottom:.1rem"'), "het profiel gebruikt zijn eigen profielkleur");
 assert.ok(!settingsHtml.includes('aria-label="Kleur wijzigen"'), "profielinstellingen hebben geen kleurkiezer");
 assert.ok(settingsHtml.includes('for="profiel-naam"'), "het naamveld heeft een zichtbare titel");
 assert.ok(!settingsHtml.includes('id="profiel-geboortejaar"'), "profielinstellingen vragen geen geboortejaar");

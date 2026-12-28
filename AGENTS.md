@@ -127,9 +127,11 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
   en inleg. Het gezamenlijke bufferdoel blijft via de categorie-beheerknop wijzigen; toevoegen gaat
   via **Noodbuffer toevoegen** en archiveren via de gedeelde archive-flow. De persoonsrijen hebben
   geen direct verwijderkruisje; weghalen blijft beschikbaar via **beheer → Weghalen**.
-  Alle profiel- en noodbufferweergaven gebruiken altijd `NOODBUFFER_KLEUR`; er is geen kleurkeuze
-  en er wordt nooit naar een geboortejaar gevraagd. De informatieknop en -notitie zijn bewust
-  weg. Mobiel start ingeklapt, desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
+  Noodbufferweergaven in Overzicht en Inleg gebruiken altijd `NOODBUFFER_KLEUR`. Daarbuiten
+  gebruiken profielavatars en comments `personKleur`; `person-b` is standaard `#EC4899` en een
+  geldige bestaande profielkleur blijft gelden. Er is geen kleurkiezer en er wordt nooit naar een
+  geboortejaar gevraagd. De informatieknop en -notitie zijn bewust weg. Mobiel start ingeklapt,
+  desktop open; de keuze wordt bewaard in `finhub-ui-buffer`.
 - **Beleggingen**: zelfde inklapmodel als de noodbuffer via `toggleBeleggingen()` en
   `finhub-ui-beleggingen`. Beleggingsrekeningen zijn dynamische records met een eigen
   beheerknop voor naam, actuele waarde, inleg en optioneel doel; ze kunnen worden toegevoegd
@@ -196,12 +198,15 @@ Doel: zoveel mogelijk informatie in zo min mogelijk verticale ruimte op mobiel, 
 - De historie-schuif loopt van **alles** links via **10j, 5j, 1j en 3m** naar **nu** rechts;
   het gekozen periode-label staat links en de vulling loopt richting nu. Projectie behoudt de
   bestaande periode-schuif.
-- Historie- en komende-maanddetails openen in dezelfde scrollbare blur-popup (`detail-popup`),
-  met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties. Sluiten of een tabwissel
-  sluit de popup.
+- Historie- en komende-maanddetails openen in dezelfde blur-popup (`detail-popup`) met vaste hoogte
+  en intern scrollbare inhoud, met de bestaande bedragen, opmerkingen, mijlpalen en bewerkacties.
+  Een sluitknop rechtsboven, de overlay of een tabwissel sluit de popup.
 - Binnen de maanddetail-popup wisselen **Vorige maand** en **Volgende maand** door alle historie-
-  maanden en de komende inleg. Tijdens bedragen bewerken zijn deze knoppen uitgeschakeld, zodat
-  niet-opgeslagen invoer niet stilletjes verloren gaat.
+  maanden en de komende inleg. De maandnaam staat horizontaal gecentreerd tussen deze knoppen.
+  Tijdens bedragen bewerken zijn de knoppen uitgeschakeld, zodat niet-opgeslagen invoer niet
+  stilletjes verloren gaat.
+- Entries en comments gebruiken thema-afhankelijke lichtere vlakken. Comments zijn compacte
+  chat-bubbels met eigen reacties subtiel rechts en een lichtere eigen achtergrond in white mode.
 - Bedragen bewerken heeft één groene knop **Nieuwe waarden accepteren**. De voormalige tweestaps-
   bediening en dubbele opslaanknoppen zijn verwijderd.
 

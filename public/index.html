@@ -16,7 +16,7 @@
     --pink:#EC4899; --emerald:#059669; --red:#ef4444;
     --pot-track:#e2e8f0;
     --panel-base:#fff; --panel-glow:rgba(100,116,139,.09); --panel-fade:rgba(226,232,240,.38);
-    --detail-surface:#f8fafc; --detail-surface-strong:#e2e8f0; --detail-shadow:rgba(15,23,42,.08);
+    --detail-surface:#f8fafc; --detail-surface-strong:#e2e8f0; --detail-shadow:rgba(15,23,42,.08); --comment-own-surface:#f1f5f9;
     --bar-shine-opacity:.28; --bar-shine-duration:6.5s;
     --radius:0.75rem;
   }
@@ -208,7 +208,7 @@
   .periode-slider-reverse input[type=range]::-moz-range-thumb{width:.9rem;height:.9rem;border:0;border-radius:50%;background:var(--slate-900)}
 
   /* ---------- Dark mode ---------- */
-  body.dark{--pot-track:#475569;--panel-base:#1e293b;--panel-glow:rgba(148,163,184,.09);--panel-fade:rgba(255,255,255,.035);--detail-surface:#243349;--detail-surface-strong:#334155;--detail-shadow:rgba(0,0,0,.24);--bar-shine-opacity:.2;--bar-shine-duration:7s;background:#0f172a;color:#e2e8f0}
+  body.dark{--pot-track:#475569;--panel-base:#1e293b;--panel-glow:rgba(148,163,184,.09);--panel-fade:rgba(255,255,255,.035);--detail-surface:#243349;--detail-surface-strong:#334155;--detail-shadow:rgba(0,0,0,.24);--comment-own-surface:#2a3a52;--bar-shine-opacity:.2;--bar-shine-duration:7s;background:#0f172a;color:#e2e8f0}
   .dark .card{background:#1e293b;border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.15)}
   .dark .muted{color:#94a3b8}
   .dark .row,.dark .note{background:#0f172a}
@@ -566,9 +566,10 @@
   /* ---------- Welcome overlay (thema-aware) ---------- */
   .welcome-overlay{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem}
   .welcome-card{background:#fff;color:var(--slate-900);border-radius:1rem;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);border:1px solid var(--slate-200)}
-  .detail-popup{max-width:44rem;max-height:90vh;overflow-y:auto;padding:0}
-  .detail-popup .card{border:0;box-shadow:none;padding:1.25rem}
-  .detail-actions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+  .detail-popup{position:relative;display:flex;flex-direction:column;height:90vh;max-width:44rem;max-height:90vh;overflow:hidden;padding:0}
+  .detail-popup .card{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border:0;box-shadow:none;padding:1.25rem}
+  .detail-close{position:absolute;top:.65rem;right:.65rem;z-index:2;padding:.25rem .4rem;border-radius:9999px;background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow)}
+  .detail-actions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding-right:2rem}
   .month-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.5rem;margin-top:.6rem}
   .card .month-nav-title{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.3rem;min-width:0;margin:0;text-align:center;font-size:1rem;line-height:1.25}
   .month-nav-button{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-width:0;padding:.5rem .65rem;font-size:.78rem;white-space:nowrap}
@@ -583,8 +584,8 @@
   .month-entry-total .month-entry-value{font-size:1.05rem;font-weight:700}
   .comments-section{padding-top:.8rem;margin-top:.4rem}
   .comment-list{display:flex;flex-direction:column;gap:.55rem;margin-top:.5rem}
-  .comment-bubble{align-self:flex-start;max-width:88%;padding:.65rem .8rem;border:0;border-radius:1rem 1rem 1rem .25rem;background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow);color:inherit;overflow-wrap:anywhere}
-  .comment-bubble.own{align-self:flex-end;border-radius:1rem 1rem .25rem 1rem;background:var(--detail-surface-strong)}
+  .comment-bubble{align-self:flex-start;max-width:82%;margin:0 .75rem;padding:.65rem .8rem;border:0;border-radius:1rem 1rem 1rem .25rem;background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow);color:inherit;overflow-wrap:anywhere}
+  .comment-bubble.own{align-self:flex-end;margin-left:auto;margin-right:.75rem;border-radius:1rem 1rem .25rem 1rem;background:var(--comment-own-surface)}
   .comment-meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
   .comment-author{display:inline-flex;align-items:center;gap:.4rem;min-width:0}
   .comment-author-name{font-size:.78rem}
@@ -598,10 +599,11 @@
     .card .month-nav-title{font-size:.85rem}
     .month-nav-label-full{display:none}
     .month-nav-label-short{display:inline}
-    .comment-bubble{max-width:94%}
+    .comment-bubble{max-width:88%;margin:0 .5rem}
+    .comment-bubble.own{margin-left:auto;margin-right:.5rem}
   }
   .pot-form-popup{max-width:36rem;max-height:90vh;overflow-y:auto}
-  @media(max-width:767px){.detail-popup{max-height:92vh}.detail-popup .card{padding:1rem}.pot-form-popup{max-height:92vh}}
+  @media(max-width:767px){.detail-popup{height:92vh;max-height:92vh}.detail-popup .card{padding:1rem}.pot-form-popup{max-height:92vh}}
   .welcome-title{margin:0 0 .25rem;font-size:1.2rem}
   .welcome-sub{font-size:.85rem;margin:0 0 .5rem}
   .welcome-label{font-size:.8rem;font-weight:600;display:block;margin-top:.7rem}
@@ -696,7 +698,7 @@
     --slate-900:var(--t-heading); --slate-800:var(--t-text); --slate-700:var(--t-text); --slate-600:var(--t-text);
     --slate-500:var(--t-muted); --slate-400:var(--t-muted); --slate-300:var(--t-border-strong); --slate-200:var(--t-border);
     --slate-100:var(--t-card2); --slate-50:var(--t-card2); --red:var(--t-danger-text);
-    --detail-surface:var(--t-card2); --detail-surface-strong:var(--t-border); --detail-shadow:var(--t-shadow);
+    --detail-surface:var(--t-card2); --detail-surface-strong:var(--t-border); --detail-shadow:var(--t-shadow); --comment-own-surface:var(--t-card2);
   }
   :is(body.kerst,body.thema-ocean,body.thema-roze,body.thema-lente,body.thema-sunset,body.thema-disco) .card{
     background:var(--t-card);border:1px solid var(--t-border);color:var(--t-text);box-shadow:0 8px 24px var(--t-shadow);
@@ -1215,8 +1217,12 @@ function personNaam(person, settings){
   const custom = String(settings?.[personNaamKey(person)] || "").trim().slice(0, 60);
   return custom || person.naam || "Persoon";
 }
-function personKleur(){
-  return NOODBUFFER_KLEUR;
+const personKleurKey = person => `personKleur_${cleanKey(person.key)}`;
+const defaultPersonKleur = person => isHexColor(person?.kleur) ? person.kleur : person?.avatarClass === "person-a" ? NOODBUFFER_KLEUR : person?.avatarClass === "person-b" ? "#EC4899" : "#64748b";
+function personKleur(person, settings){
+  if(!person) return "#64748b";
+  const custom = settings?.[personKleurKey(person)];
+  return isHexColor(custom) ? custom : defaultPersonKleur(person);
 }
 for(const person of activePeople(PEOPLE)){
   const key = pensioenGeboortejaarKey(person);
@@ -4489,6 +4495,7 @@ function render(){
   const detailPopup = !detailEntry ? "" : `
     <div class="welcome-overlay" onclick="if(event.target===this)closeDetail()">
       <div class="welcome-card detail-popup" role="dialog" aria-modal="true" aria-label="Maanddetails ${MAANDEN[detailEntry.maand-1]} ${detailEntry.jaar}">
+        <button class="sluit detail-close" onclick="closeDetail()" aria-label="Sluiten" title="Sluiten">✕</button>
         ${detailKaart}
         ${msg?`<div class="msg" style="margin:0 1.25rem 1.25rem">${esc(msg)}</div>`:""}
       </div>
