@@ -209,7 +209,39 @@ async function testServerArchive() {
   });
 }
 
+function testRepairCreatedAt() {
+  const nu = Date.now();
+  const kid = (extra = {}) => ({id:"kid_repair1", key:"repair1", entryKey:"repair1", naam:"Noor", createdAt:nu, updatedAt:nu, ...extra});
+  const oud = [{id:"oud", jaar:2020, maand:1, repair1:25, updatedAt:1}];
+  const nieuwer = [...oud, {id:"nieuwer", jaar:2099, maand:1, repair1:30, updatedAt:2}];
+
+  const bug = accounts.repairCreatedAt([kid()], oud);
+  assert.strictEqual(bug.changed, true);
+  assert.strictEqual(bug.records[0].createdAt, 0, "een door sync overschreven aanmaakdatum wordt hersteld naar de legacy-markering");
+  assert.strictEqual(bug.records[0].updatedAt, nu, "de wijzigingstijd blijft behouden");
+
+  const bewusst = accounts.repairCreatedAt([kid()], nieuwer);
+  assert.strictEqual(bewusst.changed, false, "een aanmaakgrens midden in de historie wordt niet gerepareerd");
+  assert.strictEqual(bewusst.records[0].createdAt, nu);
+
+  const gewijzigd = accounts.repairCreatedAt([kid({updatedAt:nu + 1000})], oud);
+  assert.strictEqual(gewijzigd.changed, false, "een potje met een afwijkende wijzigingstijd is geen sync-slachtoffer");
+
+  const metHistorie = accounts.repairCreatedAt([kid({historieVoorAanmaak:true})], oud);
+  assert.strictEqual(metHistorie.changed, false, "de expliciete historie-optie wordt gerespecteerd");
+
+  const legacy = accounts.repairCreatedAt([kid({createdAt:0, updatedAt:nu})], oud);
+  assert.strictEqual(legacy.changed, false, "een legacy-potje zonder aanmaakdatum blijft ongemoeid");
+
+  const zonderHistorie = accounts.repairCreatedAt([kid()], []);
+  assert.strictEqual(zonderHistorie.changed, false, "een nieuw potje zonder oudere waarden wordt niet gerepareerd");
+
+  const nulWaarden = accounts.repairCreatedAt([kid()], [{id:"nul", jaar:2020, maand:1, repair1:0, updatedAt:1}]);
+  assert.strictEqual(nulWaarden.changed, false, "alleen €0-waarden vóór de aanmaakmaand zijn geen historie");
+}
+
 testMigration();
+testRepairCreatedAt();
 testClientInvestments().then(testServerArchive).then(() => console.log("Account-tests: OK")).catch(error => {
   console.error(error);
   process.exitCode = 1;

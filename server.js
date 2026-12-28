@@ -17,7 +17,7 @@ const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js")
 const {isGroteRelease, mergeReleases, releasePushPayload, controleerReleaseBijStart} = require("./releases.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b64"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b65"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -81,12 +81,18 @@ function loadState() {
     return null;
   }
   const migrated = accounts.migrateCollections(stored, readJson(DEFAULT_CONFIG_FILE, {}), readJson(CONFIG_FILE, {}));
-  if (migrated.changed) {
-    const backup = STATE_FILE + ".pre-dynamic-accounts.bak";
+  const state = migrated.state;
+  const potFix = accounts.repairCreatedAt(state.pots, state.entries);
+  const kidFix = accounts.repairCreatedAt(state.kids, state.entries);
+  const repaired = potFix.changed || kidFix.changed;
+  if (potFix.changed) state.pots = potFix.records;
+  if (kidFix.changed) state.kids = kidFix.records;
+  if (migrated.changed || repaired) {
+    const backup = STATE_FILE + (migrated.changed ? ".pre-dynamic-accounts.bak" : ".pre-createdat-repair.bak");
     if (!fs.existsSync(backup)) fs.copyFileSync(STATE_FILE, backup);
-    saveState(migrated.state);
+    saveState(state);
   }
-  return migrated.state;
+  return state;
 }
 
 function newState() {
@@ -231,6 +237,10 @@ function merge(incoming) {
   cur.settingsUpdatedAt = Math.max(savings.settingsUpdatedAt, cur.peopleUpdatedAt, cur.investmentsUpdatedAt);
   cur.kids = savings.pots.filter(item => item.type === "kid");
   cur.pots = savings.pots.filter(item => item.type !== "kid");
+  const potFix = accounts.repairCreatedAt(cur.pots, cur.entries);
+  const kidFix = accounts.repairCreatedAt(cur.kids, cur.entries);
+  if (potFix.changed) cur.pots = potFix.records;
+  if (kidFix.changed) cur.kids = kidFix.records;
   cur.verwijderdePots = deletedPots;
   cur.verwijderdeKids = deletedKids;
   cur.potsUpdatedAt = Math.max(Number(cur.potsUpdatedAt) || 0, Number(incoming.potsUpdatedAt) || 0, ...pots.map(pot => pot.updatedAt || 0));
