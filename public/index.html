@@ -1247,8 +1247,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8.2";
-const BUILD = "b63"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.3";
+const BUILD = "b64"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -3801,8 +3801,8 @@ function render(){
         </div>
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;margin:.4rem 0">
           <div style="min-width:0;flex:1">
-            <label class="muted" for="actueel-${item.type}-${item.id}" style="display:block;font-size:.7rem;margin-bottom:.15rem">Actuele waarde</label>
-            <input id="actueel-${item.type}-${item.id}" type="number" inputmode="decimal" min="0" step="0.01" value="${item.huidig}" aria-label="Actuele waarde ${esc(item.naam)}" onchange="corrigeerActueleWaarde('${item.entryKey}',this.value)" style="width:100%;max-width:11rem;font-size:1.35rem;font-weight:700;color:${item.kleur};background:transparent;border:1px solid ${tint(item.kleur,.35)};border-radius:.4rem;padding:.25rem .4rem">
+            <div class="muted" style="font-size:.7rem;margin-bottom:.15rem">Actuele waarde</div>
+            <div style="font-size:1.35rem;font-weight:700;color:${item.kleur}">${eur(item.huidig)}</div>
           </div>
           <span class="flexrow" style="gap:.35rem;flex:none;flex-wrap:wrap;justify-content:flex-end">
             ${item.type === "kid"?`<span class="badge">Kind</span>`:""}
