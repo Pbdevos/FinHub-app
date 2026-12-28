@@ -603,7 +603,12 @@
     .comment-bubble.own{margin-left:auto;margin-right:.5rem}
   }
   .pot-form-popup{max-width:36rem;max-height:90vh;overflow-y:auto}
-  @media(max-width:767px){.detail-popup{height:92vh;max-height:92vh}.detail-popup .card{padding:1rem}.pot-form-popup{max-height:92vh}}
+  .beheer-popup{position:relative;display:flex;flex-direction:column;max-width:36rem;max-height:90vh;overflow:hidden;padding:0}
+  .beheer-popup-header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:1.5rem 1.5rem .6rem;flex:none}
+  .beheer-popup-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 1.5rem}
+  .beheer-popup-footer{flex:none;padding:.9rem 1.5rem 1.5rem;display:grid;gap:.5rem}
+  .beheer-close{position:absolute;top:.65rem;right:.65rem;z-index:2;padding:.25rem .4rem;border-radius:9999px;background:var(--detail-surface);box-shadow:0 2px 8px var(--detail-shadow)}
+  @media(max-width:767px){.detail-popup{height:92vh;max-height:92vh}.detail-popup .card{padding:1rem}.pot-form-popup{max-height:92vh}.beheer-popup{max-height:92vh}.beheer-popup-header{padding:1rem 1rem .6rem}.beheer-popup-body{padding:0 1rem}.beheer-popup-footer{padding:.9rem 1rem 1rem}}
   .welcome-title{margin:0 0 .25rem;font-size:1.2rem}
   .welcome-sub{font-size:.85rem;margin:0 0 .5rem}
   .welcome-label{font-size:.8rem;font-weight:600;display:block;margin-top:.7rem}
@@ -3393,12 +3398,12 @@ function renderBeheerPopup(item, d){
         ${d.historieVoorAanmaak ? `${optieRij(`<label for="historie-maanden-${type}-${id}">Aantal maanden historie</label>`, `<input id="historie-maanden-${type}-${id}" type="number" min="1" max="120" step="1" value="${d.historieMaanden}" onchange="setBeheerVeld('historieMaanden',this.value)">`)}<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Verwachte waarden voor ontbrekende of €0-bedragen in bestaande maanden vóór aanmaak: ${eur(d.huidig)} nu minus ${eur(Number(d.inleg) || 0)} inleg per maand terug, zonder rente en nooit onder €0. Bestaande bedragen blijven behouden.</p>` : `<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Alleen maanden vanaf de aanmaakmaand meetellen.</p>`}
         ${optieRij(`<label for="rente-${type}-${id}">Jaarrente (%)</label>`, `<input id="rente-${type}-${id}" type="number" min="0" step="0.01" value="${d.rente}" onchange="setBeheerVeld('rente',this.value)">`)}`;
   return `<div class="welcome-overlay" onclick="if(event.target===this)sluitBeheer()">
-    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer ${esc(item.naam)}">
-      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+    <div class="welcome-card beheer-popup" role="dialog" aria-modal="true" aria-label="Beheer ${esc(item.naam)}">
+      <button class="sluit beheer-close" onclick="sluitBeheer()" aria-label="Sluiten">✕</button>
+      <div class="beheer-popup-header">
         <h2 class="welcome-title" style="display:flex;align-items:center;gap:.45rem;min-width:0"><span class="dot" style="background:${item.kleur};flex:none"></span><span style="overflow-wrap:anywhere">Beheer · ${esc(d.naam)}</span></h2>
-        <button class="sluit" onclick="sluitBeheer()" aria-label="Sluiten">✕</button>
       </div>
-      <div style="margin-top:.6rem">
+      <div class="beheer-popup-body">
         ${optieRij(`<label for="naam-${type}-${id}">Naam</label>`, `<input id="naam-${type}-${id}" type="text" maxlength="60" value="${esc(d.naam)}" onchange="setBeheerVeld('naam',this.value)">`)}
         ${optieRij(`<label for="beheer-actueel-${type}-${id}">Actuele waarde</label>`, `<input id="beheer-actueel-${type}-${id}" type="number" min="0" step="0.01" value="${d.huidig}" onchange="setBeheerVeld('huidig',this.value)">`)}
         <p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">Deze correctie wijzigt geen historie, maar wel de actuele totalen, prognose en komende inleg.</p>
@@ -3406,14 +3411,16 @@ function renderBeheerPopup(item, d){
         ${goalFields}
         ${savingsFields}
         ${inlegRow(item, d.inleg, true, true, "beheer-inleg")}
+        <div style="margin-top:.9rem;display:grid;gap:.5rem">
+          <button class="btn outline" style="width:100%" onclick="openTransfer('${type}','${id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
+          <button class="btn red" style="width:100%" onclick="verwijderRekening('${type}','${id}')">Weghalen</button>
+        </div>
       </div>
-      <div style="margin-top:.9rem;display:grid;gap:.5rem">
-        <button class="btn outline" style="width:100%" onclick="openTransfer('${type}','${id}')" aria-haspopup="dialog">Geld in ander potje storten</button>
-        <button class="btn red" style="width:100%" onclick="verwijderRekening('${type}','${id}')">Weghalen</button>
-      </div>
-      <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
-        <button class="btn outline" style="flex:1" onclick="sluitBeheer()">Annuleren</button>
-        <button class="btn green" style="flex:1" onclick="pasBeheerToe()">Toepassen</button>
+      <div class="beheer-popup-footer">
+        <div class="flexrow" style="gap:.5rem">
+          <button class="btn outline" style="flex:1" onclick="sluitBeheer()">Annuleren</button>
+          <button class="btn green" style="flex:1" onclick="pasBeheerToe()">Toepassen</button>
+        </div>
       </div>
     </div>
   </div>`;
@@ -3421,18 +3428,20 @@ function renderBeheerPopup(item, d){
 
 function renderBufferBeheerPopup(d){
   return `<div class="welcome-overlay" onclick="if(event.target===this)sluitBufferBeheer()">
-    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer noodbuffer">
-      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+    <div class="welcome-card beheer-popup" role="dialog" aria-modal="true" aria-label="Beheer noodbuffer">
+      <button class="sluit beheer-close" onclick="sluitBufferBeheer()" aria-label="Sluiten">✕</button>
+      <div class="beheer-popup-header">
         <h2 class="welcome-title" style="display:flex;align-items:center;gap:.45rem;min-width:0"><span class="dot" style="background:${NOODBUFFER_KLEUR};flex:none"></span><span>Beheer · Noodbuffer</span></h2>
-        <button class="sluit" onclick="sluitBufferBeheer()" aria-label="Sluiten">✕</button>
       </div>
-      <div style="margin-top:.6rem">
+      <div class="beheer-popup-body">
         ${optieRij(`<label for="buffer-doel">Bufferdoel</label>`, `<input id="buffer-doel" type="number" min="0" step="500" value="${d.doel}" onchange="setBufferBeheerVeld('doel',this.value)">`)}
+        <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">Zodra de noodbuffer dit doel bereikt, schuift de maandelijkse inleg automatisch door naar het gezamenlijke spaargeld.</p>
       </div>
-      <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">Zodra de noodbuffer dit doel bereikt, schuift de maandelijkse inleg automatisch door naar het gezamenlijke spaargeld.</p>
-      <div class="flexrow" style="gap:.5rem;margin-top:.9rem">
-        <button class="btn outline" style="flex:1" onclick="sluitBufferBeheer()">Annuleren</button>
-        <button class="btn green" style="flex:1" onclick="pasBufferBeheerToe()">Toepassen</button>
+      <div class="beheer-popup-footer">
+        <div class="flexrow" style="gap:.5rem">
+          <button class="btn outline" style="flex:1" onclick="sluitBufferBeheer()">Annuleren</button>
+          <button class="btn green" style="flex:1" onclick="pasBufferBeheerToe()">Toepassen</button>
+        </div>
       </div>
     </div>
   </div>`;
@@ -3441,24 +3450,26 @@ function renderBufferBeheerPopup(d){
 function renderSpaarBeheerPopup(d){
   const item = {type:"savings", id:"spaar", naam:"Gezamenlijk spaargeld", kleur:SPAAR_KLEUR};
   return `<div class="welcome-overlay" onclick="if(event.target===this)sluitSpaarBeheer()">
-    <div class="welcome-card" role="dialog" aria-modal="true" aria-label="Beheer gezamenlijk spaargeld">
-      <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+    <div class="welcome-card beheer-popup" role="dialog" aria-modal="true" aria-label="Beheer gezamenlijk spaargeld">
+      <button class="sluit beheer-close" onclick="sluitSpaarBeheer()" aria-label="Sluiten">✕</button>
+      <div class="beheer-popup-header">
         <h2 class="welcome-title" style="display:flex;align-items:center;gap:.45rem"><span class="dot" style="background:${SPAAR_KLEUR};flex:none"></span><span>Beheer · Gezamenlijk spaargeld</span></h2>
-        <button class="sluit" onclick="sluitSpaarBeheer()" aria-label="Sluiten">✕</button>
       </div>
-      <div style="margin-top:.6rem">
+      <div class="beheer-popup-body">
         ${optieRij(`<label for="spaar-actueel">Actuele waarde</label>`, `<input id="spaar-actueel" type="number" min="0" step="0.01" value="${d.huidig}" onchange="setSpaarBeheerVeld('huidig',this.value)">`)}
         ${inlegRow(item, d.inleg, true, true, "beheer-inleg")}
         ${optieRij("Vast geld-einddoel", `<button class="toggle ${d.doelActief?"on":""}" onclick="setSpaarBeheerVeld('doelActief',${!d.doelActief})" aria-label="Spaardoel aan/uit" aria-pressed="${d.doelActief}"><span></span></button>`)}
         ${d.doelActief?`${optieRij(`<label for="spaar-doel">Geld-einddoel</label>`, `<input id="spaar-doel" type="number" min="0" step="50" value="${d.doel}" onchange="setSpaarBeheerVeld('doel',this.value)">`)}
         ${optieRij(`<label for="spaar-doel-actie">Actie bij behalen doel</label>`, `<select id="spaar-doel-actie" onchange="setSpaarBeheerVeld('doelActie',this.value)">${GOAL_ACTIONS.map(([value,label])=>`<option value="${value}" ${d.doelActie===value?"selected":""}>${label}</option>`).join("")}</select>`)}
         ${d.doelActie==="opname"?`${optieRij(`<label for="spaar-doel-bestemming">Bestemming</label>`, `<select id="spaar-doel-bestemming" onchange="setSpaarBeheerVeld('doelBestemming',this.value)"><option value="">Kies een potje</option>${goalDestinationOptions("savings","spaar",d.doelBestemming)}</select>`)}<p class="muted" style="font-size:.72rem;margin:.35rem 0 .5rem">${d.doelBestemming ? "Bij het behalen van het doel gaat het saldo eenmalig naar dit potje en stopt de eigen inleg." : "Kies een bestemming. Zonder bestemming blijft een bestaande oude opname ongewijzigd."}</p>`:""}`:""}
+        <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">De correctie wijzigt geen historie, maar wel de actuele totalen en prognose. De maandelijkse inleg gebruikt dezelfde rij als op het tabblad Inleg.</p>
+        <div style="margin-top:.9rem"><button class="btn outline" style="width:100%" onclick="openTransfer('savings','spaar')" aria-haspopup="dialog">Geld in ander potje storten</button></div>
       </div>
-      <p class="muted" style="font-size:.72rem;margin:.5rem 0 0">De correctie wijzigt geen historie, maar wel de actuele totalen en prognose. De maandelijkse inleg gebruikt dezelfde rij als op het tabblad Inleg.</p>
-      <div style="margin-top:.9rem"><button class="btn outline" style="width:100%" onclick="openTransfer('savings','spaar')" aria-haspopup="dialog">Geld in ander potje storten</button></div>
-      <div class="flexrow" style="gap:.5rem;margin-top:.6rem">
-        <button class="btn outline" style="flex:1" onclick="sluitSpaarBeheer()">Annuleren</button>
-        <button class="btn green" style="flex:1" onclick="pasSpaarBeheerToe()">Toepassen</button>
+      <div class="beheer-popup-footer">
+        <div class="flexrow" style="gap:.5rem">
+          <button class="btn outline" style="flex:1" onclick="sluitSpaarBeheer()">Annuleren</button>
+          <button class="btn green" style="flex:1" onclick="pasSpaarBeheerToe()">Toepassen</button>
+        </div>
       </div>
     </div>
   </div>`;
