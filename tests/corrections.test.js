@@ -75,7 +75,7 @@ function testClientCorrections() {
   assert.strictEqual(state.correcties[pot.entryKey].waarde, 175.25);
   assert.strictEqual(state.vooruit[pot.entryKey], 225.25, "de komende inleg gebruikt de gecorrigeerde potwaarde");
   assert.strictEqual(context.api.getSavingsItems().find(item => item.id === pot.id).huidig, 175.25);
-  assert.ok(context.elements.get("app").innerHTML.includes(`id="actueel-custom-${pot.id}"`));
+  assert.ok(context.elements.get("app").innerHTML.includes("175"));
   assert.ok(context.elements.get("app").innerHTML.includes("Correctie actief · historie ongewijzigd"));
   context.api.corrigeerActueleWaarde(kid.entryKey, "80");
   state = context.api.getState();

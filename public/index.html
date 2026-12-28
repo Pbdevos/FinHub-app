@@ -813,7 +813,17 @@
   @keyframes disco-val-rechts{from{transform:translate3d(0,-5vh,0) rotate(0)}to{transform:translate3d(8vw,115vh,0) rotate(-720deg)}}
   body.thema-disco :is(button,input,textarea,select,a):focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
   body.thema-disco ::selection{background:#7c3aed;color:#fff}
+  @media(hover:hover) and (pointer:fine){
+    button:not(:disabled){transition:transform .16s ease,background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+    button:not(:disabled):hover{transform:translateY(-1px) scale(1.02)}
+    .tabs button:not(.active):not(:disabled):hover{background:var(--slate-100);color:var(--slate-900)}
+    .dark .tabs button:not(.active):not(:disabled):hover{background:#243349;color:#f8fafc}
+    .btn:not(:disabled):hover,.settings-gear:not(:disabled):hover{box-shadow:0 4px 12px rgba(15,23,42,.14)}
+    .dark .btn:not(:disabled):hover,.dark .settings-gear:not(:disabled):hover{box-shadow:0 4px 12px rgba(0,0,0,.28)}
+  }
   @media(prefers-reduced-motion:reduce){
+    button:not(:disabled){transition:none!important}
+    button:not(:disabled):hover{transform:none}
     #thema-atmosfeer::before,#thema-atmosfeer::after,body.kerst #kerst-sterren,body.kerst #kerst-sterren::after{animation:none!important}
     .sneeuwvlok{display:none}
     body :is(.bar>div,.savings-row-progress>div)::after{display:none}
@@ -1247,8 +1257,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8.2";
-const BUILD = "b63"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.3";
+const BUILD = "b64"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -2396,14 +2406,15 @@ function saveInleg(type, id, value, fromBeheer = false){
 function inlegRow(item, value, edit, fromBeheer = false, prefix = "inleg"){
   const type = item.type || "custom";
   const id = item.id || item.key;
-  const label = item.label || item.naam;
+  const itemLabel = item.label || item.naam;
+  const label = fromBeheer ? "Inleg" : itemLabel;
   const amountValue = Math.max(0, Number(value) || 0);
   const removable = ["investment", "custom", "kid"].includes(type);
   return `<div class="inleg-row" style="display:flex;align-items:center;justify-content:space-between;border:1px solid ${tint(item.kleur,0.35)};background:${tint(item.kleur,0.07)};border-radius:.5rem;padding:.55rem .8rem;gap:.75rem">
     <label class="flexrow" for="${prefix}-${type}-${id}" style="gap:.4rem;min-width:0"><span class="dot" style="width:.55rem;height:.55rem;background:${item.kleur};flex:none"></span>${esc(label)}</label>
     <span class="flexrow" style="gap:.35rem;flex:none">
       ${edit ? `<input id="${prefix}-${type}-${id}" class="inleg-input" type="number" inputmode="decimal" min="0" step="0.01" value="${amountValue}" onchange="saveInleg('${type}','${id}',this.value,${fromBeheer})" style="width:7rem;text-align:right">` : Math.round(amountValue) > 0 ? `<span class="inleg-value" style="font-weight:600;white-space:nowrap">+ ${eur(amountValue)} <span class="muted">/m</span></span>` : ""}
-      ${edit && removable ? `<button type="button" class="sluit" onclick="verwijderRekening('${type}','${id}')" aria-label="${esc(label)} weghalen">×</button>` : ""}
+      ${edit && removable ? `<button type="button" class="sluit" onclick="verwijderRekening('${type}','${id}')" aria-label="${esc(itemLabel)} weghalen">×</button>` : ""}
     </span>
   </div>`;
 }
@@ -3801,8 +3812,8 @@ function render(){
         </div>
         <div class="flexrow" style="justify-content:space-between;gap:.5rem;margin:.4rem 0">
           <div style="min-width:0;flex:1">
-            <label class="muted" for="actueel-${item.type}-${item.id}" style="display:block;font-size:.7rem;margin-bottom:.15rem">Actuele waarde</label>
-            <input id="actueel-${item.type}-${item.id}" type="number" inputmode="decimal" min="0" step="0.01" value="${item.huidig}" aria-label="Actuele waarde ${esc(item.naam)}" onchange="corrigeerActueleWaarde('${item.entryKey}',this.value)" style="width:100%;max-width:11rem;font-size:1.35rem;font-weight:700;color:${item.kleur};background:transparent;border:1px solid ${tint(item.kleur,.35)};border-radius:.4rem;padding:.25rem .4rem">
+            <div class="muted" style="font-size:.7rem;margin-bottom:.15rem">Actuele waarde</div>
+            <div style="font-size:1.35rem;font-weight:700;color:${item.kleur}">${eur(item.huidig)}</div>
           </div>
           <span class="flexrow" style="gap:.35rem;flex:none;flex-wrap:wrap;justify-content:flex-end">
             ${item.type === "kid"?`<span class="badge">Kind</span>`:""}

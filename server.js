@@ -17,7 +17,7 @@ const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js")
 const {isGroteRelease, mergeReleases, releasePushPayload, controleerReleaseBijStart} = require("./releases.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b63"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b64"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");

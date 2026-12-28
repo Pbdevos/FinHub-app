@@ -191,6 +191,10 @@ assert.ok(refinementCss.includes(".sneeuwvlok{display:none}"), "ook de dwarrelen
 assert.ok(refinementCss.includes("body :is(.bar>div,.savings-row-progress>div)::after{display:none}"), "balkglans verdwijnt in elk thema bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco,body.thema-disco *,body.thema-disco *::before,body.thema-disco *::after{animation:none!important;transition:none!important}"), "Disco zet alle animaties en transities stil bij reduced motion");
 assert.ok(refinementCss.includes("body.thema-disco .disco-confetti{display:none}"), "confetti verdwijnt bij reduced motion");
+assert.ok(refinementCss.includes("@media(hover:hover) and (pointer:fine)"), "hoverfeedback is alleen voor precieze desktop pointers actief");
+assert.ok(refinementCss.includes("button:not(:disabled):hover{transform:translateY(-1px) scale(1.02)}"), "buttons krijgen een subtiele hover-upscale");
+assert.ok(refinementCss.includes(".tabs button:not(.active):not(:disabled):hover{background:var(--slate-100)"), "inactieve tabs krijgen een zachte hoverachtergrond");
+assert.ok(refinementCss.includes("button:not(:disabled):hover{transform:none}"), "hover-upscale verdwijnt bij reduced motion");
 assert.ok(!refinementCss.includes("--sky:"), "thema's overschrijven de vaste potkleuren niet meer");
 assert.ok(context.periodeSlider("10j", "setProjRangeIdx").includes('class="periode-slider" style="width:100%;--periode-pct:75.00%"'), "de periode-vulling volgt de geselecteerde periode");
 assert.ok(context.periodeSlider("5j", "setRangeIdx").includes("--periode-pct:62.50%"), "de bestaande periode-schuif blijft ongewijzigd");
