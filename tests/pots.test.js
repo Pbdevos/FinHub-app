@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const {makeContext} = require("./client-harness");
 const {request, withServer} = require("./server-harness");
-const {FIXED_POT_COLORS, validateNewPot, validateNewKid} = require("../pots.js");
+const {FIXED_POT_COLORS, validateNewPot, validateNewKid, normalizePot, normalizeKid} = require("../pots.js");
 const {entryTotal: serverEntryTotal} = require("../mijlpalen.js");
 
 const root = path.resolve(__dirname, "..");
@@ -66,6 +66,10 @@ function testValidation() {
   assert.strictEqual(nietLiquidePot.liquide, false, "spaarpot kan op niet-liquide gezet worden");
   assert.throws(() => validateNewPot({id:"badgoal2", naam:"Fout", doel:0, inleg:10, doelActief:true}, []), /positief/);
   assert.throws(() => validateNewKid({id:"baddate2", naam:"Fout", doel:1000, inleg:10, einddatumActief:true, eindJaar:2030, eindMaand:13}, []), /eindmaand/);
+  const legacyPot = normalizePot({...customPot, createdAt:0, updatedAt:1234});
+  assert.strictEqual(legacyPot.createdAt, 0, "normalisatie behoudt de expliciete legacy-markering createdAt: 0");
+  const legacyKid = normalizeKid({key:"legacykid1", naam:"Legacy kind", createdAt:0, updatedAt:1234});
+  assert.strictEqual(legacyKid.createdAt, 0, "ook kinderpotjes behouden createdAt: 0 bij normalisatie");
 }
 
 async function testClient() {
@@ -323,6 +327,34 @@ async function testServer() {
     response = await request(port, "/api/state", "POST", {entries:[], settings:{[offlinePot.doelKey]:150, [offlinePot.inlegKey]:100}, settingsUpdatedAt:100, pots:[offlinePot], potsUpdatedAt:99, verwijderd:[]});
     assert.strictEqual(response.status, 200, response.body);
     assert.ok(JSON.parse(response.body).pots.some(pot => pot.id === "offlinepot1"));
+    const legacyKid = {id:"kid_legacy1", key:"legacy1", entryKey:"legacy1", inlegKey:"inleg_legacy1", doelKey:"doel_legacy1", csvKey:"legacy1", naam:"Legacy kind", doel:100, inleg:10, createdAt:0, updatedAt:Date.now()};
+    response = await request(port, "/api/state", "POST", {entries:[], settings:{}, settingsUpdatedAt:1, kids:[legacyKid], kidsUpdatedAt:legacyKid.updatedAt});
+    assert.strictEqual(response.status, 200, response.body);
+    assert.strictEqual(JSON.parse(response.body).kids.find(kid => kid.id === "kid_legacy1").createdAt, 0, "sync behoudt de legacy-markering createdAt: 0");
+  });
+}
+
+async function testServerCreatedAtRepair() {
+  const port = 18424;
+  return withServer({prefix:"/tmp/finhub-createdat-repair-test-", port, setup:dataDir => {
+    fs.copyFileSync(path.join(root, "config.default.json"), path.join(dataDir, "config.json"));
+    const nu = Date.now();
+    fs.writeFileSync(path.join(dataDir, "state.json"), JSON.stringify({
+      schemaVersion:2,
+      entries:[{id:"oud", jaar:2020, maand:1, bufferA:100, legacy1:25, updatedAt:1}],
+      settings:{}, settingsUpdatedAt:1,
+      kids:[{id:"kid_legacy1", key:"legacy1", entryKey:"legacy1", inlegKey:"inleg_legacy1", doelKey:"doel_legacy1", csvKey:"legacy1", naam:"Legacy kind", doel:100, inleg:10, createdAt:nu, updatedAt:nu}],
+      kidsUpdatedAt:nu, pots:[], potsUpdatedAt:0,
+    }));
+  }}, async ({dataDir}) => {
+    const response = await request(port, "/api/state");
+    assert.strictEqual(response.status, 200, response.body);
+    const kid = JSON.parse(response.body).kids.find(kandidaat => kandidaat.id === "kid_legacy1");
+    assert.strictEqual(kid.createdAt, 0, "de server herstelt bij het laden een door sync overschreven aanmaakdatum");
+    assert.strictEqual(kid.updatedAt > 0, true, "de wijzigingstijd blijft behouden");
+    assert.ok(fs.readdirSync(dataDir).some(naam => naam.endsWith(".bak")), "de reparatie maakt een eenmalige back-up");
+    const stored = JSON.parse(fs.readFileSync(path.join(dataDir, "state.json"), "utf8"));
+    assert.strictEqual(stored.kids.find(kandidaat => kandidaat.id === "kid_legacy1").createdAt, 0, "de reparatie wordt opgeslagen");
   });
 }
 
@@ -335,20 +367,21 @@ function testActivityFeed() {
     inlegKey:"inleg_activitykid", doelKey:"doel_activitykid", csvKey:"activitykid",
     createdAt, updatedAt, liquide:false,
   };
-  const context = makeContext({...config, pots:[activityPot], kids:[activityKid]});
+  const feedEntries = entries.map(entry => ({...entry, [key]:0}));
+  const context = makeContext({...config, pots:[activityPot], kids:[activityKid], entries:feedEntries});
   context.meerUpdates();
   let html = context.elements.get("app").innerHTML;
   const potCreated = "Spaarpotje Vakantie &lt;b&gt; aangemaakt";
   const kidCreated = "Kinderpotje Noor &lt;i&gt; aangemaakt";
   const kidUpdated = "Kinderpotje Noor &lt;i&gt; aangepast";
   assert.ok(html.includes(potCreated), "een nieuw spaarpotje verschijnt in de activiteitfeed");
-  assert.ok(html.includes(kidCreated), "een nieuw kinderpotje verschijnt in de activiteitfeed");
+  assert.ok(!html.includes(kidCreated), "een kinderpotje met een latere wijziging toont geen aparte aanmaakregel");
   assert.ok(html.includes(kidUpdated), "de laatste wijziging van een kinderpotje verschijnt in de feed");
   assert.ok(!html.includes("Spaarpotje Vakantie &lt;b&gt; aangepast"), "aanmaken zonder latere wijziging geeft geen dubbele regel");
-  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 3);
+  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 2);
   const rows = html.split('<div class="upd-rij">');
   const potRow = rows.find(row => row.includes(potCreated));
-  const kidRow = rows.find(row => row.includes(kidCreated));
+  const kidRow = rows.find(row => row.includes(kidUpdated));
   assert.ok(potRow.includes('title="Liquide: direct opneembaar"'), "een liquide spaarpotje krijgt het druppelicoon");
   assert.ok(kidRow.includes('title="Niet liquide: vastgezet"'), "een niet-liquide kinderpotje krijgt het sloticoon");
   assert.ok(kidRow.includes('<rect x="5" y="11" width="14" height="9" rx="2"/>'));
@@ -356,10 +389,35 @@ function testActivityFeed() {
   context.setSavingsOption("custom", activityPot.id, "rente", 2.5);
   html = context.elements.get("app").innerHTML;
   const potUpdated = "Spaarpotje Vakantie &lt;b&gt; aangepast";
-  assert.ok(html.includes(potCreated), "de aanmaakregel blijft na een wijziging behouden");
+  assert.ok(!html.includes(potCreated), "na een wijziging vervangt de aanpassingsregel de aanmaakregel");
   assert.ok(html.includes(potUpdated), "een aanpassing van een spaarpotje verschijnt in de feed");
-  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 4, "alleen de laatste wijziging wordt toegevoegd");
-  assert.ok(html.indexOf(potUpdated) < html.indexOf(potCreated), "de nieuwste potactiviteit staat bovenaan");
+  assert.ok(html.includes(kidUpdated), "de eerdere kinderpotje-wijziging blijft staan");
+  assert.strictEqual((html.match(/class="update-pot-icoon"/g) || []).length, 2, "elke pot levert maximaal één activiteitsregel");
+  assert.ok(html.indexOf(potUpdated) < html.indexOf(kidUpdated), "de nieuwste potactiviteit staat bovenaan");
+
+  const nu = Date.now();
+  const kidOp = (kidKey, naam, tijd) => ({key:kidKey, naam, inlegKey:`inleg_${kidKey}`, doelKey:`doel_${kidKey}`, csvKey:kidKey, createdAt:0, updatedAt:tijd, liquide:false});
+  const tegelijk = makeContext({...config, pots:[], kids:[kidOp("groepkida", "Noor", nu - 60000), kidOp("groepkidb", "Sam", nu - 30000)]});
+  tegelijk.meerUpdates();
+  const groepHtml = tegelijk.elements.get("app").innerHTML;
+  assert.ok(groepHtml.includes("Kinderpotjes Sam en Noor aangepast"), "twee wijzigingen binnen 10 minuten vormen één gezamenlijke activiteit (nieuwste eerst)");
+  assert.ok(!groepHtml.includes("Kinderpotje Noor aangepast") && !groepHtml.includes("Kinderpotje Sam aangepast"), "de losse regels verdwijnen in de groep");
+  assert.strictEqual((groepHtml.match(/class="update-pot-icoon"/g) || []).length, 1, "de groep telt als één feedregel");
+
+  const uiteen = makeContext({...config, pots:[], kids:[kidOp("uiteenkida", "Noor", nu - 60000), kidOp("uiteenkidb", "Sam", nu - 12*60000)]});
+  uiteen.meerUpdates();
+  const uiteenHtml = uiteen.elements.get("app").innerHTML;
+  assert.ok(uiteenHtml.includes("Kinderpotje Noor aangepast") && uiteenHtml.includes("Kinderpotje Sam aangepast"), "wijzigingen meer dan 10 minuten uit elkaar blijven aparte activiteiten");
+  assert.strictEqual((uiteenHtml.match(/class="update-pot-icoon"/g) || []).length, 2);
+
+  const bugKid = {key:"bugkid", naam:"Noor", inlegKey:"inleg_bugkid", doelKey:"doel_bugkid", csvKey:"bugkid", createdAt:nu, updatedAt:nu, liquide:false};
+  const bugEntries = [{id:"oud", jaar:2020, maand:1, bufferA:100, bufferB:50, spaar:200, bux:300, ing:400, [bugKid.key]:25, updatedAt:1}];
+  const bugContext = makeContext({...config, pots:[], kids:[bugKid], entries:bugEntries});
+  assert.strictEqual(bugContext.api.getKids()[0].createdAt, 0, "de startup-reparatie herstelt een door sync overschreven aanmaakdatum");
+  bugContext.meerUpdates();
+  const bugHtml = bugContext.elements.get("app").innerHTML;
+  assert.ok(bugHtml.includes("Kinderpotje Noor aangepast"), "na reparatie toont de feed de wijziging in plaats van de aanmaak");
+  assert.ok(!bugHtml.includes("Kinderpotje Noor aangemaakt"), "de onterechte aanmaakregel is verdwenen");
 
   const legacy = makeContext({...config, pots:[customPot], kids:[]});
   assert.ok(!legacy.elements.get("app").innerHTML.includes('class="update-pot-icoon"'), "legacy potjes zonder bruikbare tijdstempels blijven buiten de feed");
@@ -495,7 +553,7 @@ testValidation();
 testActivityFeed();
 testHistoryStart();
 testHistoryBackfill();
-testClient().then(testServer).then(() => console.log("Spaarpottests: OK")).catch(error => {
+testClient().then(testServer).then(testServerCreatedAtRepair).then(() => console.log("Spaarpottests: OK")).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

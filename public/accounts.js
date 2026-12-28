@@ -401,12 +401,33 @@
     };
   }
 
+  function repairCreatedAt(records, entries) {
+    const list = Array.isArray(records) ? records : [];
+    const maanden = Array.isArray(entries) ? entries : [];
+    let changed = false;
+    const repaired = list.map(record => {
+      if (!record || typeof record !== "object") return record;
+      const createdAt = Number(record.createdAt) || 0;
+      const updatedAt = Number(record.updatedAt) || 0;
+      if (createdAt <= 1e9 || createdAt !== updatedAt || record.historieVoorAanmaak === true) return record;
+      const createdMonth = timestampMonth(createdAt);
+      const key = record.entryKey || record.key;
+      if (createdMonth === null || !key) return record;
+      const heeftOudereHistorie = maanden.some(entry => entry && monthIndex(entry.jaar, entry.maand) < createdMonth && num(entry, key) !== 0);
+      const heeftNieuwereHistorie = maanden.some(entry => entry && monthIndex(entry.jaar, entry.maand) > createdMonth && num(entry, key) !== 0);
+      if (!heeftOudereHistorie || heeftNieuwereHistorie) return record;
+      changed = true;
+      return {...record, createdAt:0};
+    });
+    return {records:repaired, changed};
+  }
+
   return {
     num, cleanId, safeKey, isHexColor, monthIndex, validMonth, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, parseDoelBestemming, normalizeDoelBestemming, accountDoel, accountDoelActie, accountDoelBestemming, applyGoal, spaarGoal,
     normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth,
     peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg,
     legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, goalTransferDestination, applyGoalTransfers,
     normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt,
-    applyArchiveToEntry, archiveProjection, archiveRecord,
+    applyArchiveToEntry, archiveProjection, archiveRecord, repairCreatedAt,
   };
 });

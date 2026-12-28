@@ -884,7 +884,7 @@
 <script src="/accounts.js"></script>
 <script>
 "use strict";
-const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, goalTransferDestination, applyGoalTransfers, normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt, applyArchiveToEntry, archiveProjection, archiveRecord, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, parseDoelBestemming, normalizeDoelBestemming, accountDoel, accountDoelActie, accountDoelBestemming, applyGoal, spaarGoal} = FinHubAccounts;
+const {normalizePerson, normalizeInvestment, mergePeople, mergeInvestments, activePeople, activeInvestments, activeForMonth, archiveMonth, peopleForMonth, investmentsForMonth, personValue, investmentValue, personInleg, investmentInleg, legacyInvestments, migrateCollections, mergeAccountSettings, transferDestinations, findTransferDestination, goalTransferDestination, applyGoalTransfers, normalizeCorrections, hasActiveCorrections, mergeCorrections, applyCorrections, clearCorrections, correctionsUpdatedAt, applyArchiveToEntry, archiveProjection, archiveRecord, repairCreatedAt, normalizeSettings, DOEL_ACTIES, normalizeDoelActie, parseDoelBestemming, normalizeDoelBestemming, accountDoel, accountDoelActie, accountDoelBestemming, applyGoal, spaarGoal} = FinHubAccounts;
 /* ==================== Basis ==================== */
 const eur = n => new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.max(0,Math.round(n)));
 const aantal = n => new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(n);
@@ -1302,8 +1302,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8.3";
-const BUILD = "b64"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.4";
+const BUILD = "b65"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -1447,6 +1447,12 @@ function saveLocal(state){
     }));
   }catch(e){/* opslag niet beschikbaar */}
 }
+function herstelCreatedAt(s){
+  const potFix = repairCreatedAt(s.pots, s.entries), kidFix = repairCreatedAt(s.kids, s.entries);
+  if(potFix.changed) s.pots = potFix.records;
+  if(kidFix.changed) s.kids = kidFix.records;
+  return potFix.changed || kidFix.changed;
+}
 
 /* ==================== Sync met thuisserver ==================== */
 
@@ -1549,6 +1555,8 @@ function mergeStates(local, remote){
   const savings = mergeCustomSettings(localCollections, remoteCollections, [...localKids, ...localPots], [...remoteKids, ...remotePots], [...kids, ...pots]);
   savings.settings = mergeAccountSettings(localCollections, remoteCollections, localCollections.people, remoteCollections.people, people, savings.settings);
   savings.settings = mergeAccountSettings(localCollections, remoteCollections, localCollections.investments, remoteCollections.investments, investments, savings.settings);
+  const potFix = repairCreatedAt(savings.pots, entries);
+  if(potFix.changed) savings.pots = potFix.records;
   const activeKids = savings.pots.filter(item => item.type === "kid");
   const activePots = savings.pots.filter(item => item.type !== "kid");
   let vooruit = null;
@@ -2135,6 +2143,7 @@ function wireTooltips(){
 
 /* ==================== App-state en UI ==================== */
 let state = loadLocal();
+if(herstelCreatedAt(state)) saveLocal(state);
 state.people = setPeople(state.people);
 state.investments = setInvestments(state.investments);
 state.pots = setCustomPots(state.pots, state.verwijderdePots);
@@ -3726,13 +3735,36 @@ function render(){
   // Gecombineerde feed: reguliere updates + mijlpaal-maanden, nieuwste eerst
   const feed = [];
   for(const ev of events) feed.push({ tijd: ev.tijd, soort:"update", ev });
-  for(const [items, label] of [[potsFor(FAM), "Spaarpotje"], [kidsFor(FAM), "Kinderpotje"]]){
+  const potEvents = [];
+  for(const [items, label, meervoud] of [[potsFor(FAM), "Spaarpotje", "Spaarpotjes"], [kidsFor(FAM), "Kinderpotje", "Kinderpotjes"]]){
     for(const item of items){
       const createdAt = Number(item.createdAt) || 0;
       const updatedAt = Number(item.updatedAt) || 0;
-      if(createdAt > 1e9) feed.push({ tijd:createdAt, soort:"pot", tekst:`${label} ${item.naam} aangemaakt`, liquide:item.liquide === true });
-      if(updatedAt > 1e9 && updatedAt > createdAt) feed.push({ tijd:updatedAt, soort:"pot", tekst:`${label} ${item.naam} aangepast`, liquide:item.liquide === true });
+      const aangepast = updatedAt > 1e9 && updatedAt > createdAt;
+      const tijd = aangepast ? updatedAt : createdAt;
+      if(tijd <= 1e9) continue;
+      potEvents.push({ tijd, actie:aangepast ? "aangepast" : "aangemaakt", label, meervoud, naam:item.naam, liquide:item.liquide === true });
     }
+  }
+  potEvents.sort((a,b)=>b.tijd-a.tijd);
+  const POT_GROEP_MARGE = 10*60*1000;
+  const potGroepen = [];
+  for(const [label, meervoud] of [["Spaarpotje","Spaarpotjes"],["Kinderpotje","Kinderpotjes"]]){
+    for(const actie of ["aangemaakt","aangepast"]){
+      let groep = null;
+      for(const ev of potEvents.filter(kandidaat => kandidaat.label === label && kandidaat.actie === actie)){
+        if(groep && groep.items[groep.items.length-1].tijd - ev.tijd <= POT_GROEP_MARGE) groep.items.push(ev);
+        else{
+          groep = { tijd:ev.tijd, actie, label, meervoud, liquide:ev.liquide, items:[ev] };
+          potGroepen.push(groep);
+        }
+      }
+    }
+  }
+  for(const groep of potGroepen){
+    const namen = groep.items.map(item => item.naam);
+    const tekst = namen.length === 1 ? `${groep.label} ${namen[0]} ${groep.actie}` : `${groep.meervoud} ${namen.slice(0,-1).join(", ")} en ${namen[namen.length-1]} ${groep.actie}`;
+    feed.push({ tijd:groep.tijd, soort:"pot", tekst, liquide:groep.liquide });
   }
   const MIJLPALen_MAX_LEEFTIJD = 31*24*3600*1000;
   for(let i=1;i<sorted.length;i++){

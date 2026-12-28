@@ -80,7 +80,7 @@ function normalizePot(input, options = {}) {
     liquide:boolValue(input.liquide, true),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     historieMaanden:normHistorieMaanden(input.historieMaanden),
-    createdAt:Number(input.createdAt) || timestamp,
+    createdAt:input.createdAt === undefined || input.createdAt === null ? timestamp : Number(input.createdAt) || 0,
     updatedAt:timestamp,
     archivedAt:Number(input.archivedAt) || null,
     archive:input.archive && typeof input.archive === "object" ? input.archive : null,
@@ -197,7 +197,7 @@ function normalizeKid(input, options = {}) {
     liquide:boolValue(input.liquide, false),
     historieVoorAanmaak:boolValue(input.historieVoorAanmaak, false),
     historieMaanden:normHistorieMaanden(input.historieMaanden),
-    createdAt:Number(input.createdAt) || timestamp, updatedAt:timestamp,
+    createdAt:input.createdAt === undefined || input.createdAt === null ? timestamp : Number(input.createdAt) || 0, updatedAt:timestamp,
     archivedAt:Number(input.archivedAt) || null,
     archive:input.archive && typeof input.archive === "object" ? input.archive : null,
   };
