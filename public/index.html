@@ -813,7 +813,17 @@
   @keyframes disco-val-rechts{from{transform:translate3d(0,-5vh,0) rotate(0)}to{transform:translate3d(8vw,115vh,0) rotate(-720deg)}}
   body.thema-disco :is(button,input,textarea,select,a):focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
   body.thema-disco ::selection{background:#7c3aed;color:#fff}
+  @media(hover:hover) and (pointer:fine){
+    button:not(:disabled){transition:transform .16s ease,background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+    button:not(:disabled):hover{transform:translateY(-1px) scale(1.02)}
+    .tabs button:not(.active):not(:disabled):hover{background:var(--slate-100);color:var(--slate-900)}
+    .dark .tabs button:not(.active):not(:disabled):hover{background:#243349;color:#f8fafc}
+    .btn:not(:disabled):hover,.settings-gear:not(:disabled):hover{box-shadow:0 4px 12px rgba(15,23,42,.14)}
+    .dark .btn:not(:disabled):hover,.dark .settings-gear:not(:disabled):hover{box-shadow:0 4px 12px rgba(0,0,0,.28)}
+  }
   @media(prefers-reduced-motion:reduce){
+    button:not(:disabled){transition:none!important}
+    button:not(:disabled):hover{transform:none}
     #thema-atmosfeer::before,#thema-atmosfeer::after,body.kerst #kerst-sterren,body.kerst #kerst-sterren::after{animation:none!important}
     .sneeuwvlok{display:none}
     body :is(.bar>div,.savings-row-progress>div)::after{display:none}
