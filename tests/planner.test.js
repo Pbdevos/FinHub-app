@@ -137,7 +137,7 @@ function makeHarness({state, settings, now, plannerFile}) {
     dagSnapshot: () => {},
     loadRuntimeConfig: () => ({...config, settings: {...config.settings, ...(settings || {})}}),
     push,
-    now: () => now,
+    now: typeof now === "function" ? now : () => now,
     vastlegUur: 17,
   });
   return {planner, sent, getState: () => stored, dataDir, plannerFile: path.join(dataDir, "planner.json")};
@@ -274,6 +274,56 @@ async function testPlanner() {
     assert.notStrictEqual(verwacht, 100000);
     assert.strictEqual(h.getState().settings.hypoRest, verwacht, "hypoRest wordt automatisch bijgewerkt");
     fs.rmSync(h.dataDir, {recursive: true, force: true});
+  }
+}
+
+async function testDebugPush() {
+  let current = new Date(2025, 2, 5, 12, 0, 0);
+  const h = makeHarness({
+    state:nieuwState(),
+    settings:{autoPilot:false, debugPush:true},
+    now:() => current,
+  });
+  try {
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 1, "inschakelen stuurt direct een debug-push, ook vóór de vastlegdag");
+    const expectedTime = current.toLocaleString("nl-NL", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    assert.deepStrictEqual(h.sent[0], {
+      id:`debug:${current.getTime()}`,
+      titel:"🛠️ Debug testmelding",
+      body:`De debug-push werkt. Tijd: ${expectedTime}.`,
+      tag:"finhub-debug",
+      priority:"normal",
+      ttl:300,
+    });
+    assert.strictEqual(JSON.parse(fs.readFileSync(h.plannerFile, "utf8")).debugPushAt, current.getTime());
+
+    current = new Date(2025, 2, 5, 12, 4, 59);
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 1, "binnen vijf minuten komt geen dubbele debug-push");
+
+    current = new Date(2025, 2, 5, 12, 5, 0);
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 2, "na vijf minuten volgt de volgende debug-push");
+    assert.strictEqual(h.sent[1].id, `debug:${current.getTime()}`);
+
+    h.getState().settings.debugPush = false;
+    current = new Date(2025, 2, 5, 12, 10, 0);
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 2, "uitschakelen stopt de debug-pushes");
+    assert.strictEqual(JSON.parse(fs.readFileSync(h.plannerFile, "utf8")).debugPushAt, undefined);
+
+    current = new Date(2025, 2, 5, 12, 11, 0);
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 2, "uitgeschakelde debug blijft stil");
+
+    h.getState().settings.debugPush = true;
+    await h.planner.tick();
+    assert.strictEqual(h.sent.length, 3, "opnieuw inschakelen stuurt direct weer een test");
+    assert.strictEqual(h.sent[2].id, `debug:${current.getTime()}`);
+    assert.strictEqual(h.getState().entries.length, 2, "debug-pushes wijzigen de financiële state niet");
+  } finally {
+    fs.rmSync(h.dataDir, {recursive:true, force:true});
   }
 }
 
@@ -458,6 +508,7 @@ async function testReleasePushBijServerstart() {
 
 testRekenkern();
 testPlanner()
+  .then(testDebugPush)
   .then(testReleasePushViaServer)
   .then(testReleasePushBijServerstart)
   .then(() => console.log("Planner- en mijlpaaltests: OK"))
