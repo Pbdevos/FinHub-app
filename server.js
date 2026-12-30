@@ -18,7 +18,7 @@ const {isGroteRelease, mergeReleases, releasePushPayload, controleerReleaseBijSt
 const {isLoopbackHost, createTailscaleAuth} = require("./tailscale-auth.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b68"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b67"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");

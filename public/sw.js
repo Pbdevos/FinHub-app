@@ -1,5 +1,5 @@
 // Service worker: de app werkt volledig offline + toont push-notificaties.
-const CACHE = "finhub-v68";
+const CACHE = "finhub-v67";
 const TAILSCALE_AUTH = false;
 const SHELL = ["./", "./index.html", "./accounts.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./runtime-config.js"];
 
