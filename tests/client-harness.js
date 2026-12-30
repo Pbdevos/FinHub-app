@@ -20,16 +20,32 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     return elements.get(id);
   };
   const storage = new Map(Object.entries(initialStorage).map(([key, value]) => [key, String(value)]));
+  const createdElements = [], objectUrls = [];
+  const urlApi = {
+    createObjectURL: blob => {
+      const url = `blob:test-${objectUrls.length + 1}`;
+      objectUrls.push({url, blob, revoked:false});
+      return url;
+    },
+    revokeObjectURL: url => {
+      const item = objectUrls.find(candidate => candidate.url === url);
+      if(item) item.revoked = true;
+    },
+  };
   const context = {
     console,
     window: { FINHUB_CONFIG: runtimeConfig, matchMedia: () => ({ matches: false }) },
     document: {
-      body: { classList: { toggle() {} } },
+      body: { classList: { toggle() {} }, appendChild(child) { this.child = child; } },
       hidden: false,
       getElementById: element,
       querySelectorAll: () => [],
       addEventListener() {},
-      createElement: () => ({ style: {}, className: "", textContent: "" }),
+      createElement: tagName => {
+        const item = {tagName, style: {}, className: "", textContent: "", click() { this.clicked = true; }, remove() { this.removed = true; }};
+        createdElements.push(item);
+        return item;
+      },
     },
     localStorage: {
       getItem: (key) => storage.has(key) ? storage.get(key) : null,
@@ -58,11 +74,17 @@ function makeContext(runtimeConfig, initialStorage = {}) {
     Set,
     Uint8Array,
     ArrayBuffer,
+    DataView,
+    TextEncoder,
+    Blob,
+    URL: urlApi,
     atob: (value) => Buffer.from(value, "base64").toString("binary"),
     btoa: (value) => Buffer.from(value, "binary").toString("base64"),
     confirm: () => true,
     Notification: { permission: "denied" },
     elements,
+    createdElements,
+    objectUrls,
     storage,
   };
   context.window.window = context.window;
@@ -75,7 +97,7 @@ function makeContext(runtimeConfig, initialStorage = {}) {
   context.api = vm.runInContext(`({
     entryTotal, bufferTotal, investmentTotal, kidsTotal, customPotTotal, customPotInleg, totalInleg, expectedNext, potVooruit, pensioenPrognose, pensioenGeboortejaarKey,
     savingsHistorieActief, savingsValue,
-    toCsv, parseCsv, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
+    toCsv, parseCsv, excelSheets, toExcelBytes, excelCrc32, excelSheetXml, hypoLooptijdMaanden, hypoRestAutomatisch, ratio,
     normEntry, normPot, normKid, mergeStates, mergePots, mergeKids, csvHeader, getState: () => state, getDemoState: () => demoState,
     potDoel, potInleg, kidDoel, kidInleg, potRente, kidRente, potForecastKey, kiesVrijePotKleur, getPots: () => state.pots || [], getKids: () => state.kids || [],
     getActivePots: () => activePotsFor(demoMode && demoState ? archiveFamily() : REAL_FAM), getActiveKids: () => activeKidsFor(demoMode && demoState ? archiveFamily() : REAL_FAM),

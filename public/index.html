@@ -1302,8 +1302,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8.4";
-const BUILD = "b65"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.5";
+const BUILD = "b66"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -2025,6 +2025,149 @@ function toCsv(entries, family = REAL_FAM){
     ].join(";"));
   return [csvHeader(family),...body].join("\n");
 }
+function excelSheets(D = state, family = REAL_FAM){
+  const entries = Array.isArray(D.entries) ? D.entries : [];
+  const settings = D.settings || {};
+  const people = family.people || PEOPLE;
+  const investments = investmentsForFamily(family);
+  const kids = kidsFor(family), pots = potsFor(family);
+  const sorted = entries.slice().sort((a,b)=>a.jaar*12+a.maand-(b.jaar*12+b.maand));
+  const monthRows = [["Jaar","Maand",...people.map(person=>personNaam(person,settings)),"Gezamenlijk spaargeld",...investments.map(investment=>investment.naam),...kids.map(kid=>kid.naam),...pots.map(pot=>pot.naam)]];
+  for(const entry of sorted){
+    monthRows.push([
+      num(entry,"jaar"),num(entry,"maand"),
+      ...people.map(person=>num(entry,person.entryKey)),
+      num(entry,"spaar"),
+      ...investments.map(investment=>num(entry,investment.entryKey)),
+      ...kids.map(kid=>num(entry,kid.key)),
+      ...pots.map(pot=>num(entry,pot.entryKey)),
+    ]);
+  }
+  const current = actueleBasis(D) || {};
+  const accountRows = [["Type","Naam","Liquide","Actuele waarde","Maandelijkse inleg","Doel","Rente (%)","Status"]];
+  const addAccount = (type,item,name,liquide,value,inleg,doel,rente="") => accountRows.push([
+    type,name,liquide?"Ja":"Nee",amount(value),amount(inleg),doel===""?"":amount(doel),rente,item.archivedAt?"Gearchiveerd":"Actief",
+  ]);
+  for(const person of people) addAccount("Noodbuffer",person,personNaam(person,settings),true,personValue(person,current),personInleg(settings,person),"");
+  addAccount("Spaargeld",{archivedAt:null},"Gezamenlijk spaargeld",true,num(current,"spaar"),amount(settings.spaarInleg),spaarGoal(settings).doel);
+  for(const investment of investments) addAccount("Belegging",investment,investment.naam,false,investmentValue(investment,current),investmentInleg(settings,investment),accountDoel(settings,investment));
+  for(const kid of kids) addAccount("Kinderpotje",kid,kid.naam,kid.liquide===true,savingsValue(kid,current),kidInleg(settings,kid),kidDoel(settings,kid),kidRente(settings,kid));
+  for(const pot of pots) addAccount("Spaarpotje",pot,pot.naam,pot.liquide===true,savingsValue(pot,current),potInleg(settings,pot),potDoel(settings,pot),potRente(settings,pot));
+  return [
+    {name:"Maandstanden",rows:monthRows,currencyColumns:monthRows[0].map((_,index)=>index).slice(2)},
+    {name:"Rekeningen",rows:accountRows,currencyColumns:[3,4,5]},
+  ];
+}
+function xmlEscape(value){
+  return String(value??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").slice(0,32767).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[character]));
+}
+function excelColumnName(index){
+  let name = "";
+  for(let value=index+1;value>0;value=Math.floor((value-1)/26)) name=String.fromCharCode(65+(value-1)%26)+name;
+  return name;
+}
+function excelSheetXml(sheet){
+  const rows = Array.isArray(sheet.rows)?sheet.rows:[];
+  const currencyColumns = new Set(sheet.currencyColumns||[]);
+  const columnCount = rows.reduce((maximum,row)=>Math.max(maximum,Array.isArray(row)?row.length:0),0);
+  const dimension = `A1:${excelColumnName(Math.max(0,columnCount-1))}${Math.max(1,rows.length)}`;
+  const widths = Array.from({length:columnCount},(_,column)=>Math.min(36,Math.max(12,rows.reduce((maximum,row)=>Math.max(maximum,String(row?.[column]??"").length),0)+2)));
+  const body = rows.map((row,rowIndex)=>`<row r="${rowIndex+1}">${(Array.isArray(row)?row:[]).map((value,columnIndex)=>{
+    const reference = `${excelColumnName(columnIndex)}${rowIndex+1}`;
+    const style = rowIndex===0?1:currencyColumns.has(columnIndex)?2:0;
+    const styleAttribute = style?` s="${style}"`:"";
+    if(typeof value==="number"&&Number.isFinite(value)) return `<c r="${reference}"${styleAttribute}><v>${value}</v></c>`;
+    return `<c r="${reference}"${styleAttribute} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+  }).join("")}</row>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="${dimension}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((width,index)=>`<col min="${index+1}" max="${index+1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>${rows.length&&columnCount?`<autoFilter ref="${dimension}"/>`:""}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+}
+const EXCEL_CRC_TABLE = Array.from({length:256},(_,number)=>{
+  let value = number;
+  for(let bit=0;bit<8;bit++) value=value&1?0xEDB88320^(value>>>1):value>>>1;
+  return value>>>0;
+});
+function excelCrc32(bytes){
+  let crc = 0xFFFFFFFF;
+  for(const byte of bytes) crc=EXCEL_CRC_TABLE[(crc^byte)&0xFF]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+  const encoder = new TextEncoder();
+  const prepared = files.map(file=>({name:encoder.encode(file.name),data:typeof file.data==="string"?encoder.encode(file.data):file.data}));
+  let localLength = 0, centralLength = 0;
+  const metadata = prepared.map(file=>{
+    const result = {...file,crc:excelCrc32(file.data),offset:localLength};
+    localLength+=30+file.name.length+file.data.length;
+    centralLength+=46+file.name.length;
+    return result;
+  });
+  const centralOffset = localLength;
+  const output = new Uint8Array(localLength+centralLength+22);
+  const view = new DataView(output.buffer);
+  let offset = 0;
+  for(const file of metadata){
+    view.setUint32(offset,0x04034B50,true);
+    view.setUint16(offset+4,20,true);
+    view.setUint16(offset+6,0x0800,true);
+    view.setUint16(offset+8,0,true);
+    view.setUint16(offset+10,0,true);
+    view.setUint16(offset+12,0x21,true);
+    view.setUint32(offset+14,file.crc,true);
+    view.setUint32(offset+18,file.data.length,true);
+    view.setUint32(offset+22,file.data.length,true);
+    view.setUint16(offset+26,file.name.length,true);
+    view.setUint16(offset+28,0,true);
+    output.set(file.name,offset+30);
+    output.set(file.data,offset+30+file.name.length);
+    offset+=30+file.name.length+file.data.length;
+  }
+  offset=centralOffset;
+  for(const file of metadata){
+    view.setUint32(offset,0x02014B50,true);
+    view.setUint16(offset+4,20,true);
+    view.setUint16(offset+6,20,true);
+    view.setUint16(offset+8,0x0800,true);
+    view.setUint16(offset+10,0,true);
+    view.setUint16(offset+12,0,true);
+    view.setUint16(offset+14,0x21,true);
+    view.setUint32(offset+16,file.crc,true);
+    view.setUint32(offset+20,file.data.length,true);
+    view.setUint32(offset+24,file.data.length,true);
+    view.setUint16(offset+28,file.name.length,true);
+    view.setUint16(offset+30,0,true);
+    view.setUint16(offset+32,0,true);
+    view.setUint16(offset+34,0,true);
+    view.setUint16(offset+36,0,true);
+    view.setUint32(offset+38,0,true);
+    view.setUint32(offset+42,file.offset,true);
+    output.set(file.name,offset+46);
+    offset+=46+file.name.length;
+  }
+  view.setUint32(offset,0x06054B50,true);
+  view.setUint16(offset+4,0,true);
+  view.setUint16(offset+6,0,true);
+  view.setUint16(offset+8,metadata.length,true);
+  view.setUint16(offset+10,metadata.length,true);
+  view.setUint32(offset+12,centralLength,true);
+  view.setUint32(offset+16,centralOffset,true);
+  view.setUint16(offset+20,0,true);
+  return output;
+}
+function toExcelBytes(sheets){
+  const list = Array.isArray(sheets)&&sheets.length?sheets:[{name:"Blad1",rows:[]}];
+  const sheetTypes = list.map((_,index)=>`<Override PartName="/xl/worksheets/sheet${index+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  const workbookSheets = list.map((sheet,index)=>`<sheet name="${xmlEscape(sheet.name)}" sheetId="${index+1}" r:id="rId${index+1}"/>`).join("");
+  const workbookRelations = list.map((_,index)=>`<Relationship Id="rId${index+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index+1}.xml"/>`).join("");
+  const files = [
+    {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheetTypes}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {name:"_rels/.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:"xl/workbook.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${workbookSheets}</sheets></workbook>`},
+    {name:"xl/_rels/workbook.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${workbookRelations}<Relationship Id="rId${list.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:"xl/styles.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;€&quot; #,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+  ];
+  list.forEach((sheet,index)=>files.push({name:`xl/worksheets/sheet${index+1}.xml`,data:excelSheetXml(sheet)}));
+  return zipStore(files);
+}
 
 /* ==================== Mini SVG-grafieken ==================== */
 function niceMax(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v/p; return Math.ceil(m<=1?1:m<=2?2:m<=5?5:10)*p; }
@@ -2151,7 +2294,7 @@ state.kids = setKids(state.kids, state.verwijderdeKids);
 let tab = "overzicht";
 let range = "5j", projRange = "10j";
 let series = { totaal:true, buffer:true, spaar:true, belegd:true, kids:true };
-let csvText = "", msg = "";
+let csvText = "", msg = "", excelMsg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 function huidigeGebruikerKey(){
   const people = activePeople(PEOPLE);
@@ -4723,6 +4866,15 @@ function render(){
           </div>` : ""}
         </div>
 
+        <div style="border-top:1px solid var(--slate-200);padding-top:.7rem">
+          <div class="flexrow" style="justify-content:space-between;align-items:center;gap:.5rem">
+            <span style="font-size:.85rem;font-weight:600">Excel</span>
+            <button type="button" class="btn outline" style="padding:.3rem .6rem;font-size:.75rem" onclick="exportExcel()">Download .xlsx</button>
+          </div>
+          <div class="muted" style="font-size:.72rem;margin-top:.35rem">Bevat je maandstanden en rekeninggegevens.</div>
+          ${excelMsg?`<div class="msg" style="margin-top:.5rem">${excelMsg}</div>`:""}
+        </div>
+
         <div class="flexrow" style="justify-content:space-between;align-items:center;border-top:1px solid var(--slate-200);padding-top:.7rem">
           <span class="muted" style="font-size:.75rem">Versie</span>
           <span class="flexrow" style="gap:.5rem">
@@ -4747,7 +4899,7 @@ function render(){
 }
 
 /* ==================== Acties ==================== */
-function setTab(t){ tab = t; detailId = null; detailEdit = false; potFormOpen = false; potForm = nieuwPotForm(); transferTarget = null; transferDestination = ""; transferAmount = ""; transferError = ""; msg = ""; render(); }
+function setTab(t){ tab = t; detailId = null; detailEdit = false; potFormOpen = false; potForm = nieuwPotForm(); transferTarget = null; transferDestination = ""; transferAmount = ""; transferError = ""; msg = ""; excelMsg = ""; render(); }
 function toggleSettingsTab(){ setTab(tab === "instellingen" ? "overzicht" : "instellingen"); }
 function setRangeIdx(i){ range = PERIODES[i].key; render(); }
 function setHistoryRangeIdx(i){
@@ -5063,6 +5215,29 @@ function exportCsv(){
   msg = "Je data staat in het tekstvak; kopieer het naar Excel of een bestand.";
   render();
 }
+function exportExcel(){
+  excelMsg = "";
+  if(demoMode){ msg = DEMO_MELDING; render(); return; }
+  let url = "";
+  try{
+    const bytes = toExcelBytes(excelSheets());
+    const blob = new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `finhub-${new Date().toISOString().slice(0,10)}.xlsx`;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    excelMsg = "Excel-bestand gedownload.";
+  }catch(e){
+    excelMsg = "Excel-export mislukt. Controleer of je browser downloads toestaat.";
+  }finally{
+    if(url) setTimeout(()=>URL.revokeObjectURL(url),0);
+  }
+  render();
+}
 function reset(){
   if(demoMode){ msg = DEMO_MELDING; render(); return; }
   if(!confirm("Terug naar de startwaarden? Dit wist ook lokale wijzigingen.")) return;
@@ -5195,7 +5370,7 @@ initPush();
 
 window.setTab = setTab; window.toggleSettingsTab = toggleSettingsTab; window.setRangeIdx = setRangeIdx; window.setHistoryRangeIdx = setHistoryRangeIdx; window.setProjRangeIdx = setProjRangeIdx;
 window.toggleSeries = toggleSeries;
-window.importCsv = importCsv; window.exportCsv = exportCsv; window.reset = reset;
+window.importCsv = importCsv; window.exportCsv = exportCsv; window.exportExcel = exportExcel; window.reset = reset;
 window.setSettings = setSettings;
 window.togglePotForm = togglePotForm; window.setPotFormVeld = setPotFormVeld; window.setPotFormOptie = setPotFormOptie; window.setPotFormType = setPotFormType; window.setPotFormKleur = setPotFormKleur; window.voegPotToe = voegPotToe; window.voegKidToe = voegKidToe;
 window.toggleInvestmentForm = toggleInvestmentForm; window.setInvestmentFormVeld = setInvestmentFormVeld; window.addInvestment = addInvestment;
