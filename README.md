@@ -71,6 +71,39 @@ Push-abonnementen worden in deze modus aan het geverifieerde e-mailadres gekoppe
 
 In Tailscale-modus is een online identiteitscontrole bij het openen vereist en wordt de offline app-cache uitgeschakeld. Zo blijft een eerder gecachet profiel geen toegang houden na intrekking. Reeds gedownloade gegevens op een apparaat kunnen niet op afstand worden gewist.
 
+### Tijdelijke lokale noodtoegang bij een internetstoring
+
+In de beveiligde Tailscale-modus luistert FinHub alleen op `127.0.0.1` en is directe poortmapping uitgeschakeld. Bij een internetstoring is Tailscale niet betrouwbaar beschikbaar. Een bestaande Tailscale-verbinding kan soms tijdelijk doorwerken, maar reken er niet op dat FinHub via je lokale netwerk bereikbaar blijft.
+
+Voor noodtoegang via een **vertrouwd lokaal netwerk** kun je de oude handmatige modus tijdelijk herstellen. **Deze modus heeft geen echte authenticatie. Gebruik deze modus alleen tijdelijk en publiceer poort 8322 nooit naar internet.**
+
+1. Open de TrueNAS-webinterface via je lokale netwerk en ga naar **Apps → FinHub → Edit**.
+2. Zet onder **Network Configuration** de optie **Host Network** uit en herstel de poortmapping `8322 → 8322`.
+3. Zet onder **Container Configuration → Environment Variables**:
+
+   | Name | Value |
+   |---|---|
+   | `PORT` | `8322` |
+   | `HOST` | `0.0.0.0` |
+
+   Verwijder ook de variabele `TAILSCALE_ALLOWLIST_FILE`. Het allowlist-bestand zelf blijft ongewijzigd op de NAS staan.
+4. Sla op, laat FinHub herstarten en open `http://<nas-adres>:8322`.
+
+Zet na de storing de beveiliging direct terug:
+
+1. Zet **Host Network** weer aan; de poortmapping verdwijnt daardoor automatisch.
+2. Gebruik deze omgevingsvariabelen:
+
+   | Name | Value |
+   |---|---|
+   | `PORT` | `8322` |
+   | `HOST` | `127.0.0.1` |
+   | `TAILSCALE_ALLOWLIST_FILE` | `/app/data/tailscale-users.json` |
+
+3. Sla op en laat FinHub opnieuw herstarten.
+
+Als je Serve-regel al naar `http://127.0.0.1:8322/` wijst en de herstelde poortmapping ook op loopback luistert, kan die regel ongewijzigd blijven. Gebruik geen `tailscale serve reset`, want daarmee kun je ook de configuratie van andere apps verwijderen. Een permanente, beveiligde lokale login is niet standaard aanwezig; bovenstaande stappen zijn alleen een noodprocedure.
+
 ## Actuele waarden corrigeren
 
 Wijzig op een uitgeklapte potkaart direct **Actuele waarde**, of gebruik de beheerpopup. Bij **Gezamenlijk spaargeld → beheer** stel je de maandelijkse storting en een optioneel doel in. Dezelfde inlegrij en bewerkacties zijn beschikbaar op het tabblad **Inleg** en in beheer. Een correctie wijzigt geen historische maanden, maar wel de actuele totalen, prognose en komende inleg. Bij het vastleggen wordt de gecorrigeerde stand de nieuwe basis. Met **Herstel** gebruik je weer de historische waarde.
