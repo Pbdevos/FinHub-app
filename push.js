@@ -119,8 +119,13 @@ module.exports = function init(dataDir, contact, options = {}) {
   const sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
   const now = options.now || Date.now;
   const db = () => store(SUBS_FILE);
+  const subscriptionAllowed = options.isSubscriptionAllowed || (() => true);
   let queue = Promise.resolve();
   let retryRunning = false;
+
+  async function isAllowed(sub) {
+    try { return await subscriptionAllowed(sub); } catch { return false; }
+  }
 
   function enqueue(operation) {
     const result = queue.then(operation, operation);
@@ -169,12 +174,14 @@ module.exports = function init(dataDir, contact, options = {}) {
     saveStore(SUBS_FILE, value);
   }
 
-  function addSubscription(sub) {
+  function addSubscription(sub, identity) {
     if (!sub || typeof sub.endpoint !== "string" || !sub.endpoint || !sub.keys) throw new Error("Ongeldig pushabonnement");
     const value = db();
     const existing = value.subs.find(candidate => candidate.endpoint === sub.endpoint);
-    if (existing) existing.keys = sub.keys;
-    else value.subs.push({endpoint: sub.endpoint, keys: sub.keys, sinds: now()});
+    if (existing) {
+      existing.keys = sub.keys;
+      if (identity?.email) existing.email = identity.email;
+    } else value.subs.push({endpoint: sub.endpoint, keys: sub.keys, sinds: now(), email:identity?.email || ""});
     saveStore(SUBS_FILE, value);
     return value.subs.length;
   }
@@ -296,6 +303,10 @@ module.exports = function init(dataDir, contact, options = {}) {
     let verzonden = 0, mislukt = 0, overgeslagen = 0;
     const details = [];
     for (const sub of subscriptions) {
+      if (!await isAllowed(sub)) {
+        overgeslagen++;
+        continue;
+      }
       const recent = recentFor(db(), sub.endpoint);
       const previous = Number(recent[payload.id]) || 0;
       if (!force && previous && now() - previous < RECENT_TTL) {
@@ -332,6 +343,7 @@ module.exports = function init(dataDir, contact, options = {}) {
           removeEndpoint(item.endpoint);
           continue;
         }
+        if (!await isAllowed(sub)) continue;
         const payload = normalizePayload({...item.record.payload, id: item.id});
         const result = await sendToOne(sub, payload);
         const detail = detailFor(sub, result);

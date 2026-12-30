@@ -125,6 +125,64 @@ async function testEncryptionDeduplicationAndPriority() {
   }
 }
 
+async function testSubscriptionAllowlist() {
+  const dataDir = fs.mkdtempSync("/tmp/finhub-push-allowlist-test-");
+  let allowedEmail = "allowed@example.invalid";
+  let failuresRemaining = 0;
+  const running = await startServer((count, url) => {
+    if (url === "/retry" && failuresRemaining > 0) {
+      failuresRemaining--;
+      return 500;
+    }
+    return 201;
+  });
+  try {
+    const push = initPush(dataDir, "mailto:test@example.com", {
+      retryIntervalMs:0,
+      retryDelays:[0],
+      sleep:async () => {},
+      isSubscriptionAllowed:sub => sub.email === allowedEmail,
+    });
+    const base = `http://127.0.0.1:${running.port}`;
+    const allowed = makeSubscription(base + "/allowed");
+    const denied = makeSubscription(base + "/denied");
+    push.addSubscription(allowed.subscription, {email:"allowed@example.invalid"});
+    push.addSubscription(denied.subscription, {email:"denied@example.invalid"});
+    let result = await push.sendToAll({id:"allowed-only", titel:"Alleen toegestaan", body:"Test"});
+    assert.strictEqual(result.verzonden, 1);
+    assert.strictEqual(result.overgeslagen, 1);
+    assert.strictEqual(running.requests.length, 1);
+    assert.strictEqual(running.requests[0].url, "/allowed");
+
+    allowedEmail = "nobody@example.invalid";
+    result = await push.sendToAll({id:"none-allowed", titel:"Niemand", body:"Test"}, true);
+    assert.strictEqual(result.verzonden, 0);
+    assert.strictEqual(result.overgeslagen, 2);
+    assert.strictEqual(running.requests.length, 1);
+
+    const retry = makeSubscription(base + "/retry");
+    push.addSubscription(retry.subscription, {email:"retry@example.invalid"});
+    allowedEmail = "retry@example.invalid";
+    failuresRemaining = 2;
+    result = await push.sendToAll({id:"retry-filter", titel:"Retry filter", body:"Test"});
+    assert.strictEqual(result.mislukt, 1);
+    assert.strictEqual(push.openstaandeRetries(), 1);
+    const beforeDeniedRetry = running.requests.length;
+    allowedEmail = "nobody@example.invalid";
+    await push.retryPending();
+    assert.strictEqual(running.requests.length, beforeDeniedRetry, "een ingetrokken abonnement wordt ook bij retries overgeslagen");
+    assert.strictEqual(push.openstaandeRetries(), 1);
+    allowedEmail = "retry@example.invalid";
+    result = await push.retryPending();
+    assert.strictEqual(result.verzonden, 1);
+    assert.strictEqual(running.requests.length, beforeDeniedRetry + 1);
+    assert.strictEqual(push.openstaandeRetries(), 0);
+  } finally {
+    await stopServer(running.server);
+    fs.rmSync(dataDir, {recursive:true, force:true});
+  }
+}
+
 async function testRetries() {
   const dataDir = fs.mkdtempSync("/tmp/finhub-push-retry-test-");
   let failuresRemaining = 2;
@@ -169,6 +227,7 @@ async function testRetries() {
 }
 
 testEncryptionDeduplicationAndPriority()
+  .then(testSubscriptionAllowlist)
   .then(testRetries)
   .then(() => console.log("Push-tests: OK"))
   .catch(error => {

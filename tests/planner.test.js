@@ -415,7 +415,7 @@ async function testReleasePushBijServerstart() {
   const appDir = fs.mkdtempSync("/tmp/finhub-release-app-");
   const port = 18424;
   try {
-    for (const file of ["server.js", "push.js", "pots.js", "planner.js", "mijlpalen.js", "releases.js", "config.default.json"]) {
+    for (const file of ["server.js", "push.js", "pots.js", "planner.js", "mijlpalen.js", "releases.js", "tailscale-auth.js", "config.default.json"]) {
       fs.copyFileSync(path.join(root, file), path.join(appDir, file));
     }
     fs.mkdirSync(path.join(appDir, "public"));

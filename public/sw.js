@@ -1,18 +1,24 @@
 // Service worker: de app werkt volledig offline + toont push-notificaties.
-const CACHE = "finhub-v66";
+const CACHE = "finhub-v67";
+const TAILSCALE_AUTH = false;
 const SHELL = ["./", "./index.html", "./accounts.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./runtime-config.js"];
 
 self.addEventListener("install", (e) => {
+  if (TAILSCALE_AUTH) {
+    e.waitUntil(self.skipWaiting());
+    return;
+  }
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => TAILSCALE_AUTH || k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (e) => {
+  if (TAILSCALE_AUTH) return;
   const url = new URL(e.request.url);
   if (url.pathname.includes("/api/")) return;
   // De appcode (index.html, accounts.js en navigaties) NETWERK-EERST: een nieuwe versie op de
