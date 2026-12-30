@@ -170,7 +170,7 @@ for(const [theme, selector, source] of effectThemes){
   }
 }
 assert.ok(pageSource.includes("body .wrap .card{background-color:var(--panel-base);background-image:radial-gradient("), "alle gewone panelen delen het lichte verloop");
-assert.ok(/body\.kerst \.card\{[^}]*background:radial-gradient\(/.test(pageSource) && pageSource.includes("body.thema-disco .card{background:linear-gradient("), "Kerst en Disco behouden hun sterkere paneelverlopen");
+assert.ok(/body\.kerst \.card\{[^}]*background:radial-gradient\(/.test(pageSource) && pageSource.includes("body.thema-disco .card{background:radial-gradient(") && pageSource.includes("linear-gradient(135deg,rgba(124,58,237,.16)"), "Kerst en Disco behouden hun sterkere paneelverlopen");
 assert.ok(pageSource.includes("body :is(.bar>div,.savings-row-progress>div)::after{") && pageSource.includes("animation:bar-shine var(--bar-shine-duration)"), "alle gevulde balken delen de per thema afgestemde glansanimatie");
 assert.ok(contrast("#95602f", "#fff") >= 4.5 && contrast("#3f7f65", "#fff") >= 4.5, "ook oranje en groene knoppen behouden leesbare witte tekst");
 assert.ok(luminance(themeVariables("body.thema-ocean")["t-bg"]) > 0.85, "Ocean heeft een echte lichte, frisse achtergrond");
