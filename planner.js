@@ -13,6 +13,7 @@ const {MAANDEN, entryTotal, expectedNext, hypoRestAutomatisch, mijlpalenVoorMaan
 const accounts = require("./public/accounts.js");
 
 const MAANDEN_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+const DEBUG_PUSH_INTERVAL = 5 * 60 * 1000;
 
 module.exports = function createPlanner(deps) {
   const {dataDir, loadState, saveState, dagSnapshot, loadRuntimeConfig, push} = deps;
@@ -28,6 +29,31 @@ module.exports = function createPlanner(deps) {
     fs.writeFileSync(PLANNER_FILE, JSON.stringify(value));
   }
 
+  async function tickDebugPush(settings, nu) {
+    const planner = leesPlanner();
+    if (settings.debugPush !== true) {
+      if (planner.debugPushAt === undefined) return;
+      delete planner.debugPushAt;
+      schrijfPlanner(planner);
+      return;
+    }
+    const previous = Number(planner.debugPushAt) || 0;
+    if (previous && nu.getTime() - previous < DEBUG_PUSH_INTERVAL) return;
+    const tijd = nu.toLocaleString("nl-NL", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    const payload = {
+      id:`debug:${nu.getTime()}`,
+      titel:"🛠️ Debug testmelding",
+      body:`De debug-push werkt. Tijd: ${tijd}.`,
+      tag:"finhub-debug",
+      priority:"normal",
+      ttl:300,
+    };
+    const result = await push.sendToAll(payload);
+    planner.debugPushAt = nu.getTime();
+    schrijfPlanner(planner);
+    console.log("[planner] debug-push: " + result.verzonden + " verstuurd, " + result.mislukt + " mislukt");
+  }
+
   async function tick() {
     try {
       let st = loadState();
@@ -37,6 +63,7 @@ module.exports = function createPlanner(deps) {
       if (Array.isArray(config.investments)) family.investments = config.investments;
       let settings = {...(config.settings || {}), ...(st.settings || {})};
       const nu = now();
+      await tickDebugPush(settings, nu);
       const j = nu.getFullYear(), m = nu.getMonth() + 1, d = nu.getDate();
       const autoDag = Number(settings.autoDag) || 6;
       // dag 29-31: in kortere maanden geldt de laatste dag van de maand
