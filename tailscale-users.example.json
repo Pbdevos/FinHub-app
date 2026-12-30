@@ -1,0 +1,12 @@
+{
+  "users": [
+    {
+      "email": "alex@example.invalid",
+      "profile": "personA"
+    },
+    {
+      "email": "sam@example.invalid",
+      "profile": "personB"
+    }
+  ]
+}

@@ -9,5 +9,6 @@ services:
       - "${FINHUB_APP_DIR:-.}:/app"
     environment:
       - PORT=8322
-      - HOST=0.0.0.0
+      - HOST=${FINHUB_HOST:-0.0.0.0}
+      - TAILSCALE_ALLOWLIST_FILE=${TAILSCALE_ALLOWLIST_FILE:-}
     command: node /app/server.js

@@ -5,7 +5,7 @@ const {spawn} = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 
-function request(port, route, method = "GET", body) {
+function request(port, route, method = "GET", body, headers = {}) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : JSON.stringify(body);
     const req = http.request({
@@ -13,7 +13,7 @@ function request(port, route, method = "GET", body) {
       port,
       path:route,
       method,
-      headers:payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {},
+      headers:{...headers, ...(payload ? {"Content-Type":"application/json", "Content-Length":Buffer.byteLength(payload)} : {})},
     }, res => {
       let text = "";
       res.on("data", chunk => { text += chunk; });

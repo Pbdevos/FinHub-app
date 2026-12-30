@@ -15,9 +15,10 @@ const {cleanId, validateNewPot, validateNewKid, mergePots, mergeKids, mergeDelet
 const accounts = require("./public/accounts.js");
 const {MAANDEN, expectedNext, savingsHistorieActief} = require("./mijlpalen.js");
 const {isGroteRelease, mergeReleases, releasePushPayload, controleerReleaseBijStart} = require("./releases.js");
+const {isLoopbackHost, createTailscaleAuth} = require("./tailscale-auth.js");
 
 const PORT = Number(process.env.PORT || 8322);
-const BUILD = "b66"; // build-nummer, zichtbaar via /api/health
+const BUILD = "b67"; // build-nummer, zichtbaar via /api/health
 const HOST = process.env.HOST || "0.0.0.0";
 const PUB = path.join(__dirname, "public");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
@@ -25,8 +26,16 @@ const STATE_FILE = path.join(DATA_DIR, "state.json");
 const DEFAULT_CONFIG_FILE = path.join(__dirname, "config.default.json");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const DEMO_FILE = path.join(DATA_DIR, "demo.json");
+const tailscaleAuth = createTailscaleAuth(process.env.TAILSCALE_ALLOWLIST_FILE);
 
-const push = require("./push.js")(DATA_DIR, process.env.PUSH_CONTACT);
+if (tailscaleAuth.enabled && !isLoopbackHost(HOST)) {
+  console.error("TAILSCALE_ALLOWLIST_FILE vereist een loopback-HOST (127.0.0.1, ::1 of localhost); publiceer de poort niet rechtstreeks.");
+  process.exit(1);
+}
+
+const push = require("./push.js")(DATA_DIR, process.env.PUSH_CONTACT, {
+  isSubscriptionAllowed: sub => !tailscaleAuth.enabled || tailscaleAuth.authorizeEmail(sub.email, () => loadRuntimeConfig().people).ok,
+});
 
 function readJson(file, fallback) {
   try {
@@ -366,6 +375,15 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   res.setHeader("Cache-Control", "no-store");
 
+  if (tailscaleAuth.enabled && url.pathname !== "/api/health") {
+    const access = tailscaleAuth.authenticate(req, () => loadRuntimeConfig().people);
+    if (!access.ok) {
+      res.writeHead(access.status, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end(access.error);
+    }
+    req.finHubIdentity = access.identity;
+  }
+
   if (url.pathname === "/api/state") {
     if (req.method === "GET") {
       const s = loadState();
@@ -649,7 +667,7 @@ const server = http.createServer(async (req, res) => {
       if (!body.subscription || !body.subscription.endpoint || !body.subscription.keys) {
         res.writeHead(400); return res.end("ongeldig abonnement");
       }
-      const n = push.addSubscription(body.subscription);
+      const n = push.addSubscription(body.subscription, req.finHubIdentity);
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ ok: true, abonnees: n }));
     } catch (e) {
@@ -708,12 +726,25 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/runtime-config.js" && req.method === "GET") {
     const config = loadRuntimeConfig();
+    if (req.finHubIdentity) config.access = {mode:"tailscale", ...req.finHubIdentity};
     const json = JSON.stringify(config)
       .replace(/</g, "\\u003c")
       .replace(/\u2028/g, "\\u2028")
       .replace(/\u2029/g, "\\u2029");
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
     return res.end(`window.FINHUB_CONFIG = ${json};`);
+  }
+
+  if (url.pathname === "/sw.js" && req.method === "GET") {
+    try {
+      const source = fs.readFileSync(path.join(PUB, "sw.js"), "utf8")
+        .replace("const TAILSCALE_AUTH = false;", `const TAILSCALE_AUTH = ${tailscaleAuth.enabled};`);
+      res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      return res.end(source);
+    } catch {
+      res.writeHead(404);
+      return res.end("niet gevonden");
+    }
   }
 
   let p = decodeURIComponent(url.pathname);

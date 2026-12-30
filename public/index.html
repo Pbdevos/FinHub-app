@@ -894,6 +894,7 @@ const now = () => Date.now();
 
 if (!window.FINHUB_CONFIG) throw new Error("Runtime-configuratie ontbreekt");
 const CONFIG = {...window.FINHUB_CONFIG, ...migrateCollections({}, {}, window.FINHUB_CONFIG).state};
+const TAILSCALE_ACCESS = CONFIG.access?.mode === "tailscale" ? {email:String(CONFIG.access.email || ""), personKey:String(CONFIG.access.personKey || "")} : null;
 const PEOPLE = CONFIG.people || [];
 const INVESTMENTS = CONFIG.investments || [];
 const DEMO = CONFIG.demo || null;
@@ -1302,8 +1303,8 @@ const totalInleg = (settings, family = REAL_FAM) => peopleInleg(settings, family
 const STORAGE_KEY = "financiele-hub-v7";
 const IDENTITY_KEY = "financiele-hub-identity";
 const WELCOME_KEY = "financiele-hub-welcome-done";
-const APP_VERSION = "v1.8.5";
-const BUILD = "b66"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
+const APP_VERSION = "v1.8.6";
+const BUILD = "b67"; // build-nummer: zichtbaar naast het versie-badge, om te controleren welke versie draait
 const isReleaseMilestone = version => /^v\d+\.\d+(\.\d+)?$/.test(version);
 const isGroteRelease = version => /^v\d+\.\d+$/.test(String(version || ""));
 // Release-notes per grote versie (vX.Y). Bij elke nieuwe grote versie: hier een korte
@@ -2298,6 +2299,7 @@ let csvText = "", msg = "", excelMsg = "";
 let detailId = null, detailEdit = false, editInleg = false, csvOpen = false;
 function huidigeGebruikerKey(){
   const people = activePeople(PEOPLE);
+  if(TAILSCALE_ACCESS) return people.find(p => p.key === TAILSCALE_ACCESS.personKey)?.key || "";
   if(people.length <= 1) return people[0]?.key || "";
   try{
     const saved = localStorage.getItem(IDENTITY_KEY);
@@ -2307,7 +2309,7 @@ function huidigeGebruikerKey(){
 }
 function huidigeGebruikerNaam(settings){
   const people = activePeople(PEOPLE);
-  const person = people.find(p => p.key === huidigeGebruikerKey()) || people[0];
+  const person = people.find(p => p.key === huidigeGebruikerKey()) || (TAILSCALE_ACCESS ? null : people[0]);
   return person ? personNaam(person, settings) : "";
 }
 function setIdentity(key){
@@ -2319,6 +2321,7 @@ function resetIdentity(){
   render();
 }
 function wisselProfiel(){
+  if(TAILSCALE_ACCESS) return;
   try{ localStorage.removeItem(IDENTITY_KEY); }catch(e){/* opslag niet beschikbaar */}
   try{ localStorage.removeItem(WELCOME_KEY); }catch(e){/* opslag niet beschikbaar */}
   welcomeStap = 4;
@@ -2348,6 +2351,7 @@ function markeerWelcomeDone(){
 let welcomeStap = 0; // 0=verborgen, 1=setup naam, 2=partner ja/nee, 3=partner info, 4=wie ben jij
 let welcomeForm = { naam:"", partnerNaam:"", heeftPartner:false };
 function toonWelcome(){
+  if(TAILSCALE_ACCESS) { welcomeStap = 0; return; }
   if(welcomeDone()) { welcomeStap = 0; return; }
   try{
     if(localStorage.getItem(IDENTITY_KEY)){ markeerWelcomeDone(); welcomeStap = 0; return; }
@@ -4818,7 +4822,8 @@ function render(){
               </div>
             </div>
           </div>
-          ${activePeople(PEOPLE).length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
+          ${TAILSCALE_ACCESS ? `<div class="muted" style="font-size:.72rem;margin-top:.3rem;overflow-wrap:anywhere">Tailscale: ${esc(TAILSCALE_ACCESS.email)}</div>` : ""}
+          ${!TAILSCALE_ACCESS && activePeople(PEOPLE).length > 1 ? `<button type="button" onclick="wisselProfiel()" style="border:0;background:transparent;color:var(--slate-500);font-size:.72rem;cursor:pointer;padding:.3rem 0;margin-top:.3rem">Dit ben jij niet?</button>` : ""}
         </div>`;
         })()}
 

@@ -1,6 +1,6 @@
 # Financiële Hub
 
-> **Status: hobbyproject.** Dit is een persoonlijk leer- en hobbyproject, geen ondersteund product. Installatie en updates vereisen technische kennis. Gebruik de app op eigen risico, maak regelmatig back-ups en stel hem niet openbaar op internet beschikbaar. Er is momenteel geen volwaardige authenticatie; gebruik daarom alleen een vertrouwd en afgeschermd netwerk.
+> **Status: hobbyproject.** Dit is een persoonlijk leer- en hobbyproject, geen ondersteund product. Installatie en updates vereisen technische kennis. Gebruik de app op eigen risico, maak regelmatig back-ups en stel hem niet openbaar op internet beschikbaar. Standaard is er geen volwaardige authenticatie; gebruik daarom alleen een vertrouwd en afgeschermd netwerk of schakel de hieronder beschreven Tailscale-allowlist in.
 
 **Jullie geld. Jullie doelen. Eén helder overzicht.**
 
@@ -40,6 +40,36 @@ FINHUB_APP_DIR=/pad/naar/finhub docker compose up -d
 ```
 
 Open daarna `http://<nas-adres>:8322` via een beveiligd thuis- of Tailscale-netwerk. Op TrueNAS kan de map ook als Custom App op `/app` worden gemount met image `node:22-alpine`, command `node /app/server.js` en poort `8322`.
+
+## Tailscale-toegang met een allowlist
+
+Met Tailscale Serve kan FinHub het ingelogde Tailscale-account automatisch herkennen en alleen e-mailadressen uit een allowlist op je NAS toelaten. Zonder `TAILSCALE_ALLOWLIST_FILE` blijft de bestaande handmatige profielkeuze ongewijzigd.
+
+1. Kopieer `tailscale-users.example.json` naar `data/tailscale-users.json` en vul je eigen gegevens in:
+   ```json
+   {
+     "users": [
+       { "email": "alex@example.org", "profile": "personA" },
+       { "email": "sam@example.org", "profile": "personB" }
+     ]
+   }
+   ```
+   `profile` is de bestaande profiel-`key` of `-id` uit `data/config.json`, niet de weergavenaam. De gekoppelde profielnaam, avatar, profielkleur en familieopmaak blijven zoals ze al waren. Onder **Instellingen → Gezin en ik** staat het herkende account als `Tailscale: naam@example.org`.
+2. Start FinHub en Tailscale Serve in **dezelfde host of netwerknamespace**, met FinHub uitsluitend op loopback:
+   ```bash
+   HOST=127.0.0.1 \
+   TAILSCALE_ALLOWLIST_FILE=/pad/naar/finhub/data/tailscale-users.json \
+   node server.js
+   tailscale serve 8322
+   ```
+   Publiceer poort 8322 niet rechtstreeks op je LAN of internet en gebruik geen Tailscale Funnel. FinHub weigert te starten met een allowlist op een niet-loopback `HOST` en weigert ook identiteitsheaders van niet-loopback clients. Zo kan een directe client de Tailscale-header niet zelf vervalsen. Zie de [officiële uitleg over Tailscale identity headers](https://tailscale.com/kb/1312/serve#identity-headers).
+3. Bij Docker stel je `FINHUB_HOST=127.0.0.1` en `TAILSCALE_ALLOWLIST_FILE=/app/data/tailscale-users.json` in. Verwijder dan de `ports:`-mapping en laat Tailscale Serve vanuit een sidecar in dezelfde netwerknamespace naar `127.0.0.1:8322` proxyen.
+
+De allowlist wordt bij elk verzoek opnieuw gelezen; wijzigingen zijn dus direct actief zonder herstart. Een onbekend e-mailadres of een koppeling naar een ontbrekend/gearchiveerd profiel krijgt **403**. Bij een onleesbaar of ongeldig bestand weigert de server gesloten met **503**. `/api/health` blijft zonder identiteit beschikbaar, maar bevat geen financiële gegevens.
+
+Push-abonnementen worden in deze modus aan het geverifieerde e-mailadres gekoppeld. Abonnementen zonder geldige koppeling ontvangen geen meldingen, ook niet via openstaande retries. Open de app na activatie één keer om een bestaand abonnement opnieuw te koppelen; na intrekking uit de allowlist stopt de verzending direct.
+
+In Tailscale-modus is een online identiteitscontrole bij het openen vereist en wordt de offline app-cache uitgeschakeld. Zo blijft een eerder gecachet profiel geen toegang houden na intrekking. Reeds gedownloade gegevens op een apparaat kunnen niet op afstand worden gewist.
 
 ## Actuele waarden corrigeren
 
